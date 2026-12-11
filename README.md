@@ -2,6 +2,13 @@
 
 First-person 3D survival-horror game set in a quarantined nocturnal version of Branesti, Ilfov County, Romania. Built with TypeScript, Three.js (WebGL2), Web Audio synthesis, Vite, and Electron.
 
+## Download (Windows)
+
+Download the latest Windows installer (`Instaleaza_Branesti_Setup.exe`) from **[GitHub Releases](https://github.com/cxxwz2jnfx-boop/Branesti/releases/latest)**.
+
+1. Run `Instaleaza_Branesti_Setup.exe` (if Windows SmartScreen prompts, click *More info* → *Run anyway*).
+2. Launch from the Desktop or Start Menu shortcut.
+
 ## Highlights
 
 - **Real Branesti map geometry (offline)** — Streets, DN3 boulevard, CFR railway, Lake Pustnicu, Padurea Pustnicu forest, and 285 village houses generated from baked OpenStreetMap and Copernicus DEM elevation data.
