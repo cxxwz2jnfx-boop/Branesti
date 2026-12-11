@@ -242,7 +242,7 @@ export class HandheldCameraSystem {
     if (this.inventory.consumeItem('baterie_aa', 1)) {
       this.battery = 100;
       this.bus.emit('sfxTrigger', { id: 'battery_swap' });
-      this.bus.emit('toast', { text: `Cameră DSLR: 100% (${RO.ITEMS.baterie_aa.name})`, kind: 'success' });
+      this.bus.emit('toast', { text: `Camera DSLR: 100% (${RO.ITEMS.baterie_aa.name})`, kind: 'success' });
       return true;
     }
     return false;

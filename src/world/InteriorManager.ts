@@ -59,22 +59,27 @@ export class InteriorManager {
     this.fadeOverlay.className = 'portal-fade-overlay';
     uiRoot.appendChild(this.fadeOverlay);
 
-    this.markerGeo = new THREE.BoxGeometry(1.18, 2.25, 0.16);
+    this.markerGeo = new THREE.BoxGeometry(0.18, 0.24, 0.08);
     this.markerSafeMat = new THREE.MeshStandardMaterial({
-      color: 0x6e4f36,
-      emissive: 0x3b2610,
-      emissiveIntensity: 0.45,
-      roughness: 0.78,
+      color: 0xd9a848,
+      emissive: 0x6b4a14,
+      emissiveIntensity: 0.65,
+      roughness: 0.35,
+      metalness: 0.72,
     });
     this.markerLandmarkMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4d5c,
-      emissive: 0x1a3038,
-      emissiveIntensity: 0.45,
-      roughness: 0.62,
+      color: 0x62b4d9,
+      emissive: 0x1d526e,
+      emissiveIntensity: 0.65,
+      roughness: 0.35,
+      metalness: 0.65,
     });
     this.markerLockedMat = new THREE.MeshStandardMaterial({
-      color: 0x453028,
-      roughness: 0.9,
+      color: 0xa83232,
+      emissive: 0x4a1010,
+      emissiveIntensity: 0.55,
+      roughness: 0.5,
+      metalness: 0.6,
     });
 
     let slot = 0;
@@ -104,8 +109,10 @@ export class InteriorManager {
       this.cells.set(dp.interiorId, cell);
       this.interiorRoot.add(cell.group);
 
+      // Subtle illuminated entry plaque mounted high beside the actual landmark facade door (no floating slab)
       const marker = new THREE.Mesh(this.markerGeo, this.markerLandmarkMat);
-      marker.position.set(dp.exteriorX, dp.exteriorY + 1.08, dp.exteriorZ);
+      marker.visible = false;
+      marker.position.set(dp.exteriorX, dp.exteriorY + 2.35, dp.exteriorZ);
       marker.rotation.y = dp.returnYaw;
       this.exteriorMarkers.add(marker);
 
@@ -124,17 +131,17 @@ export class InteriorManager {
     // 2. Build 24+ enterable Branesti houses (~20 Safe Houses with 8 distinct Romanian themed interiors + garages)
     const houseThemes = [
       'Casa Bunicilor',
-      'Camera Obscură',
+      'Camera Obscura',
       'Casa Muzicianului',
       'Biblioteca Profesorului',
-      'Sufragerie Modernă',
-      'Atelierul Meșterului',
-      'Cabana Vânătorului',
+      'Sufragerie Moderna',
+      'Atelierul Mesterului',
+      'Cabana Vanatorului',
       'Garsoniera Gamerului',
     ];
     houses.forEach((h, idx) => {
       const themeName = houseThemes[(slot) % houseThemes.length];
-      const title = h.isSafeHouse ? `Casă Sigură #${idx + 1} · ${themeName}` : `Garaj / Anexă #${idx + 1}`;
+      const title = h.isSafeHouse ? `Casa Sigura #${idx + 1} · ${themeName}` : `Garaj / Anexa #${idx + 1}`;
       const cell = InteriorKit.buildCell(
         h.id,
         h.archetype,
@@ -148,22 +155,26 @@ export class InteriorManager {
       this.cells.set(h.id, cell);
       this.interiorRoot.add(cell.group);
 
-      // ~15% of residential houses start locked (require Ranga to pry open); Safe Houses have warm amber porch beacon
+      // ~15% of residential houses start locked (require Ranga to pry open); flush brass plaque + warm porch bulb on facade door
       const locked = idx % 7 === 6;
       const marker = new THREE.Mesh(this.markerGeo, locked ? this.markerLockedMat : this.markerSafeMat);
-      marker.position.set(h.doorX, h.y + 1.08, h.doorZ);
+      marker.position.set(
+        h.facadeDoorX + Math.sin(h.facingAngle) * 0.06,
+        h.y + 1.75,
+        h.facadeDoorZ + Math.cos(h.facingAngle) * 0.06
+      );
       marker.rotation.y = h.facingAngle;
       this.exteriorMarkers.add(marker);
 
       if (h.isSafeHouse && !locked) {
         const lampGlow = new THREE.Mesh(
-          new THREE.SphereGeometry(0.14, 8, 6),
-          new THREE.MeshBasicMaterial({ color: 0xffc86b })
+          new THREE.SphereGeometry(0.11, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0xffcf70 })
         );
         lampGlow.position.set(
-          h.doorX + Math.sin(h.facingAngle) * 0.25,
-          h.y + 2.55,
-          h.doorZ + Math.cos(h.facingAngle) * 0.25
+          h.facadeDoorX + Math.sin(h.facingAngle) * 0.22,
+          h.y + 2.82,
+          h.facadeDoorZ + Math.cos(h.facingAngle) * 0.22
         );
         this.exteriorMarkers.add(lampGlow);
       }

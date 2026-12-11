@@ -39,7 +39,7 @@ export class IeleSystem {
       if (dist < 42) {
         this.tranceAmount = 0;
         this.dispersedUntil = performance.now() / 1000 + 25;
-        this.bus.emit('toast', { text: 'Blițul a rupt vraja Ielelor!', kind: 'success' });
+        this.bus.emit('toast', { text: 'Blitul a rupt vraja Ielelor!', kind: 'success' });
       }
     });
   }

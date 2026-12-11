@@ -51,7 +51,7 @@ export class CheckpointSystem {
           this.breachCooldown = 8;
           this.alert.addHeat(CONSTANTS.ALERT.CHECKPOINT_BREACH_ADD);
           this.bus.emit('toast', {
-            text: 'Ai forțat perimetrul cordonului DN3! (+40 Alertă)',
+            text: 'Ai fortat perimetrul cordonului DN3! (+40 Alerta)',
             kind: 'danger',
           });
         }

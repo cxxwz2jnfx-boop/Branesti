@@ -317,25 +317,25 @@ export class WorldEventSystem {
       {
         kind: 'anca_balloons',
         titleRo: RO.SPECIAL_EVENTS.BALLOON_TITLE,
-        rewardRo: 'Talismanul Ancăi (-38% baterii, +38% Stamina, +10% viteză)',
+        rewardRo: 'Talismanul Ancai (-38% baterii, +38% Stamina, +10% viteza)',
         completed: this.completedMilestones.has('anca_balloons'),
       },
       {
         kind: 'fa_i_poza_chioarei',
         titleRo: RO.SPECIAL_EVENTS.CHIOARA_TITLE,
-        rewardRo: 'Ochiul de Sticlă al Chioarei (radar fantome 110 m, bliț +45%)',
+        rewardRo: 'Ochiul de Sticla al Chioarei (radar fantome 110 m, blit +45%)',
         completed: this.completedMilestones.has('fa_i_poza_chioarei'),
       },
       {
         kind: 'postolache_surge',
         titleRo: RO.SPECIAL_EVENTS.RELAY_TITLE,
-        rewardRo: 'Permis VIP Mihai Postolache (3 min imunitate poliție)',
+        rewardRo: 'Permis VIP Mihai Postolache (3 min imunitate politie)',
         completed: this.completedMilestones.has('postolache_surge'),
       },
       {
         kind: 'supply_drop',
         titleRo: RO.SPECIAL_EVENTS.SUPPLY_TITLE,
-        rewardRo: 'Trusă Medicală, Conserve, Baterii & Sare Sfințită',
+        rewardRo: 'Trusa Medicala, Conserve, Baterii & Sare Sfintita',
         completed: this.completedMilestones.has('supply_drop'),
       },
     ];
@@ -425,7 +425,7 @@ export class WorldEventSystem {
       icon = 'FOTO';
       titleRo = RO.SPECIAL_EVENTS.CHIOARA_TITLE;
       descRo = RO.SPECIAL_EVENTS.CHIOARA_DESC;
-      progressText = 'Ridică DSLR [B] și fă-i poză fantomei cu ochi de sticlă!';
+      progressText = 'Ridica DSLR [B] si fa-i poza fantomei cu ochi de sticla!';
       this.chioaraOffsetX = 0;
       this.chioaraOffsetZ = 0;
       this.chioaraBlinkCooldown = 2.0;
@@ -438,7 +438,7 @@ export class WorldEventSystem {
       icon = 'LOOT';
       titleRo = RO.SPECIAL_EVENTS.SUPPLY_TITLE;
       descRo = RO.SPECIAL_EVENTS.SUPPLY_DESC;
-      progressText = 'Deschide cutia [Ține E]';
+      progressText = 'Deschide cutia [Tine E]';
       this.supplyGroup.position.set(this.eventX, this.eventY, this.eventZ);
       this.supplyGroup.visible = true;
     } else {
@@ -447,7 +447,7 @@ export class WorldEventSystem {
       icon = 'VIP';
       titleRo = RO.SPECIAL_EVENTS.RELAY_TITLE;
       descRo = RO.SPECIAL_EVENTS.RELAY_DESC;
-      progressText = 'Stabilizează releul [Ține E]';
+      progressText = 'Stabilizeaza releul [Tine E]';
       this.relayGroup.position.set(this.eventX, this.eventY, this.eventZ);
       this.relayGroup.visible = true;
     }
@@ -518,7 +518,7 @@ export class WorldEventSystem {
       if (dist <= 3.6) {
         return {
           key: 'special_talk_anca',
-          label: '[E] Vorbește cu Anca (Sparge Balonul!)',
+          label: '[E] Vorbeste cu Anca (Sparge Balonul!)',
           holdDuration: 0,
           dist: dist - 0.5,
           action: () => {
@@ -534,7 +534,7 @@ export class WorldEventSystem {
       if (dist <= 6.2) {
         return {
           key: 'special_chioara_snap',
-          label: '[B] Fă-i poză cu DSLR · sau [E] Bliț rapid Chioarei!',
+          label: '[B] Fa-i poza cu DSLR · sau [E] Blit rapid Chioarei!',
           holdDuration: 0,
           dist: dist - 0.8,
           action: () => {
@@ -551,7 +551,7 @@ export class WorldEventSystem {
     if (this.activeKind === 'supply_drop') {
       return {
         key: 'special_supply',
-        label: '[Ține E] Deschide Cutia de Urgență (Oră Specială)',
+        label: '[Tine E] Deschide Cutia de Urgenta (Ora Speciala)',
         holdDuration: 1.5,
         dist: dist - 0.6,
         action: () => this.completeActiveEvent(),
@@ -560,7 +560,7 @@ export class WorldEventSystem {
     if (this.activeKind === 'postolache_surge') {
       return {
         key: 'special_relay',
-        label: '[Ține E] Stabilizează Releul lui Comisar-Șef Mihai Postolache',
+        label: '[Tine E] Stabilizeaza Releul lui Comisar-Sef Mihai Postolache',
         holdDuration: 1.5,
         dist: dist - 0.6,
         action: () => this.completeActiveEvent(),
@@ -702,7 +702,7 @@ export class WorldEventSystem {
       this.callbacks.onGrantSanity(35);
       this.bus.emit('toast', { text: `${RO.SPECIAL_EVENTS.BALLOON_WIN} (+3 Piese Upgrade & Armament 9 mm!)`, kind: 'success' });
       this.bus.emit('subtitle', {
-        text: 'Anca: „Super tare! Activează Talismanul Ancăi din Rucsac [I] și încearcă Pistolul 9 mm [Q] contra monștrilor!”',
+        text: 'Anca: "Super tare! Activeaza Talismanul Ancai din Rucsac [I] si incearca Pistolul 9 mm [Q] contra monstrilor!"',
         duration: 6.5,
       });
     } else if (kind === 'fa_i_poza_chioarei') {
@@ -717,9 +717,9 @@ export class WorldEventSystem {
         this.inventory.addItem('munitie_ar', 28);
       }
       this.callbacks.onGrantSanity(40);
-      this.bus.emit('toast', { text: `${RO.SPECIAL_EVENTS.CHIOARA_WIN} (+4 Piese Upgrade & Muniție AR!)`, kind: 'success' });
+      this.bus.emit('toast', { text: `${RO.SPECIAL_EVENTS.CHIOARA_WIN} (+4 Piese Upgrade & Munitie AR!)`, kind: 'success' });
       this.bus.emit('subtitle', {
-        text: 'Ai surprins-o pe Chioara în cadru! Ochiul de Sticlă al Chioarei + Piese de Upgrade au fost adăugate în Rucsac [I]!',
+        text: 'Ai surprins-o pe Chioara in cadru! Ochiul de Sticla al Chioarei + Piese de Upgrade au fost adaugate in Rucsac [I]!',
         duration: 6.5,
       });
     } else if (kind === 'supply_drop') {
@@ -735,7 +735,7 @@ export class WorldEventSystem {
       if (this.inventory.maxSlots < 24) {
         this.inventory.addItem('rucsac_militar', 1);
       }
-      this.bus.emit('toast', { text: `${RO.SPECIAL_EVENTS.SUPPLY_WIN} (+Pușcă 12G / Muniție & Upgrade!)`, kind: 'success' });
+      this.bus.emit('toast', { text: `${RO.SPECIAL_EVENTS.SUPPLY_WIN} (+Pusca 12G / Munitie & Upgrade!)`, kind: 'success' });
     } else if (kind === 'postolache_surge') {
       this.inventory.addItem('permis_comisar', 1);
       this.inventory.addItem('piese_upgrade', 3);

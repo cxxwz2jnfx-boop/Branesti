@@ -90,7 +90,7 @@ export class CharacterCreatorUI {
   private getLockTooltip(achId?: AchievementId): string {
     if (!achId) return '';
     const def = this.achievements.getDef(achId);
-    return def ? `Blocat — Realizarea „${def.titleRo}”: ${def.descRo}` : 'Blocat';
+    return def ? `Blocat — Realizarea "${def.titleRo}": ${def.descRo}` : 'Blocat';
   }
 
   private render(): void {
@@ -147,14 +147,14 @@ export class CharacterCreatorUI {
       <div class="panel-card cc-shell">
         <div class="inv-header" style="margin-bottom:8px;padding-bottom:8px;">
           <div>
-            <div class="inv-title">CREARE PERSONAJ PRINCIPAL · BRĂNEȘTI</div>
-            <div class="inv-sub">ACELAȘI PERSONAJ PE TOATE LUMILE · REALIZĂRI DEBLOCATE: ${unlockedCount}/${totalAch}</div>
+            <div class="inv-title">CREARE PERSONAJ PRINCIPAL · BRANESTI</div>
+            <div class="inv-sub">ACELASI PERSONAJ PE TOATE LUMILE · REALIZARI DEBLOCATE: ${unlockedCount}/${totalAch}</div>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn ${this.activeTab === 'customize' ? 'btn-primary' : ''}" data-cc-tab="customize">Personalizare 3D</button>
-            <button class="btn ${this.activeTab === 'achievements' ? 'btn-primary' : ''}" data-cc-tab="achievements">Realizări (${unlockedCount}/${totalAch})</button>
+            <button class="btn ${this.activeTab === 'achievements' ? 'btn-primary' : ''}" data-cc-tab="achievements">Realizari (${unlockedCount}/${totalAch})</button>
             ${this.activeTab === 'customize' ? `<button class="btn" data-cc-random>Aleatoriu</button>` : ''}
-            ${this.allowCancel ? `<button class="btn" data-cc-cancel>Înapoi</button>` : ''}
+            ${this.allowCancel ? `<button class="btn" data-cc-cancel>Inapoi</button>` : ''}
           </div>
         </div>
 
@@ -162,7 +162,7 @@ export class CharacterCreatorUI {
           this.activeTab === 'achievements'
             ? `
           <div style="font-size:12.5px;color:#c2d0e2;margin-bottom:10px;">
-            Fiecare Realizare deblocată în Brănești adaugă permanent haine, pălării, vizoare sau constituția <strong>Musculos</strong> în Creatorul de Personaj!
+            Fiecare Realizare deblocata in Branesti adauga permanent haine, palarii, vizoare sau constitutia <strong>Musculos</strong> in Creatorul de Personaj!
           </div>
           <div class="upgrade-grid" style="max-height:66vh;overflow-y:auto;padding-right:4px;">${achBody}</div>
         `
@@ -181,22 +181,22 @@ export class CharacterCreatorUI {
           <div class="cc-controls-col">
             <div style="display:grid;grid-template-columns:1fr 1.15fr;gap:10px;">
               <div class="cc-field">
-                <label>NUMELE SUPRAVIEȚUITORULUI</label>
+                <label>NUMELE SUPRAVIETUITORULUI</label>
                 <input class="cc-input" type="text" maxlength="22" data-cc-name value="${d.name.replace(/"/g, '&quot;')}" placeholder="Ex: Tudor..." style="padding:7px 10px;font-size:13.5px;" />
               </div>
               <div class="cc-field">
-                <label>CONSTITUȚIE (★ = REALIZARE)</label>
+                <label>CONSTITUTIE (★ = REALIZARE)</label>
                 <div class="cc-btn-row">${optionButtons(CHARACTER_PRESETS.builds, d.bodyBuild, 'cc-build')}</div>
               </div>
             </div>
 
             <div class="cc-field">
-              <label>ȚINUTĂ / UNIFORMĂ SPECIALĂ</label>
+              <label>TINUTA / UNIFORMA SPECIALA</label>
               <div class="cc-btn-row">${optionButtons(CHARACTER_PRESETS.outfits, d.outfitStyle, 'cc-outfit')}</div>
             </div>
 
             <div class="cc-field">
-              <label>STIL PĂR / PĂLĂRIE / CAGULĂ</label>
+              <label>STIL PAR / PALARIE / CAGULA</label>
               <div class="cc-btn-row">${optionButtons(CHARACTER_PRESETS.hairs, d.hairStyle, 'cc-hair')}</div>
             </div>
 
@@ -207,9 +207,9 @@ export class CharacterCreatorUI {
 
             <div class="cc-swatch-grid">
               <div class="cc-field"><label>TON PIELE</label><div class="cc-swatches">${swatchRow(CHARACTER_PRESETS.skins, d.skinColor, 'skin')}</div></div>
-              <div class="cc-field"><label>CULOARE PĂR / PĂLĂRIE</label><div class="cc-swatches">${swatchRow(CHARACTER_PRESETS.hairColors, d.hairColor, 'haircol')}</div></div>
-              <div class="cc-field"><label>GEACĂ (ȘI MÂNECI 3D)</label><div class="cc-swatches">${swatchRow(CHARACTER_PRESETS.jackets, d.jacketColor, 'jacket')}</div></div>
-              <div class="cc-field"><label>MĂNUȘI TACTICE 3D</label><div class="cc-swatches">${swatchRow(CHARACTER_PRESETS.gloves, d.gloveColor, 'glove')}</div></div>
+              <div class="cc-field"><label>CULOARE PAR / PALARIE</label><div class="cc-swatches">${swatchRow(CHARACTER_PRESETS.hairColors, d.hairColor, 'haircol')}</div></div>
+              <div class="cc-field"><label>GEACA (SI MANECI 3D)</label><div class="cc-swatches">${swatchRow(CHARACTER_PRESETS.jackets, d.jacketColor, 'jacket')}</div></div>
+              <div class="cc-field"><label>MANUSI TACTICE 3D</label><div class="cc-swatches">${swatchRow(CHARACTER_PRESETS.gloves, d.gloveColor, 'glove')}</div></div>
             </div>
 
             <div class="cc-field">
@@ -228,7 +228,7 @@ export class CharacterCreatorUI {
             </div>
 
             <button class="btn btn-primary" data-cc-save style="margin-top:4px;padding:10px 16px;font-size:14.5px;">
-              SALVEAZĂ PERSONAJUL PRINCIPAL &amp; CONTINUĂ
+              SALVEAZA PERSONAJUL PRINCIPAL &amp; CONTINUA
             </button>
           </div>
         </div>

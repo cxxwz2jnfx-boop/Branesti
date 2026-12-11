@@ -41,7 +41,10 @@ export class VehicleController {
   public totalDrivenMeters = 0;
 
   private bodyRig = new THREE.Group();
+  private wheelPivots: THREE.Group[] = [];
   private wheels: THREE.Mesh[] = [];
+  private driverDoorPivot!: THREE.Group;
+  private doorOpenAlpha = 0;
   private steeringWheel: THREE.Group;
   private wiperLeft!: THREE.Group;
   private wiperRight!: THREE.Group;
@@ -130,19 +133,60 @@ export class VehicleController {
     const doorPanelGeo = track(new THREE.BoxGeometry(0.11, 0.58, 2.28));
     const rubStripGeo = track(new THREE.BoxGeometry(0.03, 0.055, 2.18));
     const handleGeo = track(new THREE.BoxGeometry(0.04, 0.036, 0.16));
-    for (const sx of [-0.84, 0.84]) {
+    // Sculpted wheel arches + exhaust tailpipe + roof whip antenna
+    const archGeo = track(new THREE.BoxGeometry(0.09, 0.24, 0.78));
+    for (const [ax, az] of [[-0.86, 1.32], [0.86, 1.32], [-0.86, -1.26], [0.86, -1.26]]) {
+      const arch = new THREE.Mesh(archGeo, trimMat);
+      arch.position.set(ax, 0.56, az);
+      this.bodyRig.add(arch);
+    }
+    const exhaust = new THREE.Mesh(track(new THREE.CylinderGeometry(0.038, 0.038, 0.26, 8)), chromeMat);
+    exhaust.rotation.x = Math.PI / 2;
+    exhaust.position.set(-0.54, 0.29, -2.22);
+    const roofAnt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.008, 0.012, 0.44, 6)), trimMat);
+    roofAnt.position.set(0, 1.88, 0.42);
+    roofAnt.rotation.x = -0.35;
+    this.bodyRig.add(exhaust, roofAnt);
+
+    // Driver-side hinged door pivot (+X side in local Logan cockpit coords) so stepping out visibly swings the door
+    this.driverDoorPivot = new THREE.Group();
+    this.driverDoorPivot.position.set(0.84, 0.7, 0.65);
+    const drvFrontDoor = new THREE.Mesh(track(new THREE.BoxGeometry(0.11, 0.58, 1.12)), bodyMat);
+    drvFrontDoor.position.set(0, 0, -0.56);
+    drvFrontDoor.castShadow = true;
+    const drvInner = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.48, 1.02)), interiorMat);
+    drvInner.position.set(-0.05, 0.02, -0.56);
+    const drvRub = new THREE.Mesh(track(new THREE.BoxGeometry(0.03, 0.055, 1.08)), trimMat);
+    drvRub.position.set(0.055, -0.1, -0.56);
+    const drvHandle = new THREE.Mesh(handleGeo, trimMat);
+    drvHandle.position.set(0.06, 0.16, -0.78);
+    const drvMirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 0.1, 0.12)), trimMat);
+    drvMirror.position.set(0.1, 0.34, -0.04);
+    this.driverDoorPivot.add(drvFrontDoor, drvInner, drvRub, drvHandle, drvMirror);
+    this.bodyRig.add(this.driverDoorPivot);
+
+    // Driver-side rear door + full passenger-side door panel
+    const drvRearDoor = new THREE.Mesh(track(new THREE.BoxGeometry(0.11, 0.58, 1.14)), bodyMat);
+    drvRearDoor.position.set(0.84, 0.7, -0.82);
+    drvRearDoor.castShadow = true;
+    const drvRearHandle = new THREE.Mesh(handleGeo, trimMat);
+    drvRearHandle.position.set(0.9, 0.86, -0.62);
+    this.bodyRig.add(drvRearDoor, drvRearHandle);
+
+    {
+      const sx = -0.84;
       const door = new THREE.Mesh(doorPanelGeo, bodyMat);
       door.position.set(sx, 0.7, -0.2);
       door.castShadow = true;
       const innerCard = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.48, 2.1)), interiorMat);
-      innerCard.position.set(sx - Math.sign(sx) * 0.05, 0.72, -0.2);
+      innerCard.position.set(sx + 0.05, 0.72, -0.2);
       const rub = new THREE.Mesh(rubStripGeo, trimMat);
-      rub.position.set(sx + Math.sign(sx) * 0.055, 0.6, -0.2);
+      rub.position.set(sx - 0.055, 0.6, -0.2);
       const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 0.1, 0.12)), trimMat);
-      mirror.position.set(sx + Math.sign(sx) * 0.1, 1.04, 0.62);
+      mirror.position.set(sx - 0.1, 1.04, 0.62);
       for (const hz of [0.22, -0.58]) {
         const handle = new THREE.Mesh(handleGeo, trimMat);
-        handle.position.set(sx + Math.sign(sx) * 0.06, 0.86, hz);
+        handle.position.set(sx - 0.06, 0.86, hz);
         this.bodyRig.add(handle);
       }
       this.bodyRig.add(door, innerCard, rub, mirror);
@@ -373,7 +417,7 @@ export class VehicleController {
       this.bodyRig.add(hl, ind, fog, tl);
     }
 
-    // 4 alloy wheels mounted to root (independent of sprung body pitch/roll)
+    // 4 alloy wheels mounted via steering pivots (front wheels visually turn left/right!)
     const wheelGeo = track(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16));
     wheelGeo.rotateZ(Math.PI / 2);
     const rimGeo = track(new THREE.CylinderGeometry(0.19, 0.19, 0.24, 10));
@@ -387,13 +431,16 @@ export class VehicleController {
       [0.86, -1.26],
     ];
     for (const [wx, wz] of wheelCoords) {
+      const piv = new THREE.Group();
+      piv.position.set(wx, 0.32, wz);
       const w = new THREE.Mesh(wheelGeo, tireMat);
-      w.position.set(wx, 0.32, wz);
       w.castShadow = true;
       const rim = new THREE.Mesh(rimGeo, rimMat);
       const hub = new THREE.Mesh(hubGeo, trimMat);
       w.add(rim, hub);
-      this.root.add(w);
+      piv.add(w);
+      this.root.add(piv);
+      this.wheelPivots.push(piv);
       this.wheels.push(w);
     }
 
@@ -475,7 +522,7 @@ export class VehicleController {
     // Headlight indicator
     ctx.fillStyle = this.headlightsOn ? '#4da3ff' : '#26303d';
     ctx.font = '700 10px Consolas, monospace';
-    ctx.fillText(this.headlightsOn ? 'FAZĂ' : 'LOGAN', 128, 84);
+    ctx.fillText(this.headlightsOn ? 'FAZA' : 'LOGAN', 128, 84);
 
     this.gaugeTex.needsUpdate = true;
   }
@@ -498,16 +545,53 @@ export class VehicleController {
     }
   }
 
-  public exit(): THREE.Vector3 {
+  public exit(): { pos: THREE.Vector3; yaw: number; startCamPos: THREE.Vector3 } {
+    const fwdX = Math.sin(this.rotY);
+    const fwdZ = Math.cos(this.rotY);
+    const leftX = Math.cos(this.rotY);
+    const leftZ = -Math.sin(this.rotY);
+    const startCamPos = new THREE.Vector3(
+      this.position.x + leftX * 0.36 - fwdX * 0.12,
+      this.position.y + 1.41,
+      this.position.z + leftZ * 0.36 - fwdZ * 0.12
+    );
+
     this.isPlayerInside = false;
     this.engineRunning = false;
     this.speed = 0;
+    this.doorOpenAlpha = 1.0;
     this.bus.emit('sfxTrigger', { id: 'car_door' });
-    const leftX = Math.cos(this.rotY) * 1.95;
-    const leftZ = -Math.sin(this.rotY) * 1.95;
-    const ex = this.position.x + leftX;
-    const ez = this.position.z + leftZ;
-    return new THREE.Vector3(ex, this.elevation.getWalkableHeight(ex, ez), ez);
+
+    // Try driver-side exterior first; fall back to passenger-side or rear if parked tight against a wall
+    const candidates: [number, number][] = [
+      [this.position.x + leftX * 1.85, this.position.z + leftZ * 1.85],
+      [this.position.x - leftX * 1.85, this.position.z - leftZ * 1.85],
+      [this.position.x - fwdX * 2.85, this.position.z - fwdZ * 2.85],
+    ];
+    let chosenX = candidates[0][0];
+    let chosenZ = candidates[0][1];
+    for (const [cx, cz] of candidates) {
+      const test = this.collision.resolveCapsuleMove(
+        this.position.x,
+        this.position.z,
+        cx,
+        cz,
+        this.position.y,
+        1.7,
+        0.42,
+        'exterior'
+      );
+      if (!test.collided) {
+        chosenX = cx;
+        chosenZ = cz;
+        break;
+      }
+    }
+
+    const wy = this.elevation.getWalkableHeight(chosenX, chosenZ);
+    // Face forward parallel with the Dacia Logan (natural step-out angle, no jarring spin)
+    const exitYaw = Math.atan2(-fwdX, -fwdZ);
+    return { pos: new THREE.Vector3(chosenX, wy, chosenZ), yaw: exitYaw, startCamPos };
   }
 
   public refuel(amount = 50): void {
@@ -517,7 +601,7 @@ export class VehicleController {
 
   public repairStall(): void {
     this.stalled = false;
-    this.bus.emit('toast', { text: 'Dacia Logan IF 07 BRN a fost reparată! Motorul poate porni.', kind: 'success' });
+    this.bus.emit('toast', { text: 'Dacia Logan IF 07 BRN a fost reparata! Motorul poate porni.', kind: 'success' });
   }
 
   public update(dt: number, camera: THREE.PerspectiveCamera, isRaining: boolean): void {
@@ -557,6 +641,11 @@ export class VehicleController {
       const targetSteerVis = steer * 0.95;
       this.steerAngle += (targetSteerVis - this.steerAngle) * Math.min(1, dt * 10);
       this.steeringWheel.rotation.z = this.steerAngle;
+      // Visually pivot front wheels left/right
+      if (this.wheelPivots.length >= 2) {
+        this.wheelPivots[0].rotation.y = this.steerAngle * 0.42;
+        this.wheelPivots[1].rotation.y = this.steerAngle * 0.42;
+      }
 
       if (!this.stalled && this.fuel > 0) {
         if (Math.abs(throttle) > 0.05) {
@@ -671,6 +760,15 @@ export class VehicleController {
       this.pitchTilt *= Math.max(0, 1 - dt * 6);
       this.rollTilt *= Math.max(0, 1 - dt * 6);
       this.syncTransform();
+    }
+
+    // Smoothly close driver door after player steps out
+    if (this.doorOpenAlpha > 0) {
+      this.doorOpenAlpha = Math.max(0, this.doorOpenAlpha - dt * 1.45);
+      const swing = Math.sin(this.doorOpenAlpha * Math.PI) * 0.95;
+      this.driverDoorPivot.rotation.y = -swing;
+    } else {
+      this.driverDoorPivot.rotation.y = 0;
     }
 
     const hlIntensity = this.headlightsOn ? 92 : 0;

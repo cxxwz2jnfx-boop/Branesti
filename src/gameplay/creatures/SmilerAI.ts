@@ -158,7 +158,7 @@ export class SmilerAI {
 
         if (dist < 1.9 && !ctx.playerHidden && u.attackCooldown <= 0) {
           u.attackCooldown = 2.2;
-          ctx.damagePlayer(14, 'Cei de Afară');
+          ctx.damagePlayer(14, 'Cei de Afara');
           this.bus.emit('sfxTrigger', { id: 'horror_sting' });
         }
       }

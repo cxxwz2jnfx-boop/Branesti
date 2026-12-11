@@ -29,7 +29,7 @@ function createWindow() {
     fullscreen: true,
     show: false,
     icon: path.join(__dirname, 'icon.png'),
-    title: 'Brănești: Zile Supraviețuite',
+    title: 'Branesti: Zile Supravietuite',
     backgroundColor: '#080a0f',
     autoHideMenuBar: true,
     webPreferences: {
@@ -77,7 +77,7 @@ ipcMain.handle('branesti:savePhotoToDesktop', async (_event, base64Png, rawFilen
     const resolvedDir = path.resolve(photosDir);
     const resolvedTarget = path.resolve(targetPath);
     if (!resolvedTarget.startsWith(resolvedDir + path.sep)) {
-      return { ok: false, error: 'Nume fișier respins.' };
+      return { ok: false, error: 'Nume fisier respins.' };
     }
 
     const stripped = base64Png.replace(/^data:image\/png;base64,/, '');

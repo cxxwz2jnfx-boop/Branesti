@@ -36,11 +36,48 @@ export class RoadAndRailwayBuilder {
 
     const dn3Segments: [number, number][] = [];
     const dn3Polylines: [number, number][][] = [];
+    const pavedRoads: { road: OsmRoad; halfW: number }[] = [];
+
+    for (const road of gis.roads) {
+      if (road.pts.length < 2) continue;
+      const isDn3 = road.cls === 'primary' || road.ref === 'DN3' || (road.name?.includes('Bratianu') ?? false) || (road.name?.includes('Bratianu') ?? false);
+      const isPaved =
+        isDn3 ||
+        ['secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'primary_link', 'secondary_link'].includes(
+          road.cls
+        );
+      if (isPaved) {
+        pavedRoads.push({ road, halfW: gis.getRoadWidth(road.cls) * 0.5 });
+      }
+    }
+
+    const isInsideOtherRoad = (px: number, pz: number, ownRoad: OsmRoad, extraMargin = 0.65): boolean => {
+      for (const entry of pavedRoads) {
+        if (entry.road === ownRoad) continue;
+        const maxDistSq = (entry.halfW + extraMargin) * (entry.halfW + extraMargin);
+        const pts = entry.road.pts;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i];
+          const [bx, bz] = pts[i + 1];
+          const dx = bx - ax;
+          const dz = bz - az;
+          const l2 = dx * dx + dz * dz;
+          if (l2 < 0.2) continue;
+          const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
+          const cx = ax + dx * t;
+          const cz = az + dz * t;
+          const d2 = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+          if (d2 < maxDistSq) return true;
+        }
+      }
+      return false;
+    };
 
     for (const road of gis.roads) {
       if (road.pts.length < 2) continue;
       const width = gis.getRoadWidth(road.cls);
-      const isDn3 = road.cls === 'primary' || road.ref === 'DN3' || (road.name?.includes('Brătianu') ?? false);
+      const isDn3 = road.cls === 'primary' || road.ref === 'DN3' || (road.name?.includes('Bratianu') ?? false) || (road.name?.includes('Bratianu') ?? false);
+      const isSecondary = road.cls === 'secondary' || road.cls === 'tertiary';
       const isPaved =
         isDn3 ||
         ['secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'primary_link', 'secondary_link'].includes(
@@ -48,33 +85,35 @@ export class RoadAndRailwayBuilder {
         );
       const isGravel = road.cls === 'service' || road.cls === 'track' || road.surface === 'gravel';
 
-      // Slight vertical offset hierarchy to guarantee zero z-fighting
-      const yOffset = isDn3 ? 0.14 : isPaved ? 0.1 : isGravel ? 0.07 : 0.05;
-      const ribbon = this.createRoadRibbon(road.pts, width, yOffset, gis, isDn3 ? 0.06 : 0.03);
+      // Clean vertical offset hierarchy so overlapping road junctions never Z-fight
+      const yOffset = isDn3 ? 0.16 : isSecondary ? 0.13 : isPaved ? 0.1 : isGravel ? 0.07 : 0.05;
+      const ribbon = this.createRoadRibbon(road.pts, width, yOffset, gis, isDn3 ? 0.045 : 0.022);
       if (ribbon) {
         if (isPaved) asphaltGeos.push(ribbon);
         else if (isGravel) gravelGeos.push(ribbon);
         else dirtGeos.push(ribbon);
       }
 
-      // Curbs & sidewalks on primary/secondary roads
+      // Curbs & sidewalks on primary/secondary roads, clipped cleanly away from intersecting roads
       if (isDn3 || road.cls === 'secondary') {
-        const leftCurb = this.createOffsetStrip(road.pts, width * 0.5 + 0.55, 0.9, yOffset + 0.05, gis);
-        const rightCurb = this.createOffsetStrip(road.pts, -(width * 0.5 + 0.55), 0.9, yOffset + 0.05, gis);
+        const clipFn = (x: number, z: number) => isInsideOtherRoad(x, z, road, 1.35);
+        const leftCurb = this.createOffsetStrip(road.pts, width * 0.5 + 0.55, 0.85, yOffset + 0.03, gis, clipFn);
+        const rightCurb = this.createOffsetStrip(road.pts, -(width * 0.5 + 0.55), 0.85, yOffset + 0.03, gis, clipFn);
         if (leftCurb) curbGeos.push(leftCurb);
         if (rightCurb) curbGeos.push(rightCurb);
       }
 
-      // Crisp white dashed centerline & solid shoulder edges on DN3
+      // Crisp white dashed centerline & solid shoulder edges on DN3 (also clipped at intersections)
       if (isDn3) {
         dn3Polylines.push(road.pts);
         for (const pt of road.pts) dn3Segments.push(pt);
-        const edgeL = this.createOffsetStrip(road.pts, width * 0.43, 0.16, yOffset + 0.025, gis);
-        const edgeR = this.createOffsetStrip(road.pts, -width * 0.43, 0.16, yOffset + 0.025, gis);
+        const clipEdge = (x: number, z: number) => isInsideOtherRoad(x, z, road, 0.85);
+        const edgeL = this.createOffsetStrip(road.pts, width * 0.43, 0.15, yOffset + 0.035, gis, clipEdge);
+        const edgeR = this.createOffsetStrip(road.pts, -width * 0.43, 0.15, yOffset + 0.035, gis, clipEdge);
         if (edgeL) markingGeos.push(edgeL);
         if (edgeR) markingGeos.push(edgeR);
 
-        const dashes = this.createDashedCenterline(road.pts, yOffset + 0.03, gis);
+        const dashes = this.createDashedCenterline(road.pts, yOffset + 0.04, gis);
         if (dashes) markingGeos.push(dashes);
       }
     }
@@ -115,16 +154,40 @@ export class RoadAndRailwayBuilder {
     const prim = gis.getLandmark('primarie');
     const pol = gis.getLandmark('politie');
     const cwTargets: [number, number][] = [
-      [parc.x + 6, parc.z + 16],
-      [mag.x + 12, mag.z - 12],
-      [prim.x, prim.z + 14],
-      [pol.x, pol.z + 12],
+      [parc.x + 26, parc.z + 18],
+      [mag.x + 14, mag.z - 14],
+      [prim.x + 8, prim.z + 14],
+      [pol.x + 4, pol.z + 12],
     ];
+    const isNearCrossRoad = (wx: number, wz: number): boolean => {
+      let hitCount = 0;
+      for (const entry of pavedRoads) {
+        const maxD2 = (entry.halfW + 3.5) * (entry.halfW + 3.5);
+        for (let i = 0; i < entry.road.pts.length - 1; i++) {
+          const [ax, az] = entry.road.pts[i];
+          const [bx, bz] = entry.road.pts[i + 1];
+          const dx = bx - ax;
+          const dz = bz - az;
+          const l2 = dx * dx + dz * dz;
+          if (l2 < 0.2) continue;
+          const t = Math.max(0, Math.min(1, ((wx - ax) * dx + (wz - az) * dz) / l2));
+          const cx = ax + dx * t;
+          const cz = az + dz * t;
+          if ((wx - cx) * (wx - cx) + (wz - cz) * (wz - cz) < maxD2) {
+            hitCount++;
+            break;
+          }
+        }
+        if (hitCount >= 2) return true;
+      }
+      return false;
+    };
     const placedCrosswalks: { x: number; z: number }[] = [];
     for (const [tx, tz] of cwTargets) {
       const snapped = snapToDn3(tx, tz);
       if (!snapped) continue;
-      if (placedCrosswalks.some((p) => Math.hypot(p.x - snapped.x, p.z - snapped.z) < 38)) continue;
+      if (isNearCrossRoad(snapped.x, snapped.z)) continue;
+      if (placedCrosswalks.some((p) => Math.hypot(p.x - snapped.x, p.z - snapped.z) < 42)) continue;
       placedCrosswalks.push({ x: snapped.x, z: snapped.z });
       const cwGeo = this.createCrosswalk(snapped.x, snapped.z, snapped.angle, gis);
       if (cwGeo) markingGeos.push(cwGeo);
@@ -346,15 +409,17 @@ export class RoadAndRailwayBuilder {
     lateralOffset: number,
     stripWidth: number,
     yOffset: number,
-    gis: BranestiGIS
+    gis: BranestiGIS,
+    shouldClip?: (x: number, z: number) => boolean
   ): THREE.BufferGeometry | null {
-    const pts = resamplePolyline(rawPts, 10);
+    const pts = resamplePolyline(rawPts, 4.5);
     if (pts.length < 2) return null;
 
     const halfW = stripWidth * 0.5;
     const positions: number[] = [];
     const normals: number[] = [];
     const indices: number[] = [];
+    const clipped: boolean[] = [];
 
     for (let i = 0; i < pts.length; i++) {
       const [x, z] = pts[i];
@@ -380,14 +445,16 @@ export class RoadAndRailwayBuilder {
 
       positions.push(lx, ly, lz, rx, ry, rz);
       normals.push(0, 1, 0, 0, 1, 0);
+      clipped.push(shouldClip ? shouldClip(cx, cz) : false);
 
-      if (i > 0) {
+      if (i > 0 && !clipped[i] && !clipped[i - 1]) {
         const b = (i - 1) * 2;
         const c = i * 2;
         indices.push(b, c, b + 1, b + 1, c, c + 1);
       }
     }
 
+    if (indices.length === 0) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));

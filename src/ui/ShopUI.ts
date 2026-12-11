@@ -3,7 +3,7 @@ import { ITEM_DB, type ItemId } from '../items/ItemDatabase';
 import type { InventorySystem } from '../player/InventorySystem';
 import { getItemSvgIcon } from './ItemIcons';
 
-export type ShopVendorId = 'mircea' | 'connect_r';
+export type ShopVendorId = 'mircea' | 'connect_r' | 'contraband';
 
 export interface ShopCatalogEntry {
   itemId: ItemId;
@@ -12,35 +12,52 @@ export interface ShopCatalogEntry {
   noteRo: string;
 }
 
+const CONTRABAND_CATALOG: ShopCatalogEntry[] = [
+  { itemId: 'pistol_9mm', qty: 1, priceLei: 340, noteRo: 'Contrabanda fara serie (+55% suprataxa strada)' },
+  { itemId: 'pusca_pompa', qty: 1, priceLei: 520, noteRo: 'Pusca 12G adusa pe sub mana (suprataxa)' },
+  { itemId: 'pusca_ar', qty: 1, priceLei: 720, noteRo: 'Pusca AR militara de contrabanda (suprataxa)' },
+  { itemId: 'munitie_9mm', qty: 18, priceLei: 110, noteRo: '18 cartuse 9mm — pret de carantina' },
+  { itemId: 'munitie_12g', qty: 10, priceLei: 145, noteRo: '10 cartuse 12G — marfa rara' },
+  { itemId: 'munitie_ar', qty: 30, priceLei: 190, noteRo: '30 cartuse 5.56 — pe sub mana' },
+  { itemId: 'joint_amsterdam', qty: 2, priceLei: 120, noteRo: '2x Joint Amsterdam (suprataxa de colt de strada)' },
+  { itemId: 'pachet_tigari', qty: 2, priceLei: 70, noteRo: '2x Pachet tigari de contrabanda fara timbru' },
+  { itemId: 'bere_blonda', qty: 2, priceLei: 55, noteRo: '2x Bere rece scoasa din lada' },
+  { itemId: 'fumigena', qty: 2, priceLei: 150, noteRo: '2x Fumigena tactica — scapi rapid de politie' },
+  { itemId: 'trusa_prim_ajutor', qty: 1, priceLei: 155, noteRo: 'Trusa medicala de urgenta (suprataxa)' },
+  { itemId: 'piese_upgrade', qty: 3, priceLei: 210, noteRo: '3x Piese Upgrade furate din depozit' },
+  { itemId: 'canistra_benzina', qty: 1, priceLei: 115, noteRo: 'Benzina trasa la furtun pentru Dacia Logan' },
+  { itemId: 'ranga', qty: 1, priceLei: 140, noteRo: 'Ranga de otel pentru spart usi incuiate' },
+];
+
 const MIRCEA_CATALOG: ShopCatalogEntry[] = [
-  { itemId: 'pachet_tigari', qty: 1, priceLei: 25, noteRo: 'Țigări clasice — aprinzi în mână, ții [Click] să tragi & sufli fum!' },
-  { itemId: 'bere_blonda', qty: 1, priceLei: 18, noteRo: 'Bere rece 5% — 3 înghițituri, te calmează și te poate îmbăta!' },
-  { itemId: 'baterie_aa', qty: 2, priceLei: 30, noteRo: '2x Baterii AA pentru Lanternă / DSLR' },
-  { itemId: 'conserva', qty: 1, priceLei: 28, noteRo: '+45 Hrană, +15 Sănătate' },
-  { itemId: 'bandaj', qty: 1, priceLei: 35, noteRo: '+35 Sănătate instant' },
+  { itemId: 'pachet_tigari', qty: 1, priceLei: 25, noteRo: 'Tigari clasice — aprinzi in mana, tii [Click] sa tragi & sufli fum!' },
+  { itemId: 'bere_blonda', qty: 1, priceLei: 18, noteRo: 'Bere rece 5% — 3 inghitituri, te calmeaza si te poate imbata!' },
+  { itemId: 'baterie_aa', qty: 2, priceLei: 30, noteRo: '2x Baterii AA pentru Lanterna / DSLR' },
+  { itemId: 'conserva', qty: 1, priceLei: 28, noteRo: '+45 Hrana, +15 Sanatate' },
+  { itemId: 'bandaj', qty: 1, priceLei: 35, noteRo: '+35 Sanatate instant' },
   { itemId: 'calmante', qty: 1, priceLei: 50, noteRo: '+45 Luciditate · Imunitate 90s' },
-  { itemId: 'trusa_prim_ajutor', qty: 1, priceLei: 95, noteRo: '+75 Sănătate · +15 Luciditate' },
+  { itemId: 'trusa_prim_ajutor', qty: 1, priceLei: 95, noteRo: '+75 Sanatate · +15 Luciditate' },
   { itemId: 'canistra_benzina', qty: 1, priceLei: 70, noteRo: '+50% combustibil Dacia Logan' },
-  { itemId: 'sare_sfintita', qty: 1, priceLei: 55, noteRo: 'Cerc anti-fantome / +40% protecție casă' },
-  { itemId: 'apa_sfintita', qty: 1, priceLei: 65, noteRo: 'Paralizează Strigoii și pe Oliver Varga' },
-  { itemId: 'fumigena', qty: 1, priceLei: 60, noteRo: 'Perdea de fum anti-Pricolici & Poliție' },
-  { itemId: 'munitie_9mm', qty: 12, priceLei: 55, noteRo: '12 cartușe 9 mm pentru Pistol' },
-  { itemId: 'munitie_12g', qty: 6, priceLei: 75, noteRo: '6 cartușe cal. 12 pentru Pușcă cu Alică' },
-  { itemId: 'munitie_ar', qty: 20, priceLei: 105, noteRo: '20 cartușe 5.56 pentru Pușcă AR' },
+  { itemId: 'sare_sfintita', qty: 1, priceLei: 55, noteRo: 'Cerc anti-fantome / +40% protectie casa' },
+  { itemId: 'apa_sfintita', qty: 1, priceLei: 65, noteRo: 'Paralizeaza Strigoii si pe Oliver Varga' },
+  { itemId: 'fumigena', qty: 1, priceLei: 60, noteRo: 'Perdea de fum anti-Pricolici & Politie' },
+  { itemId: 'munitie_9mm', qty: 12, priceLei: 55, noteRo: '12 cartuse 9 mm pentru Pistol' },
+  { itemId: 'munitie_12g', qty: 6, priceLei: 75, noteRo: '6 cartuse cal. 12 pentru Pusca cu Alica' },
+  { itemId: 'munitie_ar', qty: 20, priceLei: 105, noteRo: '20 cartuse 5.56 pentru Pusca AR' },
   { itemId: 'piese_upgrade', qty: 2, priceLei: 110, noteRo: '2x Piese pentru Upgrade-uri Lv. 1–5' },
   { itemId: 'rucsac_militar', qty: 1, priceLei: 240, noteRo: 'Extinde rucsacul cu +8 sloturi' },
-  { itemId: 'pistol_9mm', qty: 1, priceLei: 220, noteRo: 'Armă 9 mm precisă (upgradabilă Lv. 5)' },
-  { itemId: 'pusca_pompa', qty: 1, priceLei: 340, noteRo: 'Pușcă cu Alică 12G · impact uriaș' },
-  { itemId: 'pusca_ar', qty: 1, priceLei: 480, noteRo: 'Pușcă Automată AR cu lunetă holografică' },
+  { itemId: 'pistol_9mm', qty: 1, priceLei: 220, noteRo: 'Arma 9 mm precisa (upgradabila Lv. 5)' },
+  { itemId: 'pusca_pompa', qty: 1, priceLei: 340, noteRo: 'Pusca cu Alica 12G · impact urias' },
+  { itemId: 'pusca_ar', qty: 1, priceLei: 480, noteRo: 'Pusca Automata AR cu luneta holografica' },
 ];
 
 const CONNECT_R_CATALOG: ShopCatalogEntry[] = [
-  { itemId: 'joint_amsterdam', qty: 1, priceLei: 45, noteRo: 'Aprinzi în mână, ții [Click] să tragi — mod vizual „Amsterdam”!' },
-  { itemId: 'joint_amsterdam', qty: 3, priceLei: 120, noteRo: 'Pachet „Bilet Dus-Întors Amsterdam” (3x Joint)' },
-  { itemId: 'bere_blonda', qty: 2, priceLei: 34, noteRo: '2x Bere Blondă rece de peron (pentru combo Crossfaded)' },
-  { itemId: 'pachet_tigari', qty: 1, priceLei: 26, noteRo: 'Țigări „Carpați” pentru așteptat trenul' },
-  { itemId: 'biscuiti', qty: 2, priceLei: 35, noteRo: 'Gustare rapidă de peron (pentru pofta de după)' },
-  { itemId: 'apa_minerala', qty: 2, priceLei: 30, noteRo: 'Apă rece de drum lung spre Olanda' },
+  { itemId: 'joint_amsterdam', qty: 1, priceLei: 45, noteRo: 'Aprinzi in mana, tii [Click] sa tragi — mod vizual "Amsterdam"!' },
+  { itemId: 'joint_amsterdam', qty: 3, priceLei: 120, noteRo: 'Pachet "Bilet Dus-Intors Amsterdam" (3x Joint)' },
+  { itemId: 'bere_blonda', qty: 2, priceLei: 34, noteRo: '2x Bere Blonda rece de peron (pentru combo Crossfaded)' },
+  { itemId: 'pachet_tigari', qty: 1, priceLei: 26, noteRo: 'Tigari "Carpati" pentru asteptat trenul' },
+  { itemId: 'biscuiti', qty: 2, priceLei: 35, noteRo: 'Gustare rapida de peron (pentru pofta de dupa)' },
+  { itemId: 'apa_minerala', qty: 2, priceLei: 30, noteRo: 'Apa rece de drum lung spre Olanda' },
 ];
 
 export function getItemSellValue(id: ItemId): number {
@@ -91,6 +108,7 @@ export interface ShopCallbacks {
 export class ShopUI {
   private root: HTMLDivElement;
   private vendor: ShopVendorId = 'mircea';
+  private customTitle: string | null = null;
   private activeTab: 'buy' | 'sell' = 'buy';
   private onCloseCb: (() => void) | null = null;
 
@@ -110,8 +128,9 @@ export class ShopUI {
     return !this.root.classList.contains('hidden');
   }
 
-  public open(vendor: ShopVendorId, onClose: () => void): void {
+  public open(vendor: ShopVendorId, onClose: () => void, customDealerName?: string): void {
     this.vendor = vendor;
+    this.customTitle = customDealerName ?? null;
     this.activeTab = 'buy';
     this.onCloseCb = onClose;
     this.render();
@@ -129,14 +148,19 @@ export class ShopUI {
   private render(): void {
     const lei = this.cb.getLei();
     const isConnectR = this.vendor === 'connect_r';
+    const isContraband = this.vendor === 'contraband';
     const title = isConnectR
       ? 'CONNECT-R · PERONUL SPRE AMSTERDAM (GARA CFR)'
-      : 'MAGAZINUL LUI MIRCEA CIMPOEAȘ · BRĂNEȘTI';
+      : isContraband
+      ? `${(this.customTitle ?? 'CONTRABANDIST').toUpperCase()} · CONTRABANDA LA SUPRATAXA`
+      : 'MAGAZINUL LUI MIRCEA CIMPOEAS · BRANESTI';
     const subtitle = isConnectR
-      ? '„N-am avion să iau să merg în Amsterdam, mergem cu trenu! AAAAAAAAA!”'
-      : 'Cumpără provizii, arme, muniție și piese de upgrade sau vinde loot-ul din rucsac pe Lei.';
+      ? '"N-am avion sa iau sa merg in Amsterdam, mergem cu trenu! AAAAAAAAA!"'
+      : isContraband
+      ? 'Marfa rara pe sub mana la pret piperat de carantina — fara bon fiscal, doar Lei cash!'
+      : 'Cumpara provizii, arme, munitie si piese de upgrade sau vinde loot-ul din rucsac pe Lei.';
 
-    const catalog = isConnectR ? CONNECT_R_CATALOG : MIRCEA_CATALOG;
+    const catalog = isConnectR ? CONNECT_R_CATALOG : isContraband ? CONTRABAND_CATALOG : MIRCEA_CATALOG;
 
     let bodyHtml = '';
     if (this.activeTab === 'buy') {
@@ -147,8 +171,8 @@ export class ShopUI {
             !def.droppable && this.inventory.hasItem(entry.itemId);
           const canAfford = lei >= entry.priceLei && !alreadyOwnedUnique;
           const btnLabel = alreadyOwnedUnique
-            ? 'DEȚINUT'
-            : `Cumpără · ${entry.priceLei} LEI`;
+            ? 'DETINUT'
+            : `Cumpara · ${entry.priceLei} LEI`;
           return `
             <div class="shop-item-card">
               <div class="shop-item-top">
@@ -181,7 +205,7 @@ export class ShopUI {
               <div class="shop-item-icon">${getItemSvgIcon(slot.itemId, def.meshColor, 28)}</div>
               <div style="flex:1;min-width:0;">
                 <div class="shop-item-name">${def.nameRo} ×${slot.count}</div>
-                <div class="shop-item-note">Preț vânzare: ${unitPrice} Lei / buc.</div>
+                <div class="shop-item-note">Pret vanzare: ${unitPrice} Lei / buc.</div>
               </div>
             </div>
             <div style="display:flex;gap:6px;">
@@ -194,7 +218,7 @@ export class ShopUI {
       bodyHtml =
         sellRows.length > 0
           ? `<div class="shop-grid">${sellRows.join('')}</div>`
-          : `<div style="padding:28px;text-align:center;color:#93a2b6;font-size:13.5px;">Nu ai obiecte de vânzare în rucsac. Adună loot din case, seifuri și canalizare!</div>`;
+          : `<div style="padding:28px;text-align:center;color:#93a2b6;font-size:13.5px;">Nu ai obiecte de vanzare in rucsac. Aduna loot din case, seifuri si canalizare!</div>`;
     }
 
     this.root.innerHTML = `
@@ -206,13 +230,13 @@ export class ShopUI {
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
             <div class="shop-lei-pill">${lei} LEI</div>
-            <button class="btn" data-shop-talk>Vorbește (Poveste)</button>
-            <button class="btn btn-primary" data-shop-close>Închide [Esc]</button>
+            <button class="btn" data-shop-talk>Vorbeste (Poveste)</button>
+            <button class="btn btn-primary" data-shop-close>Inchide [Esc]</button>
           </div>
         </div>
 
         <div class="shop-tabs">
-          <button class="btn ${this.activeTab === 'buy' ? 'btn-primary' : ''}" data-shop-tab="buy">Cumpără</button>
+          <button class="btn ${this.activeTab === 'buy' ? 'btn-primary' : ''}" data-shop-tab="buy">Cumpara</button>
           <button class="btn ${this.activeTab === 'sell' ? 'btn-primary' : ''}" data-shop-tab="sell">Vinde din Rucsac</button>
         </div>
 
@@ -244,14 +268,14 @@ export class ShopUI {
         }
         const ok = this.inventory.addItem(entry.itemId, entry.qty);
         if (!ok) {
-          this.bus.emit('toast', { text: 'Rucsacul este plin! Vinde ceva sau depune în Seiful de Acasă.', kind: 'warn' });
+          this.bus.emit('toast', { text: 'Rucsacul este plin! Vinde ceva sau depune in Seiful de Acasa.', kind: 'warn' });
           return;
         }
         this.cb.addLei(-entry.priceLei);
         this.bus.emit('sfxTrigger', { id: 'cash_register', volume: 0.72 });
         const def = ITEM_DB[entry.itemId];
         this.bus.emit('toast', {
-          text: `Ai cumpărat ${def.nameRo}${entry.qty > 1 ? ` ×${entry.qty}` : ''} (-${entry.priceLei} Lei)!`,
+          text: `Ai cumparat ${def.nameRo}${entry.qty > 1 ? ` ×${entry.qty}` : ''} (-${entry.priceLei} Lei)!`,
           kind: 'success',
         });
         this.cb.onTradeComplete(this.vendor, entry.itemId);
@@ -269,7 +293,7 @@ export class ShopUI {
         if (this.inventory.consumeItem(slot.itemId, 1)) {
           this.cb.addLei(gain);
           this.bus.emit('sfxTrigger', { id: 'cash_register', volume: 0.65 });
-          this.bus.emit('toast', { text: `Ai vândut ${name} (+${gain} Lei)!`, kind: 'success' });
+          this.bus.emit('toast', { text: `Ai vandut ${name} (+${gain} Lei)!`, kind: 'success' });
           this.cb.onTradeComplete(this.vendor);
           this.render();
         }
@@ -287,7 +311,7 @@ export class ShopUI {
         if (this.inventory.consumeItem(slot.itemId, qty)) {
           this.cb.addLei(gain);
           this.bus.emit('sfxTrigger', { id: 'cash_register', volume: 0.72 });
-          this.bus.emit('toast', { text: `Ai vândut ${name} ×${qty} (+${gain} Lei)!`, kind: 'success' });
+          this.bus.emit('toast', { text: `Ai vandut ${name} ×${qty} (+${gain} Lei)!`, kind: 'success' });
           this.cb.onTradeComplete(this.vendor);
           this.render();
         }

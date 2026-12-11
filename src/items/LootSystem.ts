@@ -221,9 +221,9 @@ export class LootSystem {
       spawn(item, qty, sx, sy, sz, 'exterior');
     }
 
-    // Randomized interior loot tables
-    const shopPool: ItemId[] = ['conserva', 'apa_minerala', 'biscuiti', 'baterie_aa', 'calmante', 'piese_upgrade'];
-    const housePool: ItemId[] = ['bandaj', 'sare', 'lumanare', 'conserva', 'apa_minerala', 'piese_upgrade', 'munitie_9mm', 'munitie_12g', 'carpa'];
+    // Clean high-value interior loot tables (zero junk clutter like empty cans/rags)
+    const shopPool: ItemId[] = ['conserva', 'bere_blonda', 'pachet_tigari', 'baterie_aa', 'calmante', 'piese_upgrade'];
+    const housePool: ItemId[] = ['bandaj', 'sare', 'conserva', 'baterie_aa', 'piese_upgrade', 'munitie_9mm', 'munitie_12g', 'pachet_tigari'];
     const garagePool: ItemId[] = ['canistra_benzina', 'fumigena', 'ranga', 'piese_upgrade', 'munitie_ar', 'munitie_12g', 'baterie_aa'];
 
     for (const [id, cell] of interiors.cells) {

@@ -98,7 +98,7 @@ export class CameraViewfinderUI {
     const iso = s.nightVision ? 6400 : 3200;
     this.telemetryEl.innerHTML = `
       <span>${s.focalMm} mm • f/1.8 • 1/60 • ISO ${iso}</span>
-      <span>BRĂNEȘTI, IF • ${RO.HUD.DAY_PREFIX} ${s.day} • ${s.timeStr} • ${s.zoneName}</span>
+      <span>BRANESTI, IF • ${RO.HUD.DAY_PREFIX} ${s.day} • ${s.timeStr} • ${s.zoneName}</span>
     `;
   }
 

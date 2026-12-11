@@ -87,7 +87,7 @@ export class PandarAI {
         const dot = (dx * ev.dirX + dz * ev.dirZ) / (dist || 1);
         if (dot > 0.35 || dist < 6) {
           this.stunnedUntil = Math.max(this.stunnedUntil, performance.now() / 1000 + CONSTANTS.CAMERA_DSLR.FLASH_STUN_PANDAR_SEC);
-          this.bus.emit('toast', { text: 'Blițul xenon l-a orbit pe Oliver Varga Leonard (3.5 s)!', kind: 'success' });
+          this.bus.emit('toast', { text: 'Blitul xenon l-a orbit pe Oliver Varga Leonard (3.5 s)!', kind: 'success' });
         }
       }
     });
@@ -105,7 +105,7 @@ export class PandarAI {
     this.group.scale.set(1, 1, 1);
     this.group.position.copy(this.position);
     this.bus.emit('subtitle', {
-      text: 'O umbră înaltă cu felinar apare în ceață... Oliver Varga Leonard te caută!',
+      text: 'O umbra inalta cu felinar apare in ceata... Oliver Varga Leonard te cauta!',
       duration: 5.0,
     });
   }
@@ -208,7 +208,7 @@ export class PandarAI {
       // Melee strike if catching player outdoors
       if (distToPlayer < 2.25 && !ctx.playerHidden && this.attackCooldown <= 0) {
         this.attackCooldown = 2.8;
-        ctx.damagePlayer(24, 'Pândarul');
+        ctx.damagePlayer(24, 'Pandarul');
         this.bus.emit('sfxTrigger', { id: 'horror_sting' });
       }
     } else {

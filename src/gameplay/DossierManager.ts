@@ -39,7 +39,7 @@ export class DossierManager {
     this.bus.emit('clueCollected', { clueId, totalCollected: this.collected.size });
     if (def) {
       this.bus.emit('toast', {
-        text: `Dovadă ${this.collected.size}/7: ${def.titleRo}`,
+        text: `Dovada ${this.collected.size}/7: ${def.titleRo}`,
         kind: 'success',
       });
     }

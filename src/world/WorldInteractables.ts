@@ -201,8 +201,8 @@ export class WorldInteractables {
       },
       {
         id: 'safe_magazin',
-        x: mag.x - 4.8,
-        z: mag.z + 5.2,
+        x: mag.x - 8.2,
+        z: mag.z + 5.0,
         code: '2200',
         loot: [
           { itemId: 'baterie_aa', count: 2 },
@@ -278,18 +278,18 @@ export class WorldInteractables {
     const latchGeo = this.trackGeo(new THREE.BoxGeometry(0.18, 0.1, 0.06));
 
     const defs: { x: number; z: number; rotY: number; loot: { itemId: ItemId; count: number }[] }[] = [
-      { x: parc.x - 2.2, z: parc.z + 11.2, rotY: 0.3, loot: [{ itemId: 'ranga', count: 1 }, { itemId: 'baterie_aa', count: 1 }] },
+      { x: parc.x - 2.2, z: parc.z + 11.2, rotY: 0.3, loot: [{ itemId: 'ranga', count: 1 }, { itemId: 'baterie_aa', count: 2 }] },
       { x: parc.x + 9.2, z: parc.z - 4.2, rotY: -0.5, loot: [{ itemId: 'conserva', count: 1 }, { itemId: 'bandaj', count: 1 }] },
-      { x: mag.x + 3.5, z: mag.z + 6.2, rotY: 0.1, loot: [{ itemId: 'apa_minerala', count: 2 }, { itemId: 'biscuiti', count: 1 }] },
-      { x: mag.x + 10.5, z: mag.z + 4.5, rotY: -0.2, loot: [{ itemId: 'baterie_aa', count: 2 }, { itemId: 'carpa', count: 2 }] },
+      { x: mag.x - 9.2, z: mag.z + 1.5, rotY: 0.1, loot: [{ itemId: 'bere_blonda', count: 2 }, { itemId: 'pachet_tigari', count: 1 }] },
+      { x: mag.x + 12.6, z: mag.z + 4.8, rotY: -0.2, loot: [{ itemId: 'baterie_aa', count: 2 }, { itemId: 'piese_upgrade', count: 2 }] },
       { x: licee.x + 6.5, z: licee.z + 9.5, rotY: 0.4, loot: [{ itemId: 'calmante', count: 1 }, { itemId: 'bandaj', count: 2 }] },
-      { x: prim.x + 8.5, z: prim.z + 7.2, rotY: -0.1, loot: [{ itemId: 'momeala_sonora', count: 1 }, { itemId: 'baterie_aa', count: 1 }] },
+      { x: prim.x + 8.5, z: prim.z + 7.2, rotY: -0.1, loot: [{ itemId: 'momeala_sonora', count: 1 }, { itemId: 'baterie_aa', count: 2 }] },
       { x: politie.x - 5.2, z: politie.z + 6.4, rotY: 0.2, loot: [{ itemId: 'fumigena', count: 2 }, { itemId: 'trusa_prim_ajutor', count: 1 }] },
-      { x: halta.x + 6.5, z: halta.z - 5.2, rotY: 0.0, loot: [{ itemId: 'canistra_benzina', count: 1 }, { itemId: 'conserva_goala', count: 2 }] },
-      { x: pod.x + 28, z: pod.z + 4.5, rotY: 1.2, loot: [{ itemId: 'sare', count: 2 }, { itemId: 'baterie_aa', count: 1 }] },
+      { x: halta.x + 6.5, z: halta.z - 5.2, rotY: 0.0, loot: [{ itemId: 'canistra_benzina', count: 1 }, { itemId: 'munitie_9mm', count: 12 }] },
+      { x: pod.x + 28, z: pod.z + 4.5, rotY: 1.2, loot: [{ itemId: 'sare', count: 2 }, { itemId: 'baterie_aa', count: 2 }] },
       { x: canton.x - 4.5, z: canton.z + 5.5, rotY: 0.8, loot: [{ itemId: 'trusa_prim_ajutor', count: 1 }, { itemId: 'sare_sfintita', count: 1 }] },
       { x: biserica.x - 4.5, z: biserica.z + 8.0, rotY: 0.2, loot: [{ itemId: 'apa_sfintita', count: 2 }, { itemId: 'tamaie', count: 2 }] },
-      { x: -120, z: 32, rotY: 0.1, loot: [{ itemId: 'baterie_uzata', count: 2 }, { itemId: 'carpa', count: 2 }] },
+      { x: -120, z: 32, rotY: 0.1, loot: [{ itemId: 'munitie_12g', count: 6 }, { itemId: 'piese_upgrade', count: 2 }] },
     ];
 
     defs.forEach((d, idx) => {

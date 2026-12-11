@@ -120,7 +120,7 @@ export function generateFallbackBranesti(): BakedBranestiData {
   const forests: BakedBranestiData['forests'] = [
     {
       id: 5001,
-      name: 'Pădurea Pustnicu',
+      name: 'Padurea Pustnicu',
       outer: [
         [520, 140],
         [1260, 100],
@@ -134,7 +134,7 @@ export function generateFallbackBranesti(): BakedBranestiData {
     },
     {
       id: 5002,
-      name: 'Pădurea Pustnicu',
+      name: 'Padurea Pustnicu',
       outer: [
         [-1260, -1260],
         [1260, -1260],
@@ -204,13 +204,13 @@ export function generateFallbackBranesti(): BakedBranestiData {
     forests,
     landuses: [],
     pois: [
-      { id: 7001, x: 0, z: -26, category: 'amenity', kind: 'townhall', name: 'Primăria Brănești' },
-      { id: 7002, x: -128, z: -430, category: 'railway', kind: 'halt', name: 'Halta Brănești-Sat' },
+      { id: 7001, x: 0, z: -26, category: 'amenity', kind: 'townhall', name: 'Primaria Branesti' },
+      { id: 7002, x: -128, z: -430, category: 'railway', kind: 'halt', name: 'Halta Branesti-Sat' },
       { id: 7003, x: -120, z: -430, category: 'railway', kind: 'level_crossing' },
-      { id: 7004, x: 110, z: -120, category: 'amenity', kind: 'school', name: 'Colegiul Silvic „Theodor Pietraru”' },
-      { id: 7005, x: -80, z: 75, category: 'leisure', kind: 'park', name: 'Parcul Brănești' },
+      { id: 7004, x: 110, z: -120, category: 'amenity', kind: 'school', name: 'Colegiul Silvic "Theodor Pietraru"' },
+      { id: 7005, x: -80, z: 75, category: 'leisure', kind: 'park', name: 'Parcul Branesti' },
       { id: 7006, x: 45, z: 22, category: 'shop', kind: 'convenience', name: 'Magazin Mixt' },
-      { id: 7007, x: -42, z: -30, category: 'amenity', kind: 'police', name: 'Postul de Poliție Brănești' },
+      { id: 7007, x: -42, z: -30, category: 'amenity', kind: 'police', name: 'Postul de Politie Branesti' },
     ],
     streetNodes: [],
     barriers: [],

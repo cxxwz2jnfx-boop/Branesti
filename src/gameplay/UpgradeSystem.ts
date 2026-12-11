@@ -23,33 +23,33 @@ const UPGRADE_COSTS = [0, 2, 3, 5, 7]; // Cost to upgrade FROM lv (1->2: 2, 2->3
 export const UPGRADE_DEFS: UpgradeDef[] = [
   {
     key: 'flashlight',
-    nameRo: 'Lanternă Tactică',
-    descRo: 'Crește raza fasciculului luminos și reduce consumul bateriilor AA pe timp de noapte.',
-    statSummary: (lv) => `Rază +${(lv - 1) * 18}% · Consum -${Math.min(56, (lv - 1) * 14)}%`,
+    nameRo: 'Lanterna Tactica',
+    descRo: 'Creste raza fasciculului luminos si reduce consumul bateriilor AA pe timp de noapte.',
+    statSummary: (lv) => `Raza +${(lv - 1) * 18}% · Consum -${Math.min(56, (lv - 1) * 14)}%`,
   },
   {
     key: 'pistol',
-    nameRo: 'Pistol Carpați 9 mm',
-    descRo: 'Mărește daunele gloanțelor 9 mm, mărește încărcătorul și stabilizează reculul.',
-    statSummary: (lv) => `Daune ${Math.round(32 * (1 + (lv - 1) * 0.22))} · Încărcător ${12 + (lv - 1) * 2} gl.`,
+    nameRo: 'Pistol Carpati 9 mm',
+    descRo: 'Mareste daunele gloantelor 9 mm, mareste incarcatorul si stabilizeaza reculul.',
+    statSummary: (lv) => `Daune ${Math.round(32 * (1 + (lv - 1) * 0.22))} · Incarcator ${12 + (lv - 1) * 2} gl.`,
   },
   {
     key: 'shotgun',
-    nameRo: 'Pușcă cu Alică 12G',
-    descRo: 'Putere uriașă de aproape (6 alice), magazie extinsă și reîncărcare rapidă cu pompă.',
+    nameRo: 'Pusca cu Alica 12G',
+    descRo: 'Putere uriasa de aproape (6 alice), magazie extinsa si reincarcare rapida cu pompa.',
     statSummary: (lv) => `Daune ${Math.round(84 * (1 + (lv - 1) * 0.2))} · Tub ${6 + (lv - 1)} cart.`,
   },
   {
     key: 'ar',
-    nameRo: 'Pușcă Automată AR',
-    descRo: 'Putere de foc crescută, încărcător extins și cadență rapidă contra lui Oliver Varga Leonard.',
-    statSummary: (lv) => `Daune ${Math.round(28 * (1 + (lv - 1) * 0.2))} · Încărcător ${24 + (lv - 1) * 4} gl.`,
+    nameRo: 'Pusca Automata AR',
+    descRo: 'Putere de foc crescuta, incarcator extins si cadenta rapida contra lui Oliver Varga Leonard.',
+    statSummary: (lv) => `Daune ${Math.round(28 * (1 + (lv - 1) * 0.2))} · Incarcator ${24 + (lv - 1) * 4} gl.`,
   },
   {
     key: 'backpack',
     nameRo: 'Rucsac Tactic Extins',
-    descRo: 'Adaugă +4 sloturi suplimentare în rucsac per nivel (până la 32 de sloturi de transport).',
-    statSummary: (lv) => `Capacitate: ${16 + (lv - 1) * 4} sloturi`,
+    descRo: 'Adauga +3 sloturi suplimentare in rucsac per nivel (pana la 32 de sloturi de transport).',
+    statSummary: (lv) => `Capacitate: ${20 + (lv - 1) * 3} sloturi`,
   },
 ];
 
@@ -91,7 +91,7 @@ export class UpgradeSystem {
     const def = UPGRADE_DEFS.find((d) => d.key === key);
     this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.6 });
     this.bus.emit('toast', {
-      text: `Upgrade reușit! ${def?.nameRo ?? key} a ajuns la Nivelul ${this.levels[key]}!`,
+      text: `Upgrade reusit! ${def?.nameRo ?? key} a ajuns la Nivelul ${this.levels[key]}!`,
       kind: 'success',
     });
     onApplied?.();
@@ -99,7 +99,7 @@ export class UpgradeSystem {
   }
 
   public getBackpackCapacity(bonusSlots = 0): number {
-    return Math.min(32, 16 + (this.levels.backpack - 1) * 4 + bonusSlots);
+    return Math.min(32, 20 + (this.levels.backpack - 1) * 3 + bonusSlots);
   }
 
   public serialize(): UpgradeLevels {

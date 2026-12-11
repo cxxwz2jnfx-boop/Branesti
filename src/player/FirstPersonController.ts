@@ -31,6 +31,7 @@ export class FirstPersonController {
   public currentInteriorId: string | undefined = undefined;
   public floorYOverride: number | null = null;
   public cameraShake = 0;
+  public cameraRoll = 0;
 
   private eyeHeight = CONSTANTS.PLAYER.EYE_HEIGHT_STAND;
   private bobPhase = 0;
@@ -59,6 +60,7 @@ export class FirstPersonController {
     bus: EventBus
   ) {
     this.camera = camera;
+    this.camera.rotation.order = 'YXZ';
     this.elevation = elevation;
     this.collision = collision;
     this.sewer = sewer;
@@ -269,7 +271,7 @@ export class FirstPersonController {
       this.position.z - Math.sin(this.yaw) * bobX
     );
 
-    const euler = new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ');
+    const euler = new THREE.Euler(this.pitch, this.yaw, this.cameraRoll, 'YXZ');
     this.camera.quaternion.setFromEuler(euler);
   }
 

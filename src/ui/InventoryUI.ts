@@ -3,7 +3,7 @@ import { UPGRADE_DEFS, type UpgradeKey, type UpgradeSystem } from '../gameplay/U
 import type { MilestoneEntry } from '../gameplay/WorldEventSystem';
 import { CraftingSystem } from '../items/CraftingSystem';
 import { ITEM_DB, type ItemCategory, type ItemId } from '../items/ItemDatabase';
-import type { InventorySystem } from '../player/InventorySystem';
+import { HOTBAR_SIZE, type InventorySystem } from '../player/InventorySystem';
 import { getItemSvgIcon } from './ItemIcons';
 
 function getCategoryAccent(cat: ItemCategory, id: ItemId): string {
@@ -12,91 +12,212 @@ function getCategoryAccent(cat: ItemCategory, id: ItemId): string {
   if (id === 'permis_comisar') return '#f5c842';
   switch (cat) {
     case 'medical':
-      return '#d94848';
+      return '#e05252';
     case 'food':
-      return '#d9a043';
+      return '#e0a444';
     case 'power':
-      return '#e6c24c';
+      return '#f0cc4e';
     case 'ward':
-      return '#6ad49a';
+      return '#5ad895';
     case 'defense':
-      return '#ff7849';
+      return '#ff7b4a';
     case 'tool':
     case 'vehicle':
-      return '#8fa3bc';
+      return '#8fa8c8';
     default:
-      return '#6c7a8d';
+      return '#708094';
   }
 }
 
 function getItemQuickGuide(id: ItemId): { badge: string; badgeColor: string; howTo: string } {
   switch (id) {
     case 'baterie_aa':
-      return { badge: '+100% BATERIE', badgeColor: '#e6c24c', howTo: 'Apasă „Folosește” sau [R] pentru a reîncărca Lanterna [F] sau Camera DSLR [B].' };
+      return {
+        badge: '+100% BATERIE LANTERNA / DSLR',
+        badgeColor: '#f0cc4e',
+        howTo: 'Pune bateria pe bara 1-9, selecteaz-o si apasa [Click Stanga] (sau apasa [R] direct) ca sa reincarci Lanterna [F] sau Camera DSLR [B] la 100%.',
+      };
     case 'bandaj':
-      return { badge: '+35 SĂNĂTATE', badgeColor: '#e05858', howTo: 'Apasă „Folosește” din Rucsac sau tasta rapidă (1–6) pentru vindecare imediată.' };
+      return {
+        badge: '+35 SANATATE',
+        badgeColor: '#e05858',
+        howTo: 'Selecteaza pe bara 1-9 si apasa [Click Stanga] pentru vindecare rapida.',
+      };
     case 'trusa_prim_ajutor':
-      return { badge: '+75 SĂNĂTATE · +15 LUCIDITATE', badgeColor: '#ff5252', howTo: 'Vindecare completă de urgență! Ține-o pe bara 1–6.' };
+      return {
+        badge: '+75 SANATATE · +15 LUCIDITATE',
+        badgeColor: '#ff5252',
+        howTo: 'Vindecare mare de urgenta! Selecteaza pe bara 1-9 si apasa [Click Stanga].',
+      };
     case 'conserva':
-      return { badge: '+45 HRANĂ · +15 SĂNĂTATE', badgeColor: '#d9a043', howTo: 'Reface energia, viața și îți dă Stamina de sprint.' };
+      return {
+        badge: '+45 HRANA · +15 VIATA',
+        badgeColor: '#e0a444',
+        howTo: 'Mananca cu [Click Stanga] din mana ca sa refaci energia, viata si rezistenta de sprint.',
+      };
     case 'apa_minerala':
-      return { badge: '+25 HRANĂ · +10 SĂNĂTATE', badgeColor: '#66c7eb', howTo: 'Hidratare rapidă + bonus de rezistență la alergat.' };
+      return {
+        badge: '+25 HRANA · +10 VIATA',
+        badgeColor: '#66c7eb',
+        howTo: 'Bea cu [Click Stanga] din mana pentru hidratare si Stamina instant.',
+      };
     case 'biscuiti':
-      return { badge: '+25 HRANĂ · +8 LUCIDITATE', badgeColor: '#e0b072', howTo: 'Gustare rapidă care reface Stamina și calmul.' };
+      return {
+        badge: '+25 HRANA · +8 LUCIDITATE',
+        badgeColor: '#e0b072',
+        howTo: 'Gustare rapida cu [Click Stanga] din mana.',
+      };
     case 'calmante':
-      return { badge: '+45 LUCIDITATE · IMUNITATE 90s', badgeColor: '#74c0fc', howTo: 'Oprește halucinațiile și tremurul de frică timp de 90 de secunde.' };
+      return {
+        badge: '+45 LUCIDITATE · IMUNITATE 90s',
+        badgeColor: '#74c0fc',
+        howTo: 'Opreste halucinatiile si tremurul de frica 90 de secunde ([Click Stanga] din mana).',
+      };
     case 'sare':
     case 'sare_sfintita':
-      return { badge: 'CERC DE SARE / CASĂ SIGURĂ', badgeColor: '#6ad49a', howTo: 'În Case Sigure [Ține E] pe ferestre; afară apasă „Folosește” ca să desenezi un Cerc de Sare anti-fantome 45 s!' };
+      return {
+        badge: 'CERC ANTI-FANTOME / CASA',
+        badgeColor: '#5ad895',
+        howTo: 'Afara: [Click Stanga] din mana deseneaza un Cerc de Sare care respinge fantomele 45s. In Case Sigure: [Tine E] pe ferestre.',
+      };
     case 'lumanare':
-      return { badge: '+22 LUCIDITATE / PROTECȚIE', badgeColor: '#f2d080', howTo: 'Fortifică Case Sigure [Ține E] sau aprinde-o din Rucsac pentru +22 Luciditate.' };
+      return {
+        badge: '+22 LUCIDITATE / PROTECTIE',
+        badgeColor: '#f2d080',
+        howTo: '[Click Stanga] din mana pentru +22 Luciditate, sau [Tine E] pe ferestrele Caselor Sigure.',
+      };
     case 'tamaie':
-      return { badge: 'AURĂ CAMUFLAJ 45s', badgeColor: '#e8bc66', howTo: 'Aprinde din Rucsac pentru 45 s de camuflaj anti-fantome și regenerare Luciditate.' };
+      return {
+        badge: 'CAMUFLAJ ANTI-FANTOME 45s',
+        badgeColor: '#e8bc66',
+        howTo: '[Click Stanga] din mana pentru 45s de aura protectoare si camuflaj fata de fantome.',
+      };
     case 'fumigena':
-      return { badge: 'PERDEA FUM · POLIȚIE & PRICOLICI', badgeColor: '#ff7043', howTo: 'Aruncă cu [G] sau apasă „Folosește” — orbește Echipajul Dur și alungă Pricolicii 15 s!' };
+      return {
+        badge: 'NOR DE FUM · CLICK STANGA',
+        badgeColor: '#ff7043',
+        howTo: 'Selecteaza pe bara 1-9 si apasa [Click Stanga] (sau [G]) ca sa o arunci! Orbeste politia si sperie Pricolicii 15s.',
+      };
     case 'apa_sfintita':
-      return { badge: 'STUN STRIGOI & OLIVER VARGA', badgeColor: '#62e6ff', howTo: 'Aruncă cu [G] — paralizează Strigoii (6 s) și îl oprește chiar și pe Oliver Varga Leonard (5 s)!' };
+      return {
+        badge: 'STUN FANTOME · CLICK STANGA',
+        badgeColor: '#62e6ff',
+        howTo: 'Selecteaza pe bara 1-9 si apasa [Click Stanga] ca sa arunci — paralizeaza Strigoii si pe Oliver Varga Leonard!',
+      };
     case 'momeala_sonora':
-      return { badge: 'DISTRAGERE 55m', badgeColor: '#e6c24c', howTo: 'Aruncă cu [G] pentru a atrage patrulele și creaturile în altă direcție.' };
+      return {
+        badge: 'DISTRAGERE 55m · CLICK STANGA',
+        badgeColor: '#e6c24c',
+        howTo: 'Selecteaza pe bara 1-9 si apasa [Click Stanga] ca sa o arunci — atrage politia si monstrii departe de tine.',
+      };
     case 'permis_comisar':
-      return { badge: 'PERMIS VIP POLIȚIE (3 MIN)', badgeColor: '#f5c842', howTo: 'Activează din Rucsac — anulează instant Alerta și îți dă liberă trecere 3 minute chiar și pe lângă Echipajul Dur!' };
+      return {
+        badge: 'PERMIS VIP POLITIE (3 MIN)',
+        badgeColor: '#f5c842',
+        howTo: 'Activeaza cu [Click Stanga] din mana — anuleaza Alerta si ai libera trecere 3 minute pe langa politie!',
+      };
     case 'talisman_anca':
-      return { badge: 'RELICVĂ PERMANENTĂ · ANCA', badgeColor: '#f06595', howTo: 'Activează PERMANENT: -38% consum baterii, +38% regenerare Stamina, +10% viteză și HP/Luciditate 100%!' };
+      return {
+        badge: 'RELICVA PERMANENTA · ANCA',
+        badgeColor: '#f06595',
+        howTo: 'Activeaza PERMANENT: -38% consum baterii, +38% Stamina, +10% viteza si HP/Luciditate 100%!',
+      };
     case 'ochi_chioara':
-      return { badge: 'RELICVĂ PERMANENTĂ · CHIOARA', badgeColor: '#62e6ff', howTo: 'Activează PERMANENT: radar fantome la 110 m pe minimapă, -35% pierdere Luciditate și bliț DSLR +45% mai puternic!' };
+      return {
+        badge: 'RELICVA PERMANENTA · CHIOARA',
+        badgeColor: '#62e6ff',
+        howTo: 'Activeaza PERMANENT: radar fantome la 115 m pe minimapa, -35% pierdere Luciditate si blit DSLR mai puternic!',
+      };
     case 'ranga':
-      return { badge: 'UNEALTĂ · UȘI & EVACUARE', badgeColor: '#a8b6c8', howTo: 'Păstreaz-o în Rucsac pentru a forța [Ține E] uși încuiate și Gura de Evacuare.' };
+      return {
+        badge: 'UNEALTA · USI INCUIATE',
+        badgeColor: '#a8b6c8',
+        howTo: 'Pastreaz-o in rucsac pentru a forta [Tine E] usile incuiate si grilajul de la Gura de Evacuare.',
+      };
     case 'canistra_benzina':
-      return { badge: '+50% COMBUSTIBIL IF 07 BRN', badgeColor: '#d94848', howTo: 'Apropie-te de mașina IF 07 BRN și ține apăsat [E] ca să alimentezi.' };
+      return {
+        badge: '+50% BENZINA DACIA LOGAN',
+        badgeColor: '#d94848',
+        howTo: 'Apropie-te de Dacia Logan IF 07 BRN si tine apasat [E] ca sa alimentezi rezervorul.',
+      };
     case 'pistol_9mm':
-      return { badge: 'ARMĂ 9 MM · [Q] ECHIPEAZĂ', badgeColor: '#ff922b', howTo: 'Apasă „Folosește” sau [Q] ca să scoți Pistolul 9mm. [Click Stânga] trage, [R] încarcă. Upgradează-l în fila „Upgrade-uri”!' };
+      return {
+        badge: 'PISTOL 9 MM · CLICK TRAGE',
+        badgeColor: '#ff922b',
+        howTo: 'Pune pe bara 1-9 si selecteaza slotul ca sa scoti Pistolul automat. [Click Stanga] trage, [R] incarca.',
+      };
     case 'pusca_pompa':
-      return { badge: 'PUȘCĂ CU ALICĂ 12G · [Q]', badgeColor: '#e85d3f', howTo: '6 alice de aproape cu impact uriaș! Apasă „Folosește” sau [Q], [Click Stânga] trage, [R] încarcă.' };
+      return {
+        badge: 'PUSCA 12G · IMPACT URIAS',
+        badgeColor: '#e85d3f',
+        howTo: 'Pune pe bara 1-9 si selecteaza slotul ca sa scoti Pusca 12G. [Click Stanga] trage, [R] incarca.',
+      };
     case 'pusca_ar':
-      return { badge: 'PUȘCĂ AUTOMATĂ AR · [Q]', badgeColor: '#ff6b6b', howTo: 'Apasă „Folosește” sau [Q] ca să scoți Pușca Automată AR. Ține [Click Stânga] pentru foc automat contra lui Oliver Varga Leonard!' };
+      return {
+        badge: 'PUSCA AUTOMATA AR 5.56',
+        badgeColor: '#ff6b6b',
+        howTo: 'Pune pe bara 1-9 si selecteaza slotul. Tine [Click Stanga] pentru foc automat, [R] incarca.',
+      };
     case 'munitie_9mm':
-      return { badge: 'MUNIȚIE PISTOL 9 MM', badgeColor: '#e6c24c', howTo: 'Se încarcă automat când apeși [R] cu Pistolul 9 mm în mână.' };
+      return {
+        badge: 'MUNITIE PISTOL 9 MM',
+        badgeColor: '#e6c24c',
+        howTo: 'Ramane in rucsac — se incarca automat cand apesi [R] cu Pistolul 9 mm in mana.',
+      };
     case 'munitie_12g':
-      return { badge: 'CARTUȘE 12G (ALICĂ)', badgeColor: '#e85d3f', howTo: 'Se încarcă automat când apeși [R] cu Pușca cu Alică 12G în mână.' };
+      return {
+        badge: 'CARTUSE 12G (ALICA)',
+        badgeColor: '#e85d3f',
+        howTo: 'Ramane in rucsac — se incarca automat cand apesi [R] cu Pusca 12G in mana.',
+      };
     case 'munitie_ar':
-      return { badge: 'MUNIȚIE PUȘCĂ AR 5.56', badgeColor: '#e6c24c', howTo: 'Se încarcă automat când apeși [R] cu Pușca Automată AR în mână.' };
+      return {
+        badge: 'MUNITIE AR 5.56',
+        badgeColor: '#e6c24c',
+        howTo: 'Ramane in rucsac — se incarca automat cand apesi [R] cu Pusca AR in mana.',
+      };
     case 'piese_upgrade':
-      return { badge: 'UPGRADE-URI (LV. 1–5)', badgeColor: '#62b4d9', howTo: 'Deschide fila „Upgrade-uri” din meniul de sus ca să îmbunătățești Lanterna, Pistolul, Pușca AR și Rucsacul!' };
+      return {
+        badge: 'PIESE UPGRADE (LV. 1-5)',
+        badgeColor: '#62b4d9',
+        howTo: 'Deschide tab-ul "Upgrade-uri" de sus ca sa imbunatatesti Lanterna, Armele si Rucsacul!',
+      };
     case 'rucsac_militar':
-      return { badge: '+8 SLOTURI RUCSAC', badgeColor: '#6ad49a', howTo: 'Apasă „Folosește” ca să mărești permanent capacitatea rucsacului până la 32 de sloturi!' };
+      return {
+        badge: '+8 SLOTURI RUCSAC',
+        badgeColor: '#5ad895',
+        howTo: 'Foloseste acum ca sa maresti permanent rucsacul cu +8 sloturi (pana la 32).',
+      };
     case 'joint_amsterdam':
-      return { badge: 'MOD AMSTERDAM · 5 FUMURI', badgeColor: '#69db7c', howTo: 'Aprinde-l în mână! Ține apăsat [Click Stânga] ca să tragi și eliberează ca să sufli fum (+Luciditate, imunitate frică și efect High)!' };
+      return {
+        badge: 'JOINT AMSTERDAM · 5 FUMURI',
+        badgeColor: '#69db7c',
+        howTo: 'Pune pe bara 1-9 si apasa [Click Stanga] ca sa-l aprinzi, apoi TINE [Click Stanga] sa tragi si elibereaza pentru fum!',
+      };
     case 'pachet_tigari':
-      return { badge: 'ȚIGĂRI · 5 FUMURI (+50 LUCIDITATE)', badgeColor: '#e8a85a', howTo: 'Aprinde o țigară în mână! Ține apăsat [Click Stânga] ca să tragi și eliberează ca să sufli fum — calmează stresul noaptea!' };
+      return {
+        badge: 'TIGARI CARPATI · 5 FUMURI',
+        badgeColor: '#e8a85a',
+        howTo: 'Pune pe bara 1-9 si apasa [Click Stanga] sa aprinzi o tigara, apoi TINE [Click Stanga] sa tragi si sa sufli fum.',
+      };
     case 'bere_blonda':
-      return { badge: 'BERE 5% · 3 ÎNGHIȚITURI (AMEȚEALĂ)', badgeColor: '#e6b84c', howTo: 'Desface sticla în mână! Apasă [Click Stânga] să bei (+Luciditate, +Hrană, +Sănătate) — mai multe beri te îmbată!' };
+      return {
+        badge: 'BERE 5% · 3 INGHITITURI',
+        badgeColor: '#e6b84c',
+        howTo: 'Pune pe bara 1-9 si apasa [Click Stanga] sa desfaci sticla si sa bei — mai multe beri te imbata!',
+      };
     default:
-      return { badge: 'MATERIAL / COMPONENTĂ', badgeColor: '#9aa8b8', howTo: 'Combină în fila „Atelier Improvizat” sau păstrează pentru reparații.' };
+      return {
+        badge: 'COMPONENTA / MATERIAL',
+        badgeColor: '#9aa8b8',
+        howTo: 'Foloseste in tab-ul "Atelier" sau vinde pe Lei la Magazinul lui Mircea.',
+      };
   }
 }
 
 /**
- * Gritty Field-Pack Inventory, Active Relics/Talismans & Special Hour Milestones Console (I key).
+ * Minecraft-style Drag-and-Drop Backpack Grid + 9-Slot Customizable Hotbar,
+ * Upgrades (Lv 1-5), Improvised Crafting, and Milestones console.
  */
 export class InventoryUI {
   private root: HTMLDivElement;
@@ -104,14 +225,16 @@ export class InventoryUI {
   private tabBtns: NodeListOf<HTMLButtonElement>;
   private activeTab: 'backpack' | 'upgrades' | 'crafting' | 'milestones' = 'backpack';
   private selectedSlotIdx = 0;
+  private dragSource: { kind: 'bp'; idx: number } | { kind: 'hot'; idx: number } | null = null;
   private crafting = new CraftingSystem();
   private onCloseCb: (() => void) | null = null;
   private onUseItemCb: ((itemId: ItemId) => void) | null = null;
-  private onEquipHandCb: ((itemId: ItemId) => void) | null = null;
+  private onHotbarChangedCb: ((hotbarIdx?: number) => void) | null = null;
   private milestonesProvider: (() => MilestoneEntry[]) | null = null;
   private unlockedRelicsProvider: (() => { anca: boolean; chioara: boolean; vipActive: boolean }) | null = null;
   private upgradeSystem: UpgradeSystem | null = null;
   private onUpgradeApplied: (() => void) | null = null;
+  private onKeyDownBound: (e: KeyboardEvent) => void;
 
   constructor(uiRoot: HTMLElement, private inventory: InventorySystem) {
     this.root = document.createElement('div');
@@ -121,19 +244,19 @@ export class InventoryUI {
         <div class="inv-header">
           <div>
             <div class="inv-title">${RO.INVENTORY.TITLE}</div>
-            <div class="inv-sub">ECHIPAMENT DE TEREN · TALISMANE &amp; ATELIER</div>
+            <div class="inv-sub">TRAGE OBIECTELE PE BARA 1-9 (STIL MINECRAFT) · APASA 1-9 PENTRU ALOCARE RAPIDA</div>
           </div>
-          <button class="btn" data-inv-close>${RO.MENU.BACK} [I / Esc]</button>
+          <button class="btn" data-inv-close>Inapoi [I / Esc]</button>
         </div>
 
         <div class="settings-tabs" style="margin-bottom:12px;">
-          <button class="btn settings-tab-btn active" data-itab="backpack" data-backpack-tab>${RO.INVENTORY.TAB_BACKPACK}</button>
-          <button class="btn settings-tab-btn" data-itab="upgrades">Upgrade-uri (Lv. 1–5)</button>
-          <button class="btn settings-tab-btn" data-itab="crafting">${RO.INVENTORY.TAB_CRAFTING}</button>
+          <button class="btn settings-tab-btn active" data-itab="backpack" data-backpack-tab>Rucsac</button>
+          <button class="btn settings-tab-btn" data-itab="upgrades">Upgrade-uri (Lv. 1-5)</button>
+          <button class="btn settings-tab-btn" data-itab="crafting">Atelier</button>
           <button class="btn settings-tab-btn" data-itab="milestones">Talismane &amp; Milestones</button>
         </div>
 
-        <div data-inv-body style="min-height:430px;"></div>
+        <div data-inv-body style="min-height:440px;"></div>
       </div>
     `;
 
@@ -149,6 +272,23 @@ export class InventoryUI {
     });
 
     this.root.querySelector('[data-inv-close]')!.addEventListener('click', () => this.close());
+
+    // Minecraft hotkey: pressing 1-9 while inventory is open binds the selected backpack item straight to hotbar slot 1-9
+    this.onKeyDownBound = (e: KeyboardEvent) => {
+      if (!this.isOpen || this.activeTab !== 'backpack') return;
+      if (e.code.startsWith('Digit')) {
+        const num = Number(e.code.replace('Digit', ''));
+        if (num >= 1 && num <= HOTBAR_SIZE) {
+          const slot = this.inventory.backpack[this.selectedSlotIdx];
+          if (slot) {
+            this.inventory.setQuickSlot(num - 1, slot.itemId);
+            this.onHotbarChangedCb?.(num - 1);
+            this.render();
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', this.onKeyDownBound);
     uiRoot.appendChild(this.root);
   }
 
@@ -177,11 +317,11 @@ export class InventoryUI {
   public open(
     onUseItem: (id: ItemId) => void,
     onClose: () => void,
-    onEquipHand?: (id: ItemId) => void
+    onHotbarChanged?: (hotbarIdx?: number) => void
   ): void {
     this.onUseItemCb = onUseItem;
     this.onCloseCb = onClose;
-    this.onEquipHandCb = onEquipHand ?? null;
+    this.onHotbarChangedCb = onHotbarChanged ?? null;
     const firstFilled = this.inventory.backpack.findIndex((s) => s !== null);
     this.selectedSlotIdx = firstFilled >= 0 ? firstFilled : 0;
     this.render();
@@ -198,7 +338,8 @@ export class InventoryUI {
 
   private render(): void {
     const bpTab = this.root.querySelector('[data-backpack-tab]');
-    if (bpTab) bpTab.textContent = `Rucsac (${this.inventory.maxSlots} sloturi)`;
+    const usedCount = this.inventory.backpack.filter((s) => s !== null).length;
+    if (bpTab) bpTab.textContent = `Rucsac (${usedCount}/${this.inventory.maxSlots})`;
     const milestones = this.milestonesProvider?.() ?? [];
     const doneMs = milestones.filter((m) => m.completed).length;
     const relics = this.unlockedRelicsProvider?.() ?? { anca: false, chioara: false, vipActive: false };
@@ -220,7 +361,7 @@ export class InventoryUI {
             <div style="font-size:12px;color:#a4b3c5;line-height:1.4;">${u.descRo}</div>
             <div style="font-family:var(--font-mono);font-size:11px;color:#6ad49a;">${u.statSummary(lv)}</div>
             <button class="btn ${can ? 'btn-primary' : ''}" data-upg-key="${u.key}" ${lv >= 5 || !can ? 'disabled' : ''}>
-              ${lv >= 5 ? 'NIVEL MAXIM (LV. 5)' : `Îmbunătățește (${cost} Piese Upgrade)`}
+              ${lv >= 5 ? 'NIVEL MAXIM (LV. 5)' : `Imbunatateste (${cost} Piese Upgrade)`}
             </button>
           </div>
         `;
@@ -228,8 +369,8 @@ export class InventoryUI {
 
       this.bodyEl.innerHTML = `
         <div class="inv-relic-strip">
-          <div><strong style="color:#62b4d9;">PIESE DE UPGRADE DISPONIBILE: ${parts}</strong> · Obține piese eliminând monștri, din Seifuri și din Evenimentele Speciale!</div>
-          <div style="font-family:var(--font-mono);font-size:11px;color:#e6c24c;">[Q] SCHIMBĂ ARMA · [R] ÎNCARCĂ</div>
+          <div><strong style="color:#62b4d9;">PIESE UPGRADE: ${parts}</strong> · Gasesti piese la monstri, seifuri, contrabandisti si Ora Speciala</div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:#e6c24c;">[1-9 / ROTITA] SCHIMBA SLOT · [R] INCARCA</div>
         </div>
         <div class="upgrade-grid">${cards}</div>
       `;
@@ -249,23 +390,39 @@ export class InventoryUI {
       const selectedSlot = this.inventory.backpack[this.selectedSlotIdx];
       const selectedDef = selectedSlot ? ITEM_DB[selectedSlot.itemId] : null;
 
+      // Crisp Minecraft-style square tile backpack grid
       const slotsHtml = this.inventory.backpack
         .map((slot, idx) => {
           const isSel = idx === this.selectedSlotIdx;
           if (!slot) {
-            return `<div class="inv-slot ${isSel ? 'selected' : ''}" data-slot-idx="${idx}"><span class="inv-empty-idx">${String(idx + 1).padStart(2, '0')}</span></div>`;
+            return `<div class="mc-slot empty ${isSel ? 'selected' : ''}" data-bp-idx="${idx}"></div>`;
           }
           const def = ITEM_DB[slot.itemId];
-          const guide = getItemQuickGuide(slot.itemId);
           const accent = getCategoryAccent(def.category, slot.itemId);
           return `
-            <div class="inv-slot filled ${isSel ? 'selected' : ''}" data-slot-idx="${idx}" style="border-left:3px solid ${accent};cursor:pointer;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                ${getItemSvgIcon(slot.itemId, def.meshColor, 26)}
-                <span class="inv-qty">×${slot.count}</span>
-              </div>
-              <div class="inv-item-name">${def.nameRo}</div>
-              <div class="inv-item-tag" style="color:${guide.badgeColor};">${guide.badge}</div>
+            <div class="mc-slot filled ${isSel ? 'selected' : ''}" draggable="true" data-bp-idx="${idx}" title="${def.nameRo}" style="--slot-accent:${accent};">
+              ${getItemSvgIcon(slot.itemId, def.meshColor, 30)}
+              ${slot.count > 1 ? `<span class="mc-slot-qty">${slot.count}</span>` : ''}
+            </div>
+          `;
+        })
+        .join('');
+
+      // Minecraft-style 9-slot customizable hotbar right beneath the backpack grid
+      const hotbarHtml = this.inventory.quickSlots
+        .map((itemId, idx) => {
+          const def = itemId ? ITEM_DB[itemId] : null;
+          const cnt = itemId ? this.inventory.countItem(itemId) : 0;
+          const accent = def && itemId ? getCategoryAccent(def.category, itemId) : '#475569';
+          return `
+            <div class="mc-slot mc-hotbar-slot ${itemId ? 'filled' : 'empty'} ${itemId && cnt <= 0 ? 'depleted' : ''}"
+                 ${itemId ? 'draggable="true"' : ''}
+                 data-hot-idx="${idx}"
+                 title="${def ? `${def.nameRo} (Click dreapta = goleste)` : `Slot rapid ${idx + 1} (Trage un item aici)`}"
+                 style="--slot-accent:${accent};">
+              <span class="mc-slot-num">${idx + 1}</span>
+              ${def && itemId ? getItemSvgIcon(itemId, def.meshColor, 28) : ''}
+              ${itemId && cnt > 0 ? `<span class="mc-slot-qty">${cnt}</span>` : ''}
             </div>
           `;
         })
@@ -280,34 +437,41 @@ export class InventoryUI {
               ${getItemSvgIcon(selectedSlot.itemId, selectedDef.meshColor, 42)}
             </div>
             <div>
-              <div style="font-size:17px;font-weight:800;letter-spacing:0.03em;">${selectedDef.nameRo}</div>
-              <div style="font-size:11px;font-family:var(--font-mono);color:${selectedGuide.badgeColor};margin-top:2px;">${selectedGuide.badge} // ${selectedSlot.count}/${selectedDef.maxStack}</div>
+              <div style="font-size:17px;font-weight:800;letter-spacing:0.02em;">${selectedDef.nameRo}</div>
+              <div style="font-size:11px;font-family:var(--font-mono);color:${selectedGuide.badgeColor};margin-top:2px;">${selectedGuide.badge} · ${selectedSlot.count}/${selectedDef.maxStack}</div>
             </div>
           </div>
           <div style="font-size:13px;line-height:1.5;color:#cbd6e4;margin-bottom:12px;">${selectedDef.descRo}</div>
           <div class="inv-tip-box">
-            <div style="font-size:10px;letter-spacing:0.14em;color:#d9a043;font-weight:800;margin-bottom:3px;">MOD DE UTILIZARE</div>
+            <div style="font-size:10px;letter-spacing:0.14em;color:#f0cc4e;font-weight:800;margin-bottom:4px;">CUM SE FOLOSESTE</div>
             ${selectedGuide.howTo}
           </div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${selectedDef.usable ? `<button class="btn btn-primary" data-insp-use>${RO.INVENTORY.USE_BTN}</button>` : ''}
-            <button class="btn" data-insp-hold>Ține în mâna dreaptă</button>
-            <div style="font-size:11px;letter-spacing:0.08em;color:#8e9db0;margin-top:6px;">ALOCĂ PE BARA RAPIDĂ (1–6):</div>
-            <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;">
-              ${[0, 1, 2, 3, 4, 5]
-                .map(
-                  (q) =>
-                    `<button class="btn ${this.inventory.quickSlots[q] === selectedSlot.itemId ? 'btn-primary' : ''}" style="padding:6px 0;font-size:12px;" data-assign-q="${q}">${q + 1}</button>`
-                )
-                .join('')}
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+            ${selectedDef.usable ? `<button class="btn btn-primary" data-insp-use>Foloseste acum</button>` : ''}
+            <div style="font-size:10.5px;letter-spacing:0.08em;color:#8e9db0;margin-top:4px;">PUNE PE SLOTUL DE JOS (SAU TRAGE CU MOUSE-UL):</div>
+            <div style="display:grid;grid-template-columns:repeat(9,1fr);gap:4px;">
+              ${Array.from({ length: HOTBAR_SIZE }, (_, q) =>
+                `<button class="btn ${this.inventory.quickSlots[q] === selectedSlot.itemId ? 'btn-primary' : ''}" style="padding:5px 0;font-size:11.5px;" data-assign-q="${q}">${q + 1}</button>`
+              ).join('')}
             </div>
+            ${selectedDef.droppable ? `
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button class="btn" data-drop-one style="flex:1;font-size:11.5px;padding:6px;color:#f87171;">Arunca 1</button>
+                ${selectedSlot.count > 1 ? `<button class="btn" data-drop-all style="flex:1;font-size:11.5px;padding:6px;color:#f87171;">Arunca tot (${selectedSlot.count})</button>` : ''}
+              </div>
+            ` : ''}
           </div>
         `
-          : `<div style="color:#7e8b9c;font-size:13px;padding:30px 6px;">Selectează un obiect din rucsac pentru a vedea detaliile, efectele sau alocarea rapidă pe tastele 1–6.</div>`;
+          : `<div style="color:#8694a6;font-size:13px;line-height:1.6;padding:24px 8px;">
+              <strong style="color:#e2e8f0;display:block;margin-bottom:8px;">Ghid Rapid Rucsac</strong>
+              • <strong>Trage</strong> orice item pe bara 1-9 de jos (sau apasa tastele 1-9).<br>
+              • <strong>Click Dreapta</strong> pe un slot 1-9 ca sa il golesti.<br>
+              • In joc, roteste <strong>Rotita Mouse</strong> sau apasa <strong>1-9</strong> si da <strong>Click Stanga</strong> ca sa folosesti / arunci / tragi cu obiectul din mana!
+            </div>`;
 
       this.bodyEl.innerHTML = `
         <div class="inv-relic-strip">
-          <div><span style="color:#8f9db0;">ESENȚIALE:</span> <strong>DSLR [B]</strong> · <strong>TELEFON [TAB]</strong> · <strong>LANTERNĂ [F]</strong></div>
+          <div><span style="color:#8f9db0;">TASTE RAPIDE:</span> <strong>[F] Lanterna</strong> · <strong>[B] Camera DSLR</strong> · <strong>[M] Harta</strong> · <strong>[T] Telefon 112</strong></div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <span class="inv-relic-chip ${relics.anca ? 'on' : ''}" style="--rc:#f06595;">TALISMAN ANCA</span>
             <span class="inv-relic-chip ${relics.chioara ? 'on' : ''}" style="--rc:#62e6ff;">OCHI CHIOARA</span>
@@ -315,15 +479,97 @@ export class InventoryUI {
             <span style="font-family:var(--font-mono);font-size:11px;color:#a8b6c8;">MILESTONES: ${doneMs}/4</span>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:1.38fr 1fr;gap:14px;">
-          <div class="inv-grid">${slotsHtml}</div>
+        <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start;">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div>
+              <div class="mc-section-lbl">RUCSAC (${usedCount} / ${this.inventory.maxSlots})</div>
+              <div class="mc-grid">${slotsHtml}</div>
+            </div>
+            <div>
+              <div class="mc-section-lbl">BARA RAPIDA (1-9) · TRAGE AICI · CLICK DREAPTA GOLESTE</div>
+              <div class="mc-hotbar-grid">${hotbarHtml}</div>
+            </div>
+          </div>
           <div class="inv-inspector">${inspectorHtml}</div>
         </div>
       `;
 
-      this.bodyEl.querySelectorAll('[data-slot-idx]').forEach((el) => {
+      // Click & drag-drop listeners on Backpack tiles
+      this.bodyEl.querySelectorAll('[data-bp-idx]').forEach((el) => {
+        const idx = Number((el as HTMLElement).dataset.bpIdx);
         el.addEventListener('click', () => {
-          this.selectedSlotIdx = Number((el as HTMLElement).dataset.slotIdx);
+          this.selectedSlotIdx = idx;
+          this.render();
+        });
+        el.addEventListener('dragstart', () => {
+          this.dragSource = { kind: 'bp', idx };
+          this.selectedSlotIdx = idx;
+        });
+        el.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          el.classList.add('drag-over');
+        });
+        el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+        el.addEventListener('drop', (e) => {
+          e.preventDefault();
+          el.classList.remove('drag-over');
+          if (!this.dragSource) return;
+          if (this.dragSource.kind === 'bp') {
+            this.inventory.swapBackpackSlots(this.dragSource.idx, idx);
+            this.selectedSlotIdx = idx;
+            this.onHotbarChangedCb?.();
+            this.render();
+          }
+          this.dragSource = null;
+        });
+      });
+
+      // Click, right-click clear, & drag-drop listeners on 1-9 Hotbar tiles
+      this.bodyEl.querySelectorAll('[data-hot-idx]').forEach((el) => {
+        const hIdx = Number((el as HTMLElement).dataset.hotIdx);
+        el.addEventListener('click', () => {
+          const itemId = this.inventory.quickSlots[hIdx];
+          if (itemId) {
+            const found = this.inventory.backpack.findIndex((s) => s?.itemId === itemId);
+            if (found >= 0) {
+              this.selectedSlotIdx = found;
+              this.render();
+            }
+          } else if (this.inventory.backpack[this.selectedSlotIdx]) {
+            this.inventory.setQuickSlot(hIdx, this.inventory.backpack[this.selectedSlotIdx]!.itemId);
+            this.onHotbarChangedCb?.(hIdx);
+            this.render();
+          }
+        });
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          this.inventory.setQuickSlot(hIdx, null);
+          this.onHotbarChangedCb?.(hIdx);
+          this.render();
+        });
+        el.addEventListener('dragstart', () => {
+          this.dragSource = { kind: 'hot', idx: hIdx };
+        });
+        el.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          el.classList.add('drag-over');
+        });
+        el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+        el.addEventListener('drop', (e) => {
+          e.preventDefault();
+          el.classList.remove('drag-over');
+          if (!this.dragSource) return;
+          if (this.dragSource.kind === 'bp') {
+            const srcSlot = this.inventory.backpack[this.dragSource.idx];
+            if (srcSlot) {
+              this.inventory.setQuickSlot(hIdx, srcSlot.itemId);
+              this.onHotbarChangedCb?.(hIdx);
+            }
+          } else if (this.dragSource.kind === 'hot') {
+            this.inventory.swapQuickSlots(this.dragSource.idx, hIdx);
+            this.onHotbarChangedCb?.(hIdx);
+          }
+          this.dragSource = null;
           this.render();
         });
       });
@@ -333,17 +579,23 @@ export class InventoryUI {
           this.onUseItemCb?.(selectedSlot.itemId);
           this.render();
         });
-        this.bodyEl.querySelector('[data-insp-hold]')?.addEventListener('click', () => {
-          this.onEquipHandCb?.(selectedSlot.itemId);
-          this.close();
-        });
         this.bodyEl.querySelectorAll('[data-assign-q]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const q = Number((btn as HTMLElement).dataset.assignQ);
             this.inventory.setQuickSlot(q, selectedSlot.itemId);
-            this.onEquipHandCb?.(selectedSlot.itemId);
+            this.onHotbarChangedCb?.(q);
             this.render();
           });
+        });
+        this.bodyEl.querySelector('[data-drop-one]')?.addEventListener('click', () => {
+          this.inventory.dropSlot(this.selectedSlotIdx, false);
+          this.onHotbarChangedCb?.();
+          this.render();
+        });
+        this.bodyEl.querySelector('[data-drop-all]')?.addEventListener('click', () => {
+          this.inventory.dropSlot(this.selectedSlotIdx, true);
+          this.onHotbarChangedCb?.();
+          this.render();
         });
       }
     } else if (this.activeTab === 'milestones') {
@@ -353,10 +605,10 @@ export class InventoryUI {
           <div class="setting-row" style="margin-bottom:10px;padding:13px 16px;border-left:3px solid ${m.completed ? '#6ad49a' : '#d9a043'};">
             <div>
               <div style="font-weight:800;font-size:15px;color:${m.completed ? '#86efac' : '#edf1f7'};">${m.titleRo}</div>
-              <div style="font-size:12.5px;color:#9daab8;margin-top:3px;">Recompensă: ${m.rewardRo}</div>
+              <div style="font-size:12.5px;color:#9daab8;margin-top:3px;">Recompensa: ${m.rewardRo}</div>
             </div>
             <span style="font-family:var(--font-mono);font-size:11px;font-weight:800;letter-spacing:0.1em;color:${m.completed ? '#6ad49a' : '#d9a043'};">
-              ${m.completed ? 'COMPLETAT' : 'ÎN AȘTEPTARE'}
+              ${m.completed ? 'COMPLETAT' : 'IN ASTEPTARE'}
             </span>
           </div>
         `
@@ -364,8 +616,8 @@ export class InventoryUI {
         .join('');
       this.bodyEl.innerHTML = `
         <div style="margin-bottom:12px;font-size:13px;color:#b8c5d6;line-height:1.5;">
-          Urmărește fasciculele luminoase de pe cer și simbolurile de pe hartă în timpul <strong>Orei Speciale</strong>.
-          Finalizează toate cele 4 Milestone-uri din Brănești (${doneMs}/4) pentru pachetul bonus „Legenda Brăneștiului”!
+          Urmareste fasciculele luminoase de pe cer si simbolurile de pe harta in timpul <strong>Orei Speciale</strong>.
+          Finalizeaza toate cele 4 Milestone-uri din Branesti (${doneMs}/4) pentru pachetul bonus "Legenda Branestiului"!
         </div>
         ${cards}
       `;
@@ -392,7 +644,7 @@ export class InventoryUI {
                   </div>
                 </div>
               </div>
-              <button class="btn ${can ? 'btn-primary' : ''}" data-craft="${i}" ${can ? '' : 'disabled'}>${RO.INVENTORY.CRAFT_BTN}</button>
+              <button class="btn ${can ? 'btn-primary' : ''}" data-craft="${i}" ${can ? '' : 'disabled'}>Construieste</button>
             </div>
           `;
         })
@@ -411,6 +663,7 @@ export class InventoryUI {
   }
 
   public dispose(): void {
+    window.removeEventListener('keydown', this.onKeyDownBound);
     this.root.remove();
   }
 }

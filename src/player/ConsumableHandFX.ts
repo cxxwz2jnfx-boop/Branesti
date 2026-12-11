@@ -34,7 +34,11 @@ export class ConsumableHandFX {
   private cigMeshGroup: THREE.Group;
   private jointMeshGroup: THREE.Group;
   private cigBodyMesh!: THREE.Mesh;
+  private cigAshMesh!: THREE.Mesh;
+  private cigEmberMesh!: THREE.Mesh;
   private jointBodyMesh!: THREE.Mesh;
+  private jointAshMesh!: THREE.Mesh;
+  private jointEmberMesh!: THREE.Mesh;
   private cigEmberMat!: THREE.MeshStandardMaterial;
   private jointEmberMat!: THREE.MeshStandardMaterial;
   private cigHaloMat!: THREE.SpriteMaterial;
@@ -102,13 +106,13 @@ export class ConsumableHandFX {
 
   public getHudHint(): string | undefined {
     if (this.activeKind === 'cigarette') {
-      return `ȚIGARĂ APRINSĂ · ${this.usesLeft}/${this.maxUses} FUMURI · [Ține Click Stânga] Trage`;
+      return `TIGARA APRINSA · ${this.usesLeft}/${this.maxUses} FUMURI · [Tine Click Stanga] Trage`;
     }
     if (this.activeKind === 'joint') {
-      return `JOINT „AMSTERDAM” · ${this.usesLeft}/${this.maxUses} FUMURI · [Ține Click Stânga] Trage`;
+      return `JOINT "AMSTERDAM" · ${this.usesLeft}/${this.maxUses} FUMURI · [Tine Click Stanga] Trage`;
     }
     if (this.activeKind === 'beer') {
-      return `BERE BLONDĂ · ${this.usesLeft}/${this.maxUses} ÎNGHIȚITURI · [Click Stânga] Bea`;
+      return `BERE BLONDA · ${this.usesLeft}/${this.maxUses} INGHITITURI · [Click Stanga] Bea`;
     }
     return undefined;
   }
@@ -126,7 +130,7 @@ export class ConsumableHandFX {
     this.inhaleProgress = 0;
     this.inhaleHoldSec = 0;
     this.wasHoldingInhale = false;
-    this.cigBodyMesh.scale.y = 1.0;
+    this.updateBurnLength('cigarette', 1.0);
     this.bus.emit('sfxTrigger', { id: 'lighter_flick', volume: 0.78 });
     this.syncVisibility(true);
   }
@@ -139,9 +143,28 @@ export class ConsumableHandFX {
     this.inhaleProgress = 0;
     this.inhaleHoldSec = 0;
     this.wasHoldingInhale = false;
-    this.jointBodyMesh.scale.y = 1.0;
+    this.updateBurnLength('joint', 1.0);
     this.bus.emit('sfxTrigger', { id: 'lighter_flick', volume: 0.82 });
     this.syncVisibility(true);
+  }
+
+  private updateBurnLength(kind: 'cigarette' | 'joint', frac: number): void {
+    const f = Math.max(0.32, Math.min(1.0, frac));
+    if (kind === 'cigarette') {
+      const len = 0.068 * f;
+      this.cigBodyMesh.scale.y = f;
+      this.cigBodyMesh.position.y = 0.001 + len * 0.5;
+      this.cigAshMesh.position.y = 0.001 + len + 0.003;
+      this.cigEmberMesh.position.y = 0.001 + len + 0.008;
+      this.cigEmberTip.position.y = 0.001 + len + 0.011;
+    } else {
+      const len = 0.082 * f;
+      this.jointBodyMesh.scale.y = f;
+      this.jointBodyMesh.position.y = 0.001 + len * 0.5;
+      this.jointAshMesh.position.y = 0.001 + len + 0.004;
+      this.jointEmberMesh.position.y = 0.001 + len + 0.009;
+      this.jointEmberTip.position.y = 0.001 + len + 0.013;
+    }
   }
 
   public equipBeer(): void {
@@ -248,9 +271,8 @@ export class ConsumableHandFX {
         this.spawnExhaleCloud(smokedKind === 'joint' ? 9 : 7);
         this.callbacks.onPuffCompleted(smokedKind);
 
-        const frac = Math.max(0.45, this.usesLeft / Math.max(1, this.maxUses));
-        if (smokedKind === 'cigarette') this.cigBodyMesh.scale.y = frac;
-        else this.jointBodyMesh.scale.y = frac;
+        const frac = Math.max(0.32, this.usesLeft / Math.max(1, this.maxUses));
+        this.updateBurnLength(smokedKind, frac);
 
         if (this.usesLeft <= 0) {
           setTimeout(() => {
@@ -341,23 +363,27 @@ export class ConsumableHandFX {
       return d;
     };
 
-    // Right forearm sleeve & gloved fingers pinching the cigarette/joint
-    const arm = new THREE.Mesh(track(new THREE.CylinderGeometry(0.032, 0.04, 0.24, 10)), this.sleeveMat);
+    // Sculpted forearm sleeve & smooth cylindrical gloved fingers pinching the cigarette/joint
+    const arm = new THREE.Mesh(track(new THREE.CylinderGeometry(0.028, 0.036, 0.24, 12)), this.sleeveMat);
     arm.rotation.x = Math.PI / 2;
-    arm.position.set(0.025, -0.075, 0.14);
-    const palm = new THREE.Mesh(track(new THREE.BoxGeometry(0.068, 0.055, 0.078)), this.gloveMat);
-    palm.position.set(0.008, -0.03, 0.015);
-    const indexFinger = new THREE.Mesh(track(new THREE.BoxGeometry(0.017, 0.017, 0.064)), this.gloveMat);
-    indexFinger.position.set(-0.014, 0.008, -0.034);
-    indexFinger.rotation.x = -0.18;
-    const midFinger = new THREE.Mesh(track(new THREE.BoxGeometry(0.017, 0.017, 0.066)), this.gloveMat);
-    midFinger.position.set(0.008, 0.006, -0.036);
-    midFinger.rotation.x = -0.16;
-    const curledFingers = new THREE.Mesh(track(new THREE.BoxGeometry(0.042, 0.034, 0.044)), this.gloveMat);
+    arm.position.set(0.022, -0.072, 0.14);
+    const palm = new THREE.Mesh(track(new THREE.SphereGeometry(0.035, 10, 8)), this.gloveMat);
+    palm.scale.set(0.95, 0.72, 1.25);
+    palm.position.set(0.008, -0.028, 0.015);
+    const fingerGeo = track(new THREE.CylinderGeometry(0.0068, 0.0082, 0.062, 8));
+    fingerGeo.rotateX(Math.PI / 2);
+    const indexFinger = new THREE.Mesh(fingerGeo, this.gloveMat);
+    indexFinger.position.set(-0.012, 0.006, -0.032);
+    indexFinger.rotation.x = -0.15;
+    const midFinger = new THREE.Mesh(fingerGeo, this.gloveMat);
+    midFinger.position.set(0.007, 0.004, -0.034);
+    midFinger.rotation.x = -0.14;
+    const curledFingers = new THREE.Mesh(track(new THREE.SphereGeometry(0.024, 8, 6)), this.gloveMat);
+    curledFingers.scale.set(1.1, 0.85, 1.15);
     curledFingers.position.set(0.02, -0.022, -0.022);
     this.smokeHandGroup.add(arm, palm, indexFinger, midFinger, curledFingers);
 
-    // 1. Classic cigarette (orange cork filter + white paper + dark ash + bright glowing tip)
+    // 1. Classic cigarette (orange cork filter + white paper + dark ash + bright glowing tip anchored tightly)
     const filterMat = track(new THREE.MeshStandardMaterial({ color: 0xd98a3c, roughness: 0.85 }));
     const paperMat = track(new THREE.MeshStandardMaterial({ color: 0xf0eee8, roughness: 0.9 }));
     const ashMat = track(new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.95 }));
@@ -372,11 +398,8 @@ export class ConsumableHandFX {
     const filter = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0044, 0.0044, 0.026, 8)), filterMat);
     filter.position.set(0, -0.012, 0);
     this.cigBodyMesh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0044, 0.0044, 0.068, 8)), paperMat);
-    this.cigBodyMesh.position.set(0, 0.034, 0);
-    const ash = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0042, 0.0044, 0.008, 8)), ashMat);
-    ash.position.set(0, 0.069, 0);
-    const ember = new THREE.Mesh(track(new THREE.CylinderGeometry(0.004, 0.0042, 0.006, 8)), this.cigEmberMat);
-    ember.position.set(0, 0.074, 0);
+    this.cigAshMesh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0042, 0.0044, 0.008, 8)), ashMat);
+    this.cigEmberMesh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.004, 0.0042, 0.006, 8)), this.cigEmberMat);
 
     this.cigHaloMat = track(
       new THREE.SpriteMaterial({
@@ -389,14 +412,14 @@ export class ConsumableHandFX {
       })
     );
     this.cigEmberTip = new THREE.Sprite(this.cigHaloMat);
-    this.cigEmberTip.position.set(0, 0.076, 0);
     this.cigEmberTip.scale.setScalar(0.038);
+    this.updateBurnLength('cigarette', 1.0);
 
-    this.cigMeshGroup.add(filter, this.cigBodyMesh, ash, ember, this.cigEmberTip);
+    this.cigMeshGroup.add(filter, this.cigBodyMesh, this.cigAshMesh, this.cigEmberMesh, this.cigEmberTip);
     this.cigMeshGroup.position.set(-0.003, 0.012, -0.056);
     this.cigMeshGroup.rotation.set(-1.18, 0.14, 0.25);
 
-    // 2. Rolled Amsterdam joint (cardboard roach + conical raw cream paper + hot cherry ember)
+    // 2. Rolled Amsterdam joint (cardboard roach + conical raw cream paper + anchored ash & hot cherry ember)
     const roachMat = track(new THREE.MeshStandardMaterial({ color: 0xb89660, roughness: 0.88 }));
     const rawPaperMat = track(new THREE.MeshStandardMaterial({ color: 0xe6d9bc, roughness: 0.92 }));
     this.jointEmberMat = track(
@@ -410,11 +433,8 @@ export class ConsumableHandFX {
     const roach = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0042, 0.0038, 0.024, 8)), roachMat);
     roach.position.set(0, -0.012, 0);
     this.jointBodyMesh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0068, 0.0042, 0.082, 8)), rawPaperMat);
-    this.jointBodyMesh.position.set(0, 0.04, 0);
-    const jAsh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0064, 0.0068, 0.009, 8)), ashMat);
-    jAsh.position.set(0, 0.084, 0);
-    const jEmber = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0056, 0.0064, 0.008, 8)), this.jointEmberMat);
-    jEmber.position.set(0, 0.09, 0);
+    this.jointAshMesh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.006, 0.0066, 0.009, 8)), ashMat);
+    this.jointEmberMesh = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0052, 0.006, 0.008, 8)), this.jointEmberMat);
 
     this.jointHaloMat = track(
       new THREE.SpriteMaterial({
@@ -427,10 +447,10 @@ export class ConsumableHandFX {
       })
     );
     this.jointEmberTip = new THREE.Sprite(this.jointHaloMat);
-    this.jointEmberTip.position.set(0, 0.093, 0);
     this.jointEmberTip.scale.setScalar(0.044);
+    this.updateBurnLength('joint', 1.0);
 
-    this.jointMeshGroup.add(roach, this.jointBodyMesh, jAsh, jEmber, this.jointEmberTip);
+    this.jointMeshGroup.add(roach, this.jointBodyMesh, this.jointAshMesh, this.jointEmberMesh, this.jointEmberTip);
     this.jointMeshGroup.position.set(-0.003, 0.012, -0.056);
     this.jointMeshGroup.rotation.set(-1.18, 0.14, 0.25);
 
@@ -484,7 +504,7 @@ export class ConsumableHandFX {
         ctx.fillStyle = '#f5e6c4';
         ctx.font = '800 16px Bahnschrift, Arial, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('BRĂNEȘTI', w / 2, 29);
+        ctx.fillText('BRANESTI', w / 2, 29);
         ctx.fillStyle = '#241b12';
         ctx.font = '800 18px Bahnschrift, Arial, sans-serif';
         ctx.fillText('BERE 5%', w / 2, 62);

@@ -80,7 +80,7 @@ export class InteriorKit {
       casa_a: { w: 10, d: 8, h: 3.1, wallCol: 0xcfc7b8, floorCol: 0x5c4738 },
       casa_b: { w: 12, d: 9.5, h: 3.2, wallCol: 0xc2c8c4, floorCol: 0x544033 },
       garaj: { w: 8.5, d: 7.5, h: 3.3, wallCol: 0x8b9096, floorCol: 0x4b4f56 },
-      magazin: { w: 12, d: 9, h: 3.4, wallCol: 0xd4d0c5, floorCol: 0x7a7d82 },
+      magazin: { w: 15, d: 11, h: 3.6, wallCol: 0xd4d0c5, floorCol: 0x7a7d82 },
       licee: { w: 18, d: 10, h: 3.8, wallCol: 0xc7ccd0, floorCol: 0x6b675c },
       primarie: { w: 16, d: 11, h: 4.0, wallCol: 0xd2cec4, floorCol: 0x6e6a64 },
       politie: { w: 15, d: 10, h: 3.5, wallCol: 0xc2cad4, floorCol: 0x595f68 },
@@ -532,46 +532,58 @@ export class InteriorKit {
       void hatch;
       cellarHatchPos = new THREE.Vector3(originX - 3.2, originY + 0.25, originZ + 1.8);
 
-      lootSpots.push(new THREE.Vector3(originX + 2.8, originY + 0.9, originZ + 1.6));
+      lootSpots.push(new THREE.Vector3(originX - 2.6, originY + 0.85, originZ - 2.3));
     } else if (archetype === 'magazin') {
-      // Stocked supermarket shelves with colorful product boxes, cold drink fridge, checkout & DVR (Clue 3)
-      const prodCols = [0xc93b34, 0xe8b238, 0x3b7ec9, 0x4ca65a, 0xdfe4ec];
-      for (const sx of [-3.6, 0]) {
-        addBoxFurniture(sx, 0.9, -1.0, 0.95, 1.8, 5.2, palette.concreteFenceMat);
+      // Spacious stocked supermarket (3 full grocery aisles, cold beer coolers, cigarette wall, checkout counter & DVR back desk)
+      const prodCols = [0xc93b34, 0xe8b238, 0x3b7ec9, 0x4ca65a, 0xdfe4ec, 0xd4742c];
+      for (const sx of [-4.8, -1.6, 1.6]) {
+        addBoxFurniture(sx, 0.92, -0.8, 0.92, 1.84, 5.8, palette.concreteFenceMat);
         for (let r = 0; r < 3; r++) {
-          for (let p = 0; p < 5; p++) {
+          for (let p = 0; p < 6; p++) {
             addBoxFurniture(
-              sx + 0.48,
-              0.45 + r * 0.48,
-              -3.0 + p * 1.0,
-              0.16,
+              sx + 0.47,
+              0.44 + r * 0.48,
+              -3.2 + p * 0.95,
+              0.15,
               0.24,
               0.38,
-              track(new THREE.MeshStandardMaterial({ color: prodCols[(r + p) % prodCols.length], roughness: 0.7 }))
+              track(new THREE.MeshStandardMaterial({ color: prodCols[(r + p) % prodCols.length], roughness: 0.68 }))
+            );
+            addBoxFurniture(
+              sx - 0.47,
+              0.44 + r * 0.48,
+              -3.2 + p * 0.95,
+              0.15,
+              0.24,
+              0.38,
+              track(new THREE.MeshStandardMaterial({ color: prodCols[(r + p + 2) % prodCols.length], roughness: 0.68 }))
             );
           }
         }
       }
-      // Glowing cold-drink beverage cooler along North wall
-      addBoxFurniture(-1.8, 1.15, -hd + 0.55, 1.8, 2.2, 0.72, palette.metalGateMat);
-      addBoxFurniture(-1.8, 1.25, -hd + 0.92, 1.56, 1.7, 0.04, palette.interiorTvGlowMat);
+      // Twin glowing cold beer & soda coolers along North wall
+      for (const fx of [-3.4, -0.6]) {
+        addBoxFurniture(fx, 1.15, -hd + 0.55, 2.1, 2.25, 0.76, palette.metalGateMat);
+        addBoxFurniture(fx, 1.24, -hd + 0.94, 1.82, 1.72, 0.04, palette.interiorTvGlowMat);
+      }
 
-      // Checkout counter + cash register
-      addBoxFurniture(3.8, 0.55, 1.5, 2.6, 1.1, 0.9, palette.woodMat);
-      addBoxFurniture(3.6, 1.24, 1.5, 0.52, 0.28, 0.42, palette.metalGateMat);
+      // Detailed checkout counter + cash register + cigarette shelf behind counter
+      addBoxFurniture(4.9, 0.52, 1.8, 2.8, 1.04, 0.95, palette.woodMat);
+      addBoxFurniture(4.4, 1.18, 1.8, 0.52, 0.28, 0.42, palette.metalGateMat);
+      addBoxFurniture(6.5, 1.15, 1.8, 0.55, 2.1, 2.4, palette.woodMat);
       // Back-office DVR desk + glowing security monitor
-      addBoxFurniture(4.1, 0.45, -3.2, 1.8, 0.9, 0.9, palette.metalGateMat);
-      addBoxFurniture(4.4, 1.12, -3.3, 0.56, 0.4, 0.14, palette.interiorTvGlowMat);
+      addBoxFurniture(5.1, 0.45, -3.8, 2.0, 0.9, 0.95, palette.metalGateMat);
+      addBoxFurniture(5.4, 1.12, -3.9, 0.58, 0.4, 0.14, palette.interiorTvGlowMat);
       cluePos = {
         clueId: 'clue_3',
-        pos: new THREE.Vector3(originX + 4.1, originY + 1.05, originZ - 3.2),
+        pos: new THREE.Vector3(originX + 5.1, originY + 0.94, originZ - 3.8),
         labelRo: `${RO.HUD.PROMPTS.INSPECT} — ${RO.CLUES.clue_3.title}`,
       };
+      // Strictly grounded on real counter/floor surfaces (zero floating boxes!)
       lootSpots.push(
-        new THREE.Vector3(originX - 2.8, originY + 1.0, originZ - 1.5),
-        new THREE.Vector3(originX - 2.8, originY + 1.0, originZ + 0.6),
-        new THREE.Vector3(originX + 0.8, originY + 1.0, originZ - 1.0),
-        new THREE.Vector3(originX + 3.6, originY + 1.15, originZ + 1.5)
+        new THREE.Vector3(originX - 3.2, originY + 0.03, originZ + 2.4),
+        new THREE.Vector3(originX + 0.0, originY + 0.03, originZ + 2.6),
+        new THREE.Vector3(originX + 5.4, originY + 1.05, originZ + 1.8)
       );
     } else if (archetype === 'politie') {
       // Biroul Comisarului-Sef Mihai Postolache, tricolor flag, holding cells & Evidence Room (Clue 4)
@@ -595,7 +607,7 @@ export class InteriorKit {
         labelRo: `${RO.HUD.PROMPTS.INSPECT} — ${RO.CLUES.clue_4.title}`,
       };
       evidenceBagPos = new THREE.Vector3(originX + 5.2, originY + 1.05, originZ - 2.6);
-      lootSpots.push(new THREE.Vector3(originX - 4.2, originY + 1.1, originZ + 1.2));
+      lootSpots.push(new THREE.Vector3(originX - 4.2, originY + 1.02, originZ + 1.2));
     } else if (archetype === 'licee') {
       // Evacuated school classroom hall with chalkboard, desks, chairs & Archive (Clue 7)
       const boardTex = createSignTexture(512, 192, (ctx, w, h) => {
@@ -606,9 +618,9 @@ export class InteriorKit {
         ctx.strokeRect(7, 7, w - 14, h - 14);
         ctx.fillStyle = '#e8efe8';
         ctx.font = '700 28px Bahnschrift, sans-serif';
-        ctx.fillText('LICEUL BRĂNEȘTI — EVACUARE', 54, 76);
+        ctx.fillText('LICEUL BRANESTI — EVACUARE', 54, 76);
         ctx.font = '600 20px Bahnschrift, sans-serif';
-        ctx.fillText('Planul Canalizării se află în Arhivă ->', 76, 128);
+        ctx.fillText('Planul Canalizarii se afla in Arhiva ->', 76, 128);
       });
       track(boardTex);
       const chalk = new THREE.Mesh(
@@ -629,7 +641,7 @@ export class InteriorKit {
         pos: new THREE.Vector3(originX + 6.0, originY + 1.1, originZ - 2.4),
         labelRo: `${RO.HUD.PROMPTS.INSPECT} — ${RO.CLUES.clue_7.title}`,
       };
-      lootSpots.push(new THREE.Vector3(originX - 5.5, originY + 0.95, originZ + 1.6));
+      lootSpots.push(new THREE.Vector3(originX - 6.5, originY + 0.85, originZ - 1.8));
     } else if (archetype === 'primarie') {
       // Civic hall with red carpet runner, tricolor flag, oak desk & cellar hatch to Sewer
       const runner = new THREE.Mesh(
@@ -644,7 +656,7 @@ export class InteriorKit {
       addBoxFurniture(4.6, 0.42, 1.6, 2.4, 0.14, 0.62, palette.woodMat);
       cellarHatchPos = new THREE.Vector3(originX + 6.2, originY + 0.4, originZ - 3.6);
       addBoxFurniture(6.2, 0.08, -3.6, 1.4, 0.14, 1.4, palette.rustSteelMat);
-      lootSpots.push(new THREE.Vector3(originX - 1.5, originY + 1.1, originZ - 3.4));
+      lootSpots.push(new THREE.Vector3(originX - 1.5, originY + 1.01, originZ - 3.4));
     } else if (archetype === 'garaj') {
       // Workshop garage with workbench, stacked tires, red oil drum & parts shelves
       addBoxFurniture(-2.4, 0.46, -2.6, 2.6, 0.92, 0.95, palette.woodMat);
@@ -664,8 +676,8 @@ export class InteriorKit {
       }
       addBoxFurniture(-3.4, 0.95, 1.2, 0.8, 1.9, 2.0, palette.metalGateMat);
       lootSpots.push(
-        new THREE.Vector3(originX - 2.2, originY + 1.0, originZ - 2.6),
-        new THREE.Vector3(originX + 1.4, originY + 0.9, originZ + 1.6)
+        new THREE.Vector3(originX - 2.2, originY + 0.93, originZ - 2.6),
+        new THREE.Vector3(originX + 1.4, originY + 0.03, originZ + 1.6)
       );
     } else {
       // 8 COMPLETELY DIFFERENT Romanian House Themes (unique furniture, rugs, color accents & storytelling props)
@@ -907,10 +919,48 @@ export class InteriorKit {
         restSpotPos = new THREE.Vector3(originX + 2.8, originY + 0.8, originZ - 1.8);
         addHomeVault(2.8, 0.85);
       }
-      lootSpots.push(
-        new THREE.Vector3(originX - 1.8, originY + 0.9, originZ - 1.5),
-        new THREE.Vector3(originX - 1.2, originY + 0.9, originZ + 0.4)
-      );
+      // Strictly place every interior pickup flush on an actual table/desk or floor rug per theme (ZERO floating loot!)
+      if (themeIdx === 0) {
+        lootSpots.push(
+          new THREE.Vector3(originX - 2.0, originY + 0.84, originZ - 1.5),
+          new THREE.Vector3(originX + 0.1, originY + 0.03, originZ + 0.5)
+        );
+      } else if (themeIdx === 1) {
+        lootSpots.push(
+          new THREE.Vector3(originX - 1.3, originY + 0.89, originZ - hd + 0.65),
+          new THREE.Vector3(originX - 0.2, originY + 0.03, originZ + 0.4)
+        );
+      } else if (themeIdx === 2) {
+        lootSpots.push(
+          new THREE.Vector3(originX - hw + 0.55, originY + 0.85, originZ + 1.55),
+          new THREE.Vector3(originX + 0.0, originY + 0.03, originZ + 0.4)
+        );
+      } else if (themeIdx === 3) {
+        lootSpots.push(
+          new THREE.Vector3(originX - 1.1, originY + 0.89, originZ - 1.65),
+          new THREE.Vector3(originX + 0.1, originY + 0.03, originZ + 0.4)
+        );
+      } else if (themeIdx === 4) {
+        lootSpots.push(
+          new THREE.Vector3(originX - hw + 2.85, originY + 0.91, originZ - hd + 0.55),
+          new THREE.Vector3(originX - 0.3, originY + 0.03, originZ + 0.7)
+        );
+      } else if (themeIdx === 5) {
+        lootSpots.push(
+          new THREE.Vector3(originX + 0.35, originY + 0.93, originZ - hd + 0.62),
+          new THREE.Vector3(originX + 0.2, originY + 0.03, originZ + 0.5)
+        );
+      } else if (themeIdx === 6) {
+        lootSpots.push(
+          new THREE.Vector3(originX - 1.8, originY + 0.47, originZ + 0.9),
+          new THREE.Vector3(originX - hw + 0.55, originY + 0.73, originZ - 0.8)
+        );
+      } else {
+        lootSpots.push(
+          new THREE.Vector3(originX - 0.0, originY + 0.81, originZ - hd + 0.72),
+          new THREE.Vector3(originX - 0.2, originY + 0.03, originZ + 0.4)
+        );
+      }
     }
 
     return {

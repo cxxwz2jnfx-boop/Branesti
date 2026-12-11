@@ -12,6 +12,7 @@ export interface AnimatedHumanoid {
   lanternLight?: THREE.PointLight;
   flashlightBeam?: THREE.Mesh;
   animate: (timeSec: number, speed: number, stunned?: boolean) => void;
+  setKnockedDown?: (down: boolean) => void;
   dispose: () => void;
 }
 
@@ -105,10 +106,10 @@ function getRomanianPoliceTexture(mode: 'patrol' | 'mascati' | 'commissioner'): 
     ctx.fillStyle = '#f2f6fc';
     ctx.font = '900 32px Bahnschrift, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('POLIȚIA', 128, 76);
+    ctx.fillText('POLITIA', 128, 76);
     ctx.fillStyle = '#5ea2ff';
     ctx.font = '800 13px Bahnschrift, sans-serif';
-    ctx.fillText('INTERVENȚIE · SAS', 128, 92);
+    ctx.fillText('INTERVENTIE · SAS', 128, 92);
   } else if (mode === 'commissioner') {
     // Ceremonial / Commander Police Romana dark navy dress tunic for Comisar-Sef Mihai Postolache
     ctx.fillStyle = '#111e36';
@@ -154,10 +155,10 @@ function getRomanianPoliceTexture(mode: 'patrol' | 'mascati' | 'commissioner'): 
     ctx.fillStyle = '#f5c842';
     ctx.font = '800 18px Bahnschrift, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('POLIȚIA', 180, 134);
+    ctx.fillText('POLITIA', 180, 134);
     ctx.font = '700 12px Bahnschrift, sans-serif';
     ctx.fillStyle = '#cfdcf0';
-    ctx.fillText('COMISAR-ȘEF', 180, 150);
+    ctx.fillText('COMISAR-SEF', 180, 150);
     // Chest pockets
     ctx.strokeStyle = '#243a63';
     ctx.lineWidth = 3;
@@ -181,7 +182,7 @@ function getRomanianPoliceTexture(mode: 'patrol' | 'mascati' | 'commissioner'): 
     ctx.fillStyle = '#0d182e';
     ctx.font = '900 34px Bahnschrift, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('POLIȚIA', 128, 112);
+    ctx.fillText('POLITIA', 128, 112);
     // Romanian tricolor shoulder/chest tab
     ctx.fillStyle = '#1c3f94';
     ctx.fillRect(28, 148, 14, 10);
@@ -354,47 +355,46 @@ export function createHumanoidRig(
     })
   );
 
-  //
   // 1. SCULPTED ANATOMICAL TORSO, CHEST, PELVIS & COAT DETAILS
-  //
-  const torsoW = isHeavy ? 0.62 : isMuscular ? 0.56 : isSlim ? 0.38 : variant === 'pandar' ? 0.5 : 0.45;
-  const torsoH = variant === 'pandar' ? 0.92 : isMuscular ? 0.65 : 0.62;
-  const torsoD = isHeavy ? 0.42 : isMuscular ? 0.31 : isSlim ? 0.22 : 0.25;
+  const torsoW = isHeavy ? 0.56 : isMuscular ? 0.5 : isSlim ? 0.35 : variant === 'pandar' ? 0.5 : 0.42;
+  const torsoH = variant === 'pandar' ? 0.92 : isMuscular ? 0.64 : 0.6;
+  const torsoD = isHeavy ? 0.36 : isMuscular ? 0.27 : isSlim ? 0.2 : 0.23;
 
-  const torso = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW, torsoH, torsoD)), bodyMat);
-  torso.position.y = variant === 'pandar' ? 1.18 : 1.15;
+  // Tapered athletic/jacket torso (sculpted cylinder oval for humans instead of a harsh brick)
+  let torso: THREE.Mesh;
+  if (isHuman) {
+    const torsoGeo = trackGeo(new THREE.CylinderGeometry(torsoW * 0.56, torsoW * 0.45, torsoH, 10));
+    torsoGeo.scale(1.0, 1.0, torsoD / torsoW);
+    torso = new THREE.Mesh(torsoGeo, bodyMat);
+  } else {
+    torso = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW, torsoH, torsoD)), bodyMat);
+  }
+  torso.position.y = variant === 'pandar' ? 1.18 : 1.16;
   torso.castShadow = !isTranslucent;
   root.add(torso);
 
   if (isHuman) {
-    // Upper chest taper & rounded shoulders (extra sculpted V-taper pectorals + broad deltoids for Muscular build)
-    const shoulderY = 1.42;
-    const shOff = torsoW * 0.53;
-    const shGeo = trackGeo(new THREE.SphereGeometry(isHeavy ? 0.115 : isMuscular ? 0.128 : 0.088, 10, 8));
-    const shL = new THREE.Mesh(shGeo, sleeveMat);
-    shL.position.set(-shOff, shoulderY, 0);
-    const shR = new THREE.Mesh(shGeo, sleeveMat);
-    shR.position.set(shOff, shoulderY, 0);
-    root.add(shL, shR);
+    // Natural sloped shoulder yoke (blended into torso - zero goofy protruding ball pads!)
+    const yokeGeo = trackGeo(new THREE.CylinderGeometry(torsoW * 0.34, torsoW * 0.54, 0.14, 10));
+    yokeGeo.scale(1.04, 1.0, (torsoD / torsoW) * 0.96);
+    const yoke = new THREE.Mesh(yokeGeo, sleeveMat);
+    yoke.position.set(0, 1.46, 0);
+    root.add(yoke);
 
     if (isMuscular) {
-      // Sculpted V-taper chest armor/pectorals & strong trapezius yoke
-      const chestPlate = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW * 0.96, 0.28, torsoD + 0.055)), bodyMat);
+      const chestPlate = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW * 0.84, 0.24, torsoD + 0.04)), bodyMat);
       chestPlate.position.set(0, 1.32, 0.015);
-      const traps = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.26, 0.12, 8)), sleeveMat);
-      traps.position.set(0, 1.49, -0.01);
-      root.add(chestPlate, traps);
+      root.add(chestPlate);
     }
 
-    // Pelvis / Hips block so legs connect naturally instead of floating sticks
-    const pelvis = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(torsoW * 0.94, 0.2, torsoD * 0.92)),
-      pantsMat
-    );
+    // Sculpted jacket hem + pelvis so trousers connect organically
+    const pelvisGeo = trackGeo(new THREE.CylinderGeometry(torsoW * 0.46, torsoW * 0.43, 0.24, 10));
+    pelvisGeo.scale(1.0, 1.0, torsoD / torsoW);
+    const pelvis = new THREE.Mesh(pelvisGeo, pantsMat);
     pelvis.position.y = 0.78;
     root.add(pelvis);
 
-    // Belt + holster/buckle
+    // Belt + buckle
     const beltMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.75 }));
     const buckleMat = trackMat(
       new THREE.MeshStandardMaterial({
@@ -403,28 +403,30 @@ export function createHumanoidRig(
         metalness: 0.75,
       })
     );
-    const belt = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW + 0.03, 0.068, torsoD + 0.03)), beltMat);
-    belt.position.y = 0.85;
-    const buckle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.068, 0.055, 0.025)), buckleMat);
-    buckle.position.set(0, 0.85, torsoD * 0.5 + 0.02);
+    const beltGeo = trackGeo(new THREE.CylinderGeometry(torsoW * 0.47, torsoW * 0.47, 0.06, 10));
+    beltGeo.scale(1.02, 1.0, (torsoD / torsoW) * 1.04);
+    const belt = new THREE.Mesh(beltGeo, beltMat);
+    belt.position.y = 0.87;
+    const buckle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.062, 0.05, 0.025)), buckleMat);
+    buckle.position.set(0, 0.87, torsoD * 0.49);
     root.add(belt, buckle);
 
-    // Neck + warm collar or cozy scarf
-    const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(isHeavy ? 0.08 : 0.062, isHeavy ? 0.092 : 0.072, 0.13, 8)), headMat);
-    neck.position.y = 1.5;
-    const collarColor = civilianLook?.scarfColor ?? (variant === 'police' || isCommissioner ? 0x101c33 : 0x262b34);
+    // Sculpted neck + upturned jacket collar or scarf
+    const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(isHeavy ? 0.072 : 0.056, isHeavy ? 0.085 : 0.066, 0.14, 10)), headMat);
+    neck.position.y = 1.53;
+    const collarColor = civilianLook?.scarfColor ?? (variant === 'police' || isCommissioner ? 0x101c33 : 0x222730);
     const collarMat = trackMat(new THREE.MeshStandardMaterial({ color: collarColor, roughness: 0.92 }));
     const collar = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(isHeavy ? 0.14 : 0.115, isHeavy ? 0.17 : 0.145, 0.095, 10)),
+      trackGeo(new THREE.CylinderGeometry(isHeavy ? 0.11 : 0.092, isHeavy ? 0.14 : 0.12, 0.085, 10)),
       collarMat
     );
-    collar.position.y = 1.465;
+    collar.position.y = 1.49;
     root.add(neck, collar);
 
-    // Extra scarf tail hanging down chest when scarfColor is provided
+    // Extra scarf drape or hoodie fold
     if (civilianLook?.scarfColor) {
-      const scarfTail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.09, 0.28, 0.035)), collarMat);
-      scarfTail.position.set(0.08, 1.32, torsoD * 0.5 + 0.018);
+      const scarfTail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.075, 0.26, 0.03)), collarMat);
+      scarfTail.position.set(0.07, 1.35, torsoD * 0.5 + 0.01);
       root.add(scarfTail);
     }
 
@@ -438,40 +440,46 @@ export function createHumanoidRig(
           roughness: 0.94,
         })
       );
-      const belly = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.31, 12, 10)), sweaterMat);
-      belly.scale.set(1.08, 0.92, 0.86);
-      belly.position.set(0, 1.05, 0.14);
+      const belly = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 12, 10)), sweaterMat);
+      belly.scale.set(1.04, 0.9, 0.82);
+      belly.position.set(0, 1.07, 0.11);
       root.add(belly);
     } else if (variant === 'civilian' && !isCommissioner) {
-      // Layered jacket lapels framing inner shirt/hoodie (NO glowing neon stripe)
+      // Subtle recessed inner shirt + tailored open-jacket zipper trim
       const shirtMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: civilianLook?.shirtColor ?? 0x2a303a, roughness: 0.92 })
+        new THREE.MeshStandardMaterial({ color: civilianLook?.shirtColor ?? 0x262c36, roughness: 0.92 })
       );
-      const shirtPanel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.13, 0.56, 0.03)), shirtMat);
-      shirtPanel.position.set(0, 1.15, torsoD * 0.5 + 0.008);
-      const lapelGeo = trackGeo(new THREE.BoxGeometry(0.06, 0.56, 0.035));
+      const shirtPanel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 0.52, 0.024)), shirtMat);
+      shirtPanel.position.set(0, 1.18, torsoD * 0.49);
+      const lapelGeo = trackGeo(new THREE.BoxGeometry(0.045, 0.52, 0.026));
       const lapL = new THREE.Mesh(lapelGeo, sleeveMat);
-      lapL.position.set(-0.095, 1.15, torsoD * 0.5 + 0.012);
+      lapL.position.set(-0.078, 1.18, torsoD * 0.495);
       const lapR = new THREE.Mesh(lapelGeo, sleeveMat);
-      lapR.position.set(0.095, 1.15, torsoD * 0.5 + 0.012);
+      lapR.position.set(0.078, 1.18, torsoD * 0.495);
       root.add(shirtPanel, lapL, lapR);
 
       // CFR High-Vis Vest for Manceriu Alex
       if (civilianLook?.cfrVest) {
         const vestMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc95a1e, roughness: 0.85 }));
         const stripMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdce4ee, roughness: 0.4 }));
-        const vest = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW + 0.03, 0.48, torsoD + 0.03)), vestMat);
-        vest.position.y = 1.14;
-        const st1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW + 0.04, 0.05, torsoD + 0.04)), stripMat);
-        st1.position.y = 1.0;
-        const st2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW + 0.04, 0.05, torsoD + 0.04)), stripMat);
-        st2.position.y = 1.16;
+        const vestGeo = trackGeo(new THREE.CylinderGeometry(torsoW * 0.58, torsoW * 0.48, 0.48, 10));
+        vestGeo.scale(1.0, 1.0, (torsoD / torsoW) * 1.04);
+        const vest = new THREE.Mesh(vestGeo, vestMat);
+        vest.position.y = 1.16;
+        const stGeo = trackGeo(new THREE.CylinderGeometry(torsoW * 0.56, torsoW * 0.54, 0.045, 10));
+        stGeo.scale(1.0, 1.0, (torsoD / torsoW) * 1.06);
+        const st1 = new THREE.Mesh(stGeo, stripMat);
+        st1.position.y = 1.02;
+        const st2 = new THREE.Mesh(stGeo, stripMat);
+        st2.position.y = 1.18;
         root.add(vest, st1, st2);
       }
 
       if (civilianLook?.longCoat) {
-        const skirt = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(torsoW + 0.02, 0.34, torsoD + 0.02)), sleeveMat);
-        skirt.position.y = 0.72;
+        const skirtGeo = trackGeo(new THREE.CylinderGeometry(torsoW * 0.48, torsoW * 0.62, 0.42, 10));
+        skirtGeo.scale(1.0, 1.0, (torsoD / torsoW) * 1.05);
+        const skirt = new THREE.Mesh(skirtGeo, sleeveMat);
+        skirt.position.y = 0.7;
         root.add(skirt);
       }
     }
@@ -777,27 +785,29 @@ export function createHumanoidRig(
   }
   root.add(headGroup);
 
-  //
-  // 3. ARTICULATED ARMS, HANDS, TROUSERS & BOOTS
-  //
-  const armW = isHeavy ? 0.15 : isMuscular ? 0.158 : isSlim ? 0.105 : 0.125;
-  const legW = isHeavy ? 0.17 : isMuscular ? 0.165 : isSlim ? 0.125 : 0.145;
-  const armGeo = trackGeo(new THREE.BoxGeometry(armW, 0.6, armW));
-  armGeo.translate(0, -0.3, 0);
-  const legGeo = trackGeo(new THREE.BoxGeometry(legW, 0.68, legW + 0.015));
+  // 3. ARTICULATED TAPERED ARMS, HANDS, TROUSERS & BOOTS
+  const armR = isHeavy ? 0.072 : isMuscular ? 0.076 : isSlim ? 0.048 : 0.058;
+  const legR = isHeavy ? 0.088 : isMuscular ? 0.084 : isSlim ? 0.062 : 0.072;
+  const armGeo = isHuman
+    ? trackGeo(new THREE.CylinderGeometry(armR, armR * 0.76, 0.58, 9))
+    : trackGeo(new THREE.BoxGeometry(armR * 2, 0.6, armR * 2));
+  armGeo.translate(0, -0.29, 0);
+  const legGeo = isHuman
+    ? trackGeo(new THREE.CylinderGeometry(legR, legR * 0.74, 0.68, 9))
+    : trackGeo(new THREE.BoxGeometry(legR * 2, 0.68, legR * 2));
   legGeo.translate(0, -0.34, 0);
 
-  const armX = torsoW * 0.5 + armW * 0.45;
-  const legX = isHeavy ? 0.16 : isSlim ? 0.1 : 0.115;
+  const armX = torsoW * 0.52 + armR * 0.68;
+  const legX = isHeavy ? 0.145 : isSlim ? 0.095 : 0.11;
 
   const leftArm = new THREE.Mesh(armGeo, sleeveMat);
-  leftArm.position.set(-armX, 1.4, 0);
+  leftArm.position.set(-armX, 1.42, 0);
   const rightArm = new THREE.Mesh(armGeo, sleeveMat);
-  rightArm.position.set(armX, 1.4, 0);
+  rightArm.position.set(armX, 1.42, 0);
   const leftLeg = new THREE.Mesh(legGeo, pantsMat);
-  leftLeg.position.set(-legX, 0.72, 0);
+  leftLeg.position.set(-legX, 0.74, 0);
   const rightLeg = new THREE.Mesh(legGeo, pantsMat);
-  rightLeg.position.set(legX, 0.72, 0);
+  rightLeg.position.set(legX, 0.74, 0);
 
   if (variant === 'chioara' || variant === 'iele') {
     leftLeg.visible = false;
@@ -805,20 +815,27 @@ export function createHumanoidRig(
   }
 
   if (isHuman) {
-    const handGeo = trackGeo(new THREE.BoxGeometry(0.08, 0.095, 0.07));
+    // Sleek rounded hands + wrist cuffs
+    const cuffGeo = trackGeo(new THREE.CylinderGeometry(armR * 0.82, armR * 0.8, 0.05, 8));
+    const handGeo = trackGeo(new THREE.SphereGeometry(armR * 0.78, 8, 7));
+    handGeo.scale(0.82, 1.15, 0.75);
+    const cuffL = new THREE.Mesh(cuffGeo, sleeveMat);
+    cuffL.position.y = -0.56;
+    const cuffR = new THREE.Mesh(cuffGeo, sleeveMat);
+    cuffR.position.y = -0.56;
     const handL = new THREE.Mesh(handGeo, headMat);
     handL.position.y = -0.62;
     const handR = new THREE.Mesh(handGeo, headMat);
     handR.position.y = -0.62;
-    leftArm.add(handL);
-    rightArm.add(handR);
+    leftArm.add(cuffL, handL);
+    rightArm.add(cuffR, handR);
 
-    const bootMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.85 }));
-    const bootGeo = trackGeo(new THREE.BoxGeometry(legW + 0.01, 0.11, 0.23));
+    const bootMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.78 }));
+    const bootGeo = trackGeo(new THREE.BoxGeometry(legR * 1.55, 0.11, 0.24));
     const bootL = new THREE.Mesh(bootGeo, bootMat);
-    bootL.position.set(0, -0.68, 0.04);
+    bootL.position.set(0, -0.68, 0.045);
     const bootR = new THREE.Mesh(bootGeo, bootMat);
-    bootR.position.set(0, -0.68, 0.04);
+    bootR.position.set(0, -0.68, 0.045);
     leftLeg.add(bootL);
     rightLeg.add(bootR);
   } else if (variant === 'smiler' || variant === 'revenant' || variant === 'pandar') {
@@ -992,6 +1009,7 @@ export function createHumanoidRig(
   }
 
   root.scale.setScalar(scale);
+  let isKnockedDown = false;
 
   return {
     root,
@@ -1002,7 +1020,26 @@ export function createHumanoidRig(
     rightLeg,
     lanternLight,
     flashlightBeam,
+    setKnockedDown: (down: boolean) => {
+      isKnockedDown = down;
+      if (down) {
+        root.rotation.x = -Math.PI / 2;
+        leftArm.rotation.z = -0.85;
+        rightArm.rotation.z = 0.85;
+        leftArm.rotation.x = -0.35;
+        rightArm.rotation.x = -0.5;
+        leftLeg.rotation.z = -0.25;
+        rightLeg.rotation.z = 0.25;
+      } else {
+        root.rotation.x = 0;
+        leftArm.rotation.z = 0;
+        rightArm.rotation.z = 0;
+        leftLeg.rotation.z = 0;
+        rightLeg.rotation.z = 0;
+      }
+    },
     animate: (timeSec: number, speed: number, stunned = false) => {
+      if (isKnockedDown) return;
       if (stunned) {
         headGroup.rotation.x = -0.35;
         leftArm.rotation.x = -2.1;
@@ -1065,35 +1102,59 @@ function addHumanFaceFeatures(
   aviatorShades: boolean,
   glasses: boolean
 ): void {
-  const browMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.92 }));
-  const earGeo = trackGeo(new THREE.SphereGeometry(0.024, 6, 6));
+  // Subtle sculpted low-poly noir face (NO protruding googly white ball eyes!)
+  const browMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x241c16, roughness: 0.95 }));
+  const shadowSocketMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8f6b56, roughness: 0.96 }));
+  const earGeo = trackGeo(new THREE.SphereGeometry(0.02, 6, 6));
+  earGeo.scale(0.55, 1.1, 0.8);
   const earL = new THREE.Mesh(earGeo, headMat);
-  earL.position.set(-0.132, 0.0, -0.005);
+  earL.position.set(-0.128, 0.0, -0.008);
   const earR = new THREE.Mesh(earGeo, headMat);
-  earR.position.set(0.132, 0.0, -0.005);
-  const nose = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.022, 0.044, 0.03)), headMat);
-  nose.position.set(0, -0.006, 0.138);
+  earR.position.set(0.128, 0.0, -0.008);
 
-  const scleraMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdedad2, roughness: 0.7 }));
-  const pupilMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x161920 }));
-  const eyeWGeo = trackGeo(new THREE.SphereGeometry(0.016, 7, 6));
-  const pupilGeo = trackGeo(new THREE.SphereGeometry(0.009, 6, 6));
-  const browGeo = trackGeo(new THREE.BoxGeometry(0.038, 0.008, 0.01));
-  for (const sx of [-0.044, 0.044]) {
-    const ew = new THREE.Mesh(eyeWGeo, scleraMat);
-    ew.position.set(sx, 0.026, 0.124);
-    const ep = new THREE.Mesh(pupilGeo, pupilMat);
-    ep.position.set(sx, 0.026, 0.136);
+  // Subtle sculpted nose bridge + chin jaw definition
+  const nose = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.014, 0.042, 4)), headMat);
+  nose.rotation.x = Math.PI * 0.14;
+  nose.position.set(0, -0.006, 0.136);
+  const jaw = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.078, 8, 6)), headMat);
+  jaw.scale.set(1.05, 0.72, 0.92);
+  jaw.position.set(0, -0.072, 0.04);
+
+  // Flush shaded almond eyes recessed smoothly against the face curve
+  const lidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.85 }));
+  const scleraMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc8c2b8, roughness: 0.9 }));
+  const irisMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x1a1d24 }));
+  const socketGeo = trackGeo(new THREE.BoxGeometry(0.036, 0.018, 0.006));
+  const eyeStripGeo = trackGeo(new THREE.BoxGeometry(0.028, 0.011, 0.005));
+  const irisGeo = trackGeo(new THREE.BoxGeometry(0.012, 0.01, 0.006));
+  const lidGeo = trackGeo(new THREE.BoxGeometry(0.032, 0.004, 0.007));
+  const browGeo = trackGeo(new THREE.BoxGeometry(0.038, 0.007, 0.008));
+
+  for (const sx of [-0.042, 0.042]) {
+    const yawTurn = sx < 0 ? -0.18 : 0.18;
+    const sock = new THREE.Mesh(socketGeo, shadowSocketMat);
+    sock.position.set(sx, 0.022, 0.126);
+    sock.rotation.y = yawTurn;
+    const ew = new THREE.Mesh(eyeStripGeo, scleraMat);
+    ew.position.set(sx, 0.022, 0.129);
+    ew.rotation.y = yawTurn;
+    const ir = new THREE.Mesh(irisGeo, irisMat);
+    ir.position.set(sx, 0.022, 0.131);
+    ir.rotation.y = yawTurn;
+    const lid = new THREE.Mesh(lidGeo, lidMat);
+    lid.position.set(sx, 0.028, 0.131);
+    lid.rotation.y = yawTurn;
     const br = new THREE.Mesh(browGeo, browMat);
-    br.position.set(sx, 0.052, 0.132);
-    headGroup.add(ew, ep, br);
+    br.position.set(sx, 0.045, 0.132);
+    br.rotation.y = yawTurn;
+    headGroup.add(sock, ew, ir, lid, br);
   }
   const mouth = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.046, 0.008, 0.008)),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x87564d, roughness: 0.9 }))
+    trackGeo(new THREE.BoxGeometry(0.042, 0.006, 0.006)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x7d4c44, roughness: 0.92 }))
   );
-  mouth.position.set(0, -0.054, 0.134);
-  headGroup.add(earL, earR, nose, mouth);
+  mouth.position.set(0, -0.056, 0.13);
+  headGroup.add(earL, earR, nose, jaw, mouth);
 
   if (aviatorShades) {
     const shadeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.12, metalness: 0.9 }));

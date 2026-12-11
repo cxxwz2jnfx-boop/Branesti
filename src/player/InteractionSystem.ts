@@ -216,9 +216,11 @@ export class InteractionSystem {
         const dNpc = Math.hypot(nearNpc.position.x - p.x, nearNpc.position.z - p.z);
         const promptLabel =
           nearNpc.id === 'mircea_cimpoeas'
-            ? `[E] Magazinul lui ${nearNpc.nameRo} (Cumpără / Vinde / Poveste)`
+            ? `[E] Magazinul lui ${nearNpc.nameRo} (Cumpara / Vinde)`
             : nearNpc.id === 'connect_r' && nearNpc.completedStory
-            ? `[E] Connect-R — Peronul spre Amsterdam (Cumpără Joint · 45 Lei)`
+            ? `[E] Connect-R — Peronul spre Amsterdam (Joint · 45 Lei)`
+            : nearNpc.isContrabandDealer && nearNpc.completedStory
+            ? `[E] Contrabanda — ${nearNpc.nameRo} (Marfa la suprataxa)`
             : `${RO.HUD.PROMPTS.TALK_NPC} ${nearNpc.nameRo} (${nearNpc.roleRo})`;
         consider(`npc_${nearNpc.id}`, promptLabel, 0, dNpc - 0.5, () => ctx.onTalkNpc(nearNpc));
       }
@@ -230,7 +232,7 @@ export class InteractionSystem {
           const dCop = Math.hypot(nearCop.position.x - p.x, nearCop.position.z - p.z);
           consider(
             `cop_help_${nearCop.id}`,
-            `[E] Cere ajutor (raportează fantomele) — ${nearCop.displayName}`,
+            `[E] Cere ajutor (raporteaza fantomele) — ${nearCop.displayName}`,
             0,
             dCop - 0.45,
             () => ctx.onAskPoliceHelp!(nearCop)
@@ -320,7 +322,7 @@ export class InteractionSystem {
                   radius: CONSTANTS.PLAYER.NOISE_CROWBAR,
                   source: 'crowbar',
                 });
-                this.bus.emit('toast', { text: 'Ai forțat ușa cu Ranga!', kind: 'success' });
+                this.bus.emit('toast', { text: 'Ai fortat usa cu Ranga!', kind: 'success' });
               });
             } else {
               consider(`locked_${door.interiorId}`, RO.HUD.PROMPTS.LOCKED_DOOR, 0, d, () => {
@@ -348,8 +350,8 @@ export class InteractionSystem {
         if (this.inventory.hasItem('ranga')) {
           consider('escape_outfall', RO.HUD.PROMPTS.ESCAPE_OUTFALL, 3.0, dOut - 0.5, () => ctx.onOutfallEscape());
         } else {
-          consider('escape_outfall_need', 'Gura de Evacuare — necesită Rangă pentru grilaj', 0, dOut - 0.5, () => {
-            this.bus.emit('toast', { text: 'Ai nevoie de o Rangă pentru a forța grilajul!', kind: 'warn' });
+          consider('escape_outfall_need', 'Gura de Evacuare — necesita Ranga pentru grilaj', 0, dOut - 0.5, () => {
+            this.bus.emit('toast', { text: 'Ai nevoie de o Ranga pentru a forta grilajul!', kind: 'warn' });
           });
         }
       }
@@ -388,7 +390,7 @@ export class InteractionSystem {
           if (dVault <= maxD + 0.6) {
             consider(
               'int_vault',
-              '[E] Seif Personal (40 sloturi) & Setează ACASĂ (HOME)',
+              '[E] Seif Personal (40 sloturi) & Seteaza ACASA (HOME)',
               0,
               Math.max(0.18, dVault - 0.45),
               () => ctx.onOpenVault!(cell.id, cell.titleRo)
@@ -402,7 +404,7 @@ export class InteractionSystem {
           if (dArm <= maxD + 0.8) {
             consider(
               'int_police_armory',
-              '[Ține E] Fură Rastelul Poliției (Pistol 9mm + Pușcă AR · ATENȚIE: CĂUTAT 3 ZILE!)',
+              '[Tine E] Fura Rastelul Politiei (Pistol 9mm + Pusca AR · ATENTIE: CAUTAT 3 ZILE!)',
               2.2,
               Math.max(0.15, dArm - 0.55),
               () => ctx.onRaidPoliceArmory!()

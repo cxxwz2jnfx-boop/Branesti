@@ -38,7 +38,7 @@ export class DossierBoardUI {
       const ok = this.dossier.isCollected(c.id);
       return `
         <div style="padding:12px;border-radius:4px;background:${ok ? '#f4ead5' : 'rgba(20,14,10,0.65)'};color:${ok ? '#1d1610' : '#8c7a69'};border:1px solid ${ok ? '#c9a678' : '#543c29'};">
-          <div style="font-size:11px;font-weight:800;color:${ok ? '#a82222' : '#7a624f'};">DOVADĂ #${c.number}</div>
+          <div style="font-size:11px;font-weight:800;color:${ok ? '#a82222' : '#7a624f'};">DOVADA #${c.number}</div>
           <div style="font-weight:800;font-size:14px;margin-top:2px;">${ok ? c.titleRo : '???'}</div>
           <div style="font-size:12px;margin-top:6px;line-height:1.4;">${ok ? c.summaryRo : c.hintRo}</div>
         </div>

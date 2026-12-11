@@ -135,6 +135,19 @@ const OCC_WATER = 4;
 const OCC_LANDMARK = 8;
 const OCC_BUILDING = 16;
 
+function stripDiacritics(input?: string): string | undefined {
+  if (!input) return input;
+  return input
+    .replace(/[\u0103\u00e2]/g, 'a')
+    .replace(/[\u0102\u00c2]/g, 'A')
+    .replace(/\u00ee/g, 'i')
+    .replace(/\u00ce/g, 'I')
+    .replace(/[\u0219\u015f]/g, 's')
+    .replace(/[\u0218\u015e]/g, 'S')
+    .replace(/[\u021b\u0163]/g, 't')
+    .replace(/[\u021a\u0162]/g, 'T');
+}
+
 export class BranestiGIS {
   public readonly raw: BakedBranestiData;
   public readonly usingFallback: boolean;
@@ -176,22 +189,22 @@ export class BranestiGIS {
 
     // 1. Scale, clean & clip water, forests, POIs
     this.water = this.raw.water
-      .map((w) => ({ ...w, outer: cleanRing(scalePts(w.outer)) }))
+      .map((w) => ({ ...w, name: stripDiacritics(w.name), outer: cleanRing(scalePts(w.outer)) }))
       .filter((w) => w.outer.length >= 3 && ringTouchesWindow(w.outer, half + 160));
 
     this.forests = this.raw.forests
-      .map((f) => ({ ...f, outer: cleanRing(scalePts(f.outer)) }))
+      .map((f) => ({ ...f, name: stripDiacritics(f.name), outer: cleanRing(scalePts(f.outer)) }))
       .filter((f) => f.outer.length >= 3 && ringTouchesWindow(f.outer, half + 160));
 
     this.landuses = this.raw.landuses
-      .map((l) => ({ ...l, outer: cleanRing(scalePts(l.outer)) }))
+      .map((l) => ({ ...l, name: stripDiacritics(l.name), outer: cleanRing(scalePts(l.outer)) }))
       .filter((l) => l.outer.length >= 3);
 
     this.pois = this.raw.pois
-      .map((p) => ({ ...p, x: p.x * scale, z: p.z * scale }))
+      .map((p) => ({ ...p, name: stripDiacritics(p.name), x: p.x * scale, z: p.z * scale }))
       .filter((p) => Math.abs(p.x) <= half && Math.abs(p.z) <= half);
     this.streetNodes = this.raw.streetNodes
-      .map((n) => ({ ...n, x: n.x * scale, z: n.z * scale }))
+      .map((n) => ({ ...n, name: stripDiacritics(n.name), x: n.x * scale, z: n.z * scale }))
       .filter((n) => Math.abs(n.x) <= half && Math.abs(n.z) <= half);
 
     // 2. Build ElevationModel from real Open-Meteo DEM + real scaled water polygons
@@ -203,11 +216,11 @@ export class BranestiGIS {
 
     // 3. Scale & clip roads & railways to playable window
     this.roads = this.raw.roads
-      .map((r) => ({ ...r, pts: clipPolyline(scalePts(r.pts), half) }))
+      .map((r) => ({ ...r, name: stripDiacritics(r.name), pts: clipPolyline(scalePts(r.pts), half) }))
       .filter((r) => r.pts.length >= 2);
 
     this.railways = this.raw.railways
-      .map((r) => ({ ...r, pts: clipPolyline(scalePts(r.pts), half) }))
+      .map((r) => ({ ...r, name: stripDiacritics(r.name), pts: clipPolyline(scalePts(r.pts), half) }))
       .filter((r) => r.pts.length >= 2);
 
     // 4. Resolve all iconic Branesti landmarks from real OSM POIs/geometry
@@ -336,6 +349,7 @@ export class BranestiGIS {
 
       cleanedBuildings.push({
         ...b,
+        name: stripDiacritics(b.name),
         outer: ensureCCW(corners),
         cx,
         cz,
@@ -520,7 +534,7 @@ export class BranestiGIS {
 
     // 1. Primaria Branesti (real OSM townhall - origin 0, 0)
     const primariePoi = findPoi(
-      (p) => p.kind === 'townhall' || (p.name?.toLowerCase().includes('primăria') ?? false)
+      (p) => p.kind === 'townhall' || (p.name?.toLowerCase().includes('primaria') ?? false)
     );
     this.landmarks.set('primarie', {
       id: 'primarie',
@@ -531,7 +545,7 @@ export class BranestiGIS {
       clearanceRadius: 27,
       source: primariePoi ? 'osm' : 'nearest-plausible',
       auditNote: primariePoi
-        ? `Anchored on OSM townhall "${primariePoi.name || 'Primăria Brănești'}" at (${primariePoi.x.toFixed(1)}, ${primariePoi.z.toFixed(1)}).`
+        ? `Anchored on OSM townhall "${primariePoi.name || 'Primaria Branesti'}" at (${primariePoi.x.toFixed(1)}, ${primariePoi.z.toFixed(1)}).`
         : 'Placed at settlement center (0, 0) along DN3.',
     });
 
@@ -546,8 +560,8 @@ export class BranestiGIS {
       clearanceRadius: 21,
       source: policePoi ? 'osm' : 'nearest-plausible',
       auditNote: policePoi
-        ? `Anchored on OSM amenity=police "${policePoi.name || 'Poliția Locală Brănești'}" at (${policePoi.x.toFixed(1)}, ${policePoi.z.toFixed(1)}).`
-        : 'Placed beside Primăria along DN3.',
+        ? `Anchored on OSM amenity=police "${policePoi.name || 'Politia Locala Branesti'}" at (${policePoi.x.toFixed(1)}, ${policePoi.z.toFixed(1)}).`
+        : 'Placed beside Primaria along DN3.',
     });
 
     // 3. Zona Liceelor (Colegiul Silvic "Theodor Pietraru")
@@ -567,7 +581,7 @@ export class BranestiGIS {
       source: silvicPoi ? 'osm' : 'nearest-plausible',
       auditNote: silvicPoi
         ? `Anchored at real OSM "${silvicPoi.name}" campus (${silvicPoi.x.toFixed(1)}, ${silvicPoi.z.toFixed(1)}).`
-        : 'Placed at OSM school cluster near central Brănești.',
+        : 'Placed at OSM school cluster near central Branesti.',
     });
 
     // 4. Parcul Branesti (starting hub + IF 07 BRN)
@@ -608,7 +622,7 @@ export class BranestiGIS {
 
     // 6. station Branesti-Sat & Trecere CFR
     const haltaPoi = findPoi(
-      (p) => p.kind === 'halt' || p.kind === 'station' || (p.name?.toLowerCase().includes('brănești sat') ?? false)
+      (p) => p.kind === 'halt' || p.kind === 'station' || (p.name?.toLowerCase().includes('branesti sat') ?? false)
     );
     const crossingPoi = findPoi(
       (p) =>
@@ -624,7 +638,7 @@ export class BranestiGIS {
       clearanceRadius: 24,
       source: haltaPoi ? 'osm' : 'nearest-plausible',
       auditNote: haltaPoi
-        ? `Anchored on exact OSM railway=halt "${haltaPoi.name || 'Brănești Sat'}" at (${haltaPoi.x.toFixed(1)}, ${haltaPoi.z.toFixed(1)})${crossingPoi ? ` beside CFR crossing (${crossingPoi.x.toFixed(1)}, ${crossingPoi.z.toFixed(1)})` : ''}.`
+        ? `Anchored on exact OSM railway=halt "${haltaPoi.name || 'Branesti Sat'}" at (${haltaPoi.x.toFixed(1)}, ${haltaPoi.z.toFixed(1)})${crossingPoi ? ` beside CFR crossing (${crossingPoi.x.toFixed(1)}, ${crossingPoi.z.toFixed(1)})` : ''}.`
         : 'Placed on CFR line crossing.',
     });
 
@@ -660,7 +674,7 @@ export class BranestiGIS {
       rotY: Math.PI / 2,
       clearanceRadius: 20,
       source: 'nearest-plausible',
-      auditNote: `Footbridge spanning Lacul Pustnicu channel at (${podX}, ${podZ}) toward Pădurea Pustnicu.`,
+      auditNote: `Footbridge spanning Lacul Pustnicu channel at (${podX}, ${podZ}) toward Padurea Pustnicu.`,
     });
 
     // 8. Forest Ranger Cabin abandonat
@@ -674,7 +688,7 @@ export class BranestiGIS {
       rotY: 1.4,
       clearanceRadius: 20,
       source: 'nearest-plausible',
-      auditNote: `Abandoned forestry outpost inside Pădurea Pustnicu at (${cantonX}, ${cantonZ}).`,
+      auditNote: `Abandoned forestry outpost inside Padurea Pustnicu at (${cantonX}, ${cantonZ}).`,
     });
 
     // 9. Church & cemetery
@@ -695,7 +709,7 @@ export class BranestiGIS {
     // 10 & 11. Cordon DN3 Vest & Est
     const dn3Points: [number, number][] = [];
     for (const r of this.roads) {
-      if (r.cls === 'primary' || r.ref === 'DN3' || r.name?.includes('Brătianu')) {
+      if (r.cls === 'primary' || r.ref === 'DN3' || r.name?.includes('Bratianu')) {
         for (const p of r.pts) dn3Points.push(p);
       }
     }

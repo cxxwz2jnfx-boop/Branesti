@@ -101,7 +101,7 @@ export class CordonBuilder {
       ctx.font = '800 44px Bahnschrift, "Segoe UI", sans-serif';
       ctx.fillText(RO.SIGNS.STOP_CARANTINA, w / 2, h * 0.42);
       ctx.font = '700 26px Bahnschrift, "Segoe UI", sans-serif';
-      ctx.fillText('ZONA BRĂNEȘTI — CONTROL OBLIGATORIU', w / 2, h * 0.76);
+      ctx.fillText('ZONA BRANESTI — CONTROL OBLIGATORIU', w / 2, h * 0.76);
     });
     this.textures.push(signTex);
     const signMat = new THREE.MeshBasicMaterial({ map: signTex });

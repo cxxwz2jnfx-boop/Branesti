@@ -59,12 +59,12 @@ export class TimeWeatherSystem {
     this.fog = new THREE.FogExp2(PALETTE.skyDayHorizon, 0.0048);
     scene.fog = this.fog;
 
-    // Instanced rain particles around the player (1 draw call)
-    const dropGeo = new THREE.BoxGeometry(0.025, 0.65, 0.025);
+    // Fine realistic rain streaks around the player (1 draw call, subtle silver drizzle - never harsh white sticks)
+    const dropGeo = new THREE.BoxGeometry(0.0085, 0.52, 0.0085);
     const dropMat = new THREE.MeshBasicMaterial({
-      color: 0xaec4d8,
+      color: 0x9ab4cc,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.21,
       depthWrite: false,
     });
     const count = 420;

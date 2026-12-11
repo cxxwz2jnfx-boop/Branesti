@@ -70,19 +70,19 @@ export class SewerNetwork {
     const outfall = gis.getLandmark('gura_evacuare');
 
     const seeds: { x: number; z: number; open: boolean; label: string }[] = [
-      { x: parc.x + 12, z: parc.z + 16, open: true, label: 'Canalizare — Parcul Brănești' },
+      { x: parc.x + 12, z: parc.z + 16, open: true, label: 'Canalizare — Parcul Branesti' },
       { x: magazin.x + 9, z: magazin.z - 9, open: true, label: 'Canalizare — Magazin Mixt (DN3)' },
       { x: licee.x + 14, z: licee.z - 12, open: true, label: 'Canalizare — Zona Liceelor' },
-      { x: -150, z: 32, open: true, label: 'Canalizare — Bd. I.C. Brătianu Vest' },
+      { x: -150, z: 32, open: true, label: 'Canalizare — Bd. I.C. Bratianu Vest' },
       { x: -75, z: 18, open: true, label: 'Canalizare — Centru Vest' },
-      { x: primarie.x - 8, z: primarie.z + 15, open: true, label: 'Canalizare — Primăria Brănești' },
-      { x: politie.x - 6, z: politie.z + 14, open: true, label: 'Canalizare — Postul de Poliție' },
+      { x: primarie.x - 8, z: primarie.z + 15, open: true, label: 'Canalizare — Primaria Branesti' },
+      { x: politie.x - 6, z: politie.z + 14, open: true, label: 'Canalizare — Postul de Politie' },
       { x: 150, z: -20, open: true, label: 'Canalizare — DN3 Est' },
       { x: -50, z: 95, open: true, label: 'Canalizare — Drumul Haltei' },
-      { x: halta.x - 14, z: halta.z - 14, open: true, label: 'Canalizare — Halta Brănești-Sat' },
+      { x: halta.x - 14, z: halta.z - 14, open: true, label: 'Canalizare — Halta Branesti-Sat' },
       { x: -285, z: 155, open: true, label: 'Canalizare — Drumul pe Malul Lacului' },
-      { x: canton.x, z: canton.z, open: true, label: 'Trapa Pivniței — Cantonul Silvic' },
-      { x: outfall.x, z: outfall.z, open: true, label: 'Gura de Evacuare (Ieșire Canalizare)' },
+      { x: canton.x, z: canton.z, open: true, label: 'Trapa Pivnitei — Cantonul Silvic' },
+      { x: outfall.x, z: outfall.z, open: true, label: 'Gura de Evacuare (Iesire Canalizare)' },
     ];
 
     // Add 15 more manholes from real OSM intersections (unlocked/revealed by Clue 7)

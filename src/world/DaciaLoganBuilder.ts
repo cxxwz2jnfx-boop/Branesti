@@ -90,7 +90,7 @@ function getPoliceSideTexture(): THREE.CanvasTexture {
     ctx.font = '900 28px Bahnschrift, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('POLIȚIA ROMÂNĂ', w * 0.46, 27);
+    ctx.fillText('POLITIA ROMANA', w * 0.46, 27);
     ctx.fillStyle = '#ffef3d';
     ctx.font = '900 24px Bahnschrift, "Segoe UI", sans-serif';
     ctx.fillText('112', w * 0.87, 27);
@@ -115,7 +115,7 @@ function getPoliceHoodTexture(): THREE.CanvasTexture {
     ctx.font = '900 40px Bahnschrift, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('POLIȚIA', w / 2, 171);
+    ctx.fillText('POLITIA', w / 2, 171);
   });
   return cachedPoliceHoodTex;
 }
@@ -271,14 +271,27 @@ export function buildDaciaLoganSedan(opts: DaciaLoganOptions = {}): DaciaLoganBu
     }
   }
 
-  // Front & rear molded bumpers
-  const bumperF = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.24, 0.22)), bodyMat);
+  // Front & rear molded bumpers + lower grille intake + exhaust tailpipe + roof antenna
+  const bumperF = new THREE.Mesh(track(new THREE.BoxGeometry(1.82, 0.24, 0.22)), bodyMat);
   bumperF.position.set(0, 0.38, 2.12);
-  const lowerValanceF = new THREE.Mesh(track(new THREE.BoxGeometry(1.52, 0.1, 0.12)), trimMat);
+  const lowerValanceF = new THREE.Mesh(track(new THREE.BoxGeometry(1.52, 0.12, 0.14)), trimMat);
   lowerValanceF.position.set(0, 0.31, 2.2);
-  const bumperR = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.25, 0.22)), bodyMat);
+  const bumperR = new THREE.Mesh(track(new THREE.BoxGeometry(1.82, 0.25, 0.22)), bodyMat);
   bumperR.position.set(0, 0.38, -2.1);
-  root.add(bumperF, lowerValanceF, bumperR);
+  const exhaust = new THREE.Mesh(track(new THREE.CylinderGeometry(0.036, 0.036, 0.24, 8)), chromeMat);
+  exhaust.rotation.x = Math.PI / 2;
+  exhaust.position.set(-0.52, 0.28, -2.22);
+  const roofAnt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.008, 0.012, 0.42, 6)), trimMat);
+  roofAnt.position.set(0, 1.76, 0.45);
+  roofAnt.rotation.x = -0.35;
+  // Sculpted fender wheel arches over all 4 wheels
+  const archGeo = track(new THREE.BoxGeometry(0.1, 0.24, 0.78));
+  for (const [ax, az] of [[-0.86, 1.3], [0.86, 1.3], [-0.86, -1.24], [0.86, -1.24]]) {
+    const arch = new THREE.Mesh(archGeo, trimMat);
+    arch.position.set(ax, 0.56, az);
+    root.add(arch);
+  }
+  root.add(bumperF, lowerValanceF, bumperR, exhaust, roofAnt);
 
   // Iconic Dacia Logan front grille with chrome bar & badge
   const grille = new THREE.Mesh(

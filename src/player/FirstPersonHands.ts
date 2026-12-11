@@ -121,6 +121,8 @@ export class FirstPersonHands {
     this.leftArmGroup.add(leftForearm, leftCuff, leftPalm, leftThumb, torch);
     this.leftArmGroup.position.set(-0.24, -0.22, -0.27);
     this.leftArmGroup.rotation.set(0.05, 0.2, -0.06);
+    // Flashlight acts as a sleek shoulder/clip-on headlamp toggled via [F] (keeps left screen completely clear!)
+    this.leftArmGroup.visible = false;
     this.root.add(this.leftArmGroup);
 
     // RIGHT ARM, WRISTWATCH & NATURAL HELD ITEM SLOT
@@ -237,14 +239,55 @@ export class FirstPersonHands {
       pack.position.y = 0.012;
       this.heldItemGroup.add(pack);
     } else if (itemId === 'baterie_aa') {
-      // Compact realistic AA battery held horizontally inside palm (never a giant vertical stick)
+      // Compact realistic AA battery held horizontally inside palm
       const bat = new THREE.Mesh(
-        tr(new THREE.CylinderGeometry(0.008, 0.008, 0.045, 10)),
-        tr(new THREE.MeshStandardMaterial({ color: 0xd9a830, roughness: 0.35, metalness: 0.65 }))
+        tr(new THREE.CylinderGeometry(0.009, 0.009, 0.048, 10)),
+        tr(new THREE.MeshStandardMaterial({ color: 0xe6b830, roughness: 0.32, metalness: 0.65 }))
       );
       bat.rotation.z = Math.PI / 2;
-      bat.position.set(0, 0.004, 0);
+      bat.position.set(0, 0.006, 0);
       this.heldItemGroup.add(bat);
+    } else if (itemId === 'pachet_tigari' || itemId === 'joint_amsterdam') {
+      const pack = new THREE.Mesh(
+        tr(new THREE.BoxGeometry(0.054, 0.078, 0.024)),
+        tr(new THREE.MeshStandardMaterial({ color: itemId === 'joint_amsterdam' ? 0x3b8c4c : 0xc97b32, roughness: 0.65 }))
+      );
+      pack.position.set(0, 0.02, 0);
+      this.heldItemGroup.add(pack);
+    } else if (itemId === 'bere_blonda') {
+      const bBody = new THREE.Mesh(
+        tr(new THREE.CylinderGeometry(0.022, 0.024, 0.11, 10)),
+        tr(new THREE.MeshStandardMaterial({ color: 0x5c3614, roughness: 0.2, metalness: 0.15 }))
+      );
+      bBody.position.y = 0.015;
+      const bNeck = new THREE.Mesh(
+        tr(new THREE.CylinderGeometry(0.009, 0.018, 0.06, 10)),
+        tr(new THREE.MeshStandardMaterial({ color: 0x5c3614, roughness: 0.2 }))
+      );
+      bNeck.position.y = 0.095;
+      this.heldItemGroup.add(bBody, bNeck);
+    } else if (itemId === 'calmante' || itemId === 'biscuiti' || itemId === 'tamaie' || itemId === 'lumanare') {
+      const col =
+        itemId === 'calmante'
+          ? 0x62b4e8
+          : itemId === 'biscuiti'
+          ? 0xd9a864
+          : itemId === 'tamaie'
+          ? 0xb8863c
+          : 0xffe49e;
+      const itemMesh = new THREE.Mesh(
+        tr(new THREE.BoxGeometry(0.052, 0.058, 0.036)),
+        tr(new THREE.MeshStandardMaterial({ color: col, roughness: 0.65 }))
+      );
+      itemMesh.position.y = 0.015;
+      this.heldItemGroup.add(itemMesh);
+    } else if (itemId === 'canistra_benzina') {
+      const can = new THREE.Mesh(
+        tr(new THREE.BoxGeometry(0.08, 0.11, 0.055)),
+        tr(new THREE.MeshStandardMaterial({ color: 0xb82824, roughness: 0.5 }))
+      );
+      can.position.y = 0.02;
+      this.heldItemGroup.add(can);
     }
   }
 
@@ -276,24 +319,13 @@ export class FirstPersonHands {
     const bobY = Math.sin(this.swayPhase) * walkAmp;
     const lowerOffset = (1 - this.equipAlpha) * 0.24;
 
-    // Raise sleek left tactical flashlight subtly forward when ON
-    const flLift = ctx.flashlightOn ? 0.04 : 0;
-    this.leftArmGroup.position.set(
-      -0.23 + bobX + this.turnLag,
-      -0.22 + flLift + bobY - lowerOffset - this.clickRecoil * 0.012,
-      -0.27 + this.clickRecoil * 0.018
-    );
-    this.leftArmGroup.rotation.set(
-      (ctx.flashlightOn ? 0.02 : 0.14) + Math.sin(this.swayPhase * 0.5) * 0.02,
-      0.18 - this.turnLag * 1.6,
-      -0.06 + (ctx.sprinting ? 0.1 : 0)
-    );
-
-    this.rightArmGroup.visible = !ctx.hideRightHand;
+    // Left-hand flashlight remains hidden (headlamp/shoulder clip beam via [F]); right hand only shows when holding an item
+    this.leftArmGroup.visible = false;
+    this.rightArmGroup.visible = !ctx.hideRightHand && this.currentHeldId !== null;
     this.rightArmGroup.position.set(
-      0.26 - bobX + this.turnLag,
-      -0.24 - bobY * 0.85 - lowerOffset,
-      -0.29
+      0.24 - bobX + this.turnLag,
+      -0.22 - bobY * 0.85 - lowerOffset,
+      -0.31
     );
     this.rightArmGroup.rotation.set(
       0.08 - Math.sin(this.swayPhase * 0.5) * 0.02,

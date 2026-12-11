@@ -48,7 +48,7 @@ export class ArrestSequence {
     this.bus.emit('sfxTrigger', { id: 'police_siren' });
     this.bus.emit('sfxTrigger', { id: 'handcuff_click' });
     const msg = officerName
-      ? `„${officerName}: STAI PE LOC! DIN ORDINUL COMISARULUI-ȘEF MIHAI POSTOLACHE EȘTI REȚINUT!”`
+      ? `"${officerName}: STAI PE LOC! DIN ORDINUL COMISARULUI-SEF MIHAI POSTOLACHE ESTI RETINUT!"`
       : RO.LAW.ARREST_MEGAPHONE;
     this.bus.emit('subtitle', { text: msg, duration: 4.5 });
 

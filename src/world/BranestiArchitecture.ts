@@ -12,6 +12,8 @@ export interface EnterableHouseSpot {
   z: number;
   doorX: number;
   doorZ: number;
+  facadeDoorX: number;
+  facadeDoorZ: number;
   facingAngle: number;
   archetype: 'casa_a' | 'casa_b' | 'garaj';
   isSafeHouse: boolean;
@@ -265,13 +267,19 @@ export class BranestiArchitecture {
       }
     }
 
-    // Export 24+ enterable house doors cleanly oriented to the porch
+    // Export 24+ enterable house doors aligned 1:1 with the exact front facade door slot
     selectedHouses.forEach((b, idx) => {
       const cos = Math.cos(b.obbAngle);
       const sin = Math.sin(b.obbAngle);
-      const doorDist = b.obbD * 0.5 + 1.45;
-      const doorX = b.cx - doorDist * sin;
-      const doorZ = b.cz + doorDist * cos;
+      const frontWinCount = Math.min(4, Math.max(2, Math.floor(b.obbW / 3.2)));
+      const doorIdx = Math.floor(frontWinCount / 2);
+      const doorLx = ((doorIdx + 0.5) / frontWinCount - 0.5) * (b.obbW - 1.4);
+      const facadeDist = b.obbD * 0.5 + 0.08;
+      const facadeDoorX = b.cx + doorLx * cos - facadeDist * sin;
+      const facadeDoorZ = b.cz + doorLx * sin + facadeDist * cos;
+      const doorDist = b.obbD * 0.5 + 1.25;
+      const doorX = b.cx + doorLx * cos - doorDist * sin;
+      const doorZ = b.cz + doorLx * sin + doorDist * cos;
       const isGarage = idx >= 21;
       this.enterableHouses.push({
         id: `house_${idx + 1}`,
@@ -280,6 +288,8 @@ export class BranestiArchitecture {
         z: b.cz,
         doorX,
         doorZ,
+        facadeDoorX,
+        facadeDoorZ,
         facingAngle: Math.atan2(-sin, cos),
         archetype: isGarage ? 'garaj' : idx % 2 === 0 ? 'casa_a' : 'casa_b',
         isSafeHouse: !isGarage,
@@ -297,13 +307,13 @@ export class BranestiArchitecture {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '800 24px Bahnschrift, sans-serif';
-      ctx.fillText('CARANTINĂ', w / 2, 36);
+      ctx.fillText('CARANTINA', w / 2, 36);
       ctx.fillStyle = '#1b1d22';
       ctx.font = '700 18px Bahnschrift, sans-serif';
-      ctx.fillText('BRĂNEȘTI · ILFOV', w / 2, 92);
+      ctx.fillText('BRANESTI · ILFOV', w / 2, 92);
       ctx.font = '600 16px Bahnschrift, sans-serif';
-      ctx.fillText('RĂMÂNEȚI ÎN', w / 2, 134);
-      ctx.fillText('LOCUINȚE DUPĂ', w / 2, 160);
+      ctx.fillText('RAMANETI IN', w / 2, 134);
+      ctx.fillText('LOCUINTE DUPA', w / 2, 160);
       ctx.fillStyle = '#9e1c1c';
       ctx.font = '800 22px Bahnschrift, sans-serif';
       ctx.fillText('ORA 22:00', w / 2, 196);

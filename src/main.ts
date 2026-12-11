@@ -31,6 +31,6 @@ bootstrap().catch((err) => {
   console.error('Bootstrap error:', err);
   const step = document.getElementById('loading-step');
   if (step) {
-    step.textContent = 'Eroare la inițializarea motorului grafic WebGL2.';
+    step.textContent = 'Eroare la initializarea motorului grafic WebGL2.';
   }
 });

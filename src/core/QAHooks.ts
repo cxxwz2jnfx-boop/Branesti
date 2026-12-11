@@ -53,8 +53,13 @@ export interface BranestiQAInterface {
   enterSafeHouseByIndex: (idx: number) => string;
   unlockAllAchievementsTest: () => void;
   openCharacterCreatorTab: (tab: 'customize' | 'achievements') => void;
-  openShopTest: (vendor: 'mircea' | 'connect_r') => void;
+  openShopTest: (vendor: 'mircea' | 'connect_r' | 'contraband', dealerName?: string) => void;
   closeShopTest: () => void;
+  teleportToHoboCamp: (idx?: number) => void;
+  teleportToHouseDoor: (idx?: number) => void;
+  enterMagazinMixt: () => void;
+  selectQuickSlot: (idx: number) => void;
+  triggerBloodBurstTest: () => void;
   smokeJointTest: () => void;
   smokeCigaretteTest: () => void;
   drinkBeerTest: () => void;

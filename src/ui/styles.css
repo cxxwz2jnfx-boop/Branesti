@@ -2578,3 +2578,444 @@ body,
   font-weight: 800;
   letter-spacing: 0.1em;
 }
+
+/* ============================================================================
+   MINIMALIST SURVIVAL-HORROR HUD, ROTATING RADAR & MINECRAFT INVENTORY OVERHAUL
+   ============================================================================ */
+
+/* Circular heading-up rotating radar minimap (top-right, clean bezel) */
+.minimap-wrap {
+  position: fixed;
+  top: 44px;
+  right: 18px;
+  width: 196px;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 36;
+}
+
+.minimap-canvas {
+  width: 192px;
+  height: 192px;
+  border-radius: 50%;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: transform 0.15s ease;
+}
+
+.minimap-wrap:hover .minimap-canvas {
+  transform: scale(1.03);
+}
+
+.minimap-footer {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: rgba(206, 220, 238, 0.78);
+  background: rgba(6, 9, 15, 0.72);
+  padding: 2px 9px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Clean top-right minimal clock directly above radar */
+.hud-top-right-clean {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  width: 196px;
+  display: flex;
+  justify-content: center;
+}
+
+.hud-clock-clean {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #e6eef8;
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: rgba(7, 10, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Single-line sleek top-left objective (no giant essay box) */
+.hud-objective-clean {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  max-width: 380px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 6px;
+  background: rgba(7, 10, 16, 0.68);
+  border-left: 2px solid #f0c24c;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e5edf7;
+  backdrop-filter: blur(6px);
+}
+
+.hud-obj-star {
+  color: #ffd43b;
+  font-size: 13px;
+}
+
+.hud-zone-clean {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  color: rgba(240, 200, 112, 0.9);
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: rgba(7, 10, 16, 0.62);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  font-weight: 700;
+}
+
+/* Ultra-clean compact bottom-left vital bars */
+.hud-bottom-left-clean {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  width: 172px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(7, 10, 16, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 0.25s ease;
+}
+
+.hud-slim-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hud-sb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.hud-sb-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.hud-sb-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.16s ease;
+}
+
+.hud-meta-chips {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.hud-chip-lei {
+  color: #ffd866;
+  letter-spacing: 0.06em;
+}
+
+.hud-chip-flash {
+  color: #8b9bb0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hud-chip-flash.on {
+  color: #ffe28a;
+  background: rgba(255, 200, 80, 0.16);
+}
+
+/* Bottom-center Minecraft 9-slot Hotbar */
+.hud-bottom-center-mc {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.hud-held-caption {
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: rgba(7, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: #f0f4fa;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.hud-cap-ammo {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffd43b;
+}
+
+.hud-cap-hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #9cb0c9;
+}
+
+.hud-mc-hotbar {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(7, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+.hud-mc-slot {
+  pointer-events: auto;
+  cursor: pointer;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 7px;
+  background: rgba(18, 24, 34, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.hud-mc-slot.empty {
+  opacity: 0.45;
+}
+
+.hud-mc-slot:hover {
+  border-color: rgba(255, 200, 90, 0.55);
+}
+
+.hud-mc-slot.selected {
+  opacity: 1;
+  border-color: #f5c842;
+  background: rgba(245, 200, 66, 0.16);
+  transform: translateY(-3px);
+  box-shadow: 0 4px 14px rgba(245, 200, 66, 0.25);
+}
+
+.hud-mc-num {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(180, 196, 218, 0.62);
+}
+
+.hud-mc-slot.selected .hud-mc-num {
+  color: #ffd866;
+}
+
+.hud-mc-cnt {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 3px #000;
+}
+
+/* 3D Projected On-Screen Waypoint Diamond */
+.hud-3d-wp {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  z-index: 34;
+}
+
+.hud-3d-wp .wp-icon {
+  font-size: 16px;
+  line-height: 1;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.hud-3d-wp .wp-dist {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(6, 9, 15, 0.72);
+  color: #f2f6fc;
+}
+
+/* Comical red windshield/screen blood splash on high-speed ram */
+.hud-blood-splash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  background:
+    radial-gradient(circle at 22% 30%, rgba(195, 16, 24, 0.58) 0%, transparent 18%),
+    radial-gradient(circle at 76% 64%, rgba(185, 12, 20, 0.54) 0%, transparent 22%),
+    radial-gradient(circle at 48% 18%, rgba(165, 10, 18, 0.42) 0%, transparent 16%),
+    radial-gradient(circle at 50% 50%, transparent 52%, rgba(155, 8, 16, 0.55) 100%);
+  z-index: 33;
+}
+
+/* Minecraft Drag-and-Drop Inventory Grid & Hotbar inside Modal */
+.mc-section-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #8fa2ba;
+  margin-bottom: 6px;
+}
+
+.mc-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+
+.mc-hotbar-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 5px;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(14, 20, 30, 0.85);
+  border: 1px solid rgba(245, 200, 66, 0.28);
+}
+
+.mc-slot {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 7px;
+  background: rgba(15, 21, 32, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.12s, background 0.12s, transform 0.12s;
+}
+
+.mc-slot.filled {
+  border-bottom: 2.5px solid var(--slot-accent, #708094);
+  background: rgba(22, 30, 44, 0.9);
+}
+
+.mc-slot.depleted {
+  opacity: 0.38;
+}
+
+.mc-slot:hover {
+  border-color: rgba(245, 200, 66, 0.65);
+  transform: translateY(-1px);
+}
+
+.mc-slot.selected {
+  border-color: #f5c842;
+  background: rgba(245, 200, 66, 0.16);
+  box-shadow: 0 0 0 1px rgba(245, 200, 66, 0.45);
+}
+
+.mc-slot.drag-over {
+  border-color: #69db7c !important;
+  background: rgba(105, 219, 124, 0.22) !important;
+  transform: scale(1.06);
+}
+
+.mc-slot-num {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: #f0cc4e;
+}
+
+.mc-slot-qty {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 3px #000;
+}
+
+.hud-car-bar {
+  top: 52px;
+  bottom: auto;
+}
+
+.hud-car-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #e6eef8;
+}
+
+/* Polished modern dark-slate glass refinement across modals */
+.panel-card {
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.68);
+}
+
+.btn {
+  border-radius: 7px;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}

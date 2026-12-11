@@ -5,6 +5,7 @@ import type { BranestiGIS } from '../gis/BranestiGIS';
 import type { ItemId } from '../items/ItemDatabase';
 import type { InventorySystem } from '../player/InventorySystem';
 import { createHumanoidRig, type AnimatedHumanoid, type CivilianLookOptions } from '../world/HumanoidRig';
+import type { HoboCampSpot } from '../world/StreetFurniture';
 
 export type NpcId = keyof typeof RO.NPCS.LIST;
 
@@ -33,8 +34,24 @@ export interface InteractiveNpc {
   completedStory: boolean;
   dialogueIndex: number;
   position: THREE.Vector3;
+  homePos: THREE.Vector3;
   yaw: number;
   rig: AnimatedHumanoid;
+  isContrabandDealer?: boolean;
+  isStreetNpc?: boolean;
+  wanderRadius?: number;
+  hp: number;
+  maxHp: number;
+  isDown: boolean;
+  downTimer: number;
+  knockVel: THREE.Vector3;
+}
+
+export interface NpcHitResult {
+  npc: InteractiveNpc;
+  hitPos: THREE.Vector3;
+  killed: boolean;
+  leiDrop: number;
 }
 
 export interface ActiveDialogue {
@@ -63,14 +80,17 @@ export class NpcSystem {
   public activeDialogue: ActiveDialogue | null = null;
   public trust: { police: number; friends: number; ritual: number } = { police: 0, friends: 0, ritual: 0 };
 
+  private gis: BranestiGIS;
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
 
   constructor(
     gis: BranestiGIS,
     private inventory: InventorySystem,
-    private bus: EventBus
+    private bus: EventBus,
+    hoboCamps: HoboCampSpot[] = []
   ) {
+    this.gis = gis;
     this.group.name = 'InteractiveNPCs';
 
     const parc = gis.getLandmark('parc');
@@ -82,6 +102,14 @@ export class NpcSystem {
     const biserica = gis.getLandmark('biserica');
     const politie = gis.getLandmark('politie');
 
+    const camp = (idx: number, fallbackX: number, fallbackZ: number) =>
+      hoboCamps[idx] ? { x: hoboCamps[idx].x, z: hoboCamps[idx].z } : { x: fallbackX, z: fallbackZ };
+    const camp0 = camp(0, parc.x - 24, parc.z + 18);
+    const camp1 = camp(1, magazin.x - 19, magazin.z - 12);
+    const camp2 = camp(2, licee.x + 22, licee.z + 15);
+    const camp3 = camp(3, primarie.x + 22, primarie.z - 14);
+    const camp4 = camp(4, halta.x - 18, halta.z + 14);
+
     const specs: {
       id: NpcId;
       x: number;
@@ -89,6 +117,10 @@ export class NpcSystem {
       yaw: number;
       look: CivilianLookOptions;
       giftItems?: { itemId: ItemId; count: number }[];
+      isContrabandDealer?: boolean;
+      isStreetNpc?: boolean;
+      wanderRadius?: number;
+      keepExactPos?: boolean;
     }[] = [
       {
         id: 'tanasescu_david',
@@ -113,8 +145,8 @@ export class NpcSystem {
       },
       {
         id: 'neagu_andrei',
-        x: magazin.x + 5.8,
-        z: magazin.z + 4.8,
+        x: magazin.x + 7.6,
+        z: magazin.z + 6.4,
         yaw: -0.25,
         look: {
           jacketColor: 0x782c30,
@@ -268,8 +300,9 @@ export class NpcSystem {
       {
         id: 'connect_r',
         x: halta.x + 3.2,
-        z: halta.z + 3.6,
-        yaw: -0.32,
+        z: halta.z - 5.1,
+        yaw: 0.15,
+        keepExactPos: true,
         look: {
           jacketColor: 0x1e242c,
           shirtColor: 0x458c4c,
@@ -284,127 +317,237 @@ export class NpcSystem {
         },
         giftItems: [{ itemId: 'joint_amsterdam', count: 1 }],
       },
+      // 12 Named Branesti Street People, Hobo Camp Dwellers & Contraband Dealers
+      {
+        id: 'baroian_sergiu',
+        x: camp0.x - 1.3,
+        z: camp0.z + 1.4,
+        yaw: 0.6,
+        isContrabandDealer: true,
+        isStreetNpc: true,
+        look: { jacketColor: 0x22262e, shirtColor: 0x7a2b2b, pantsColor: 0x1a1d24, hatColor: 0x181a1f, hairStyle: 'beanie', aviatorShades: true, prop: 'none' },
+      },
+      {
+        id: 'juglan_darius',
+        x: camp0.x + 1.5,
+        z: camp0.z + 1.2,
+        yaw: -0.7,
+        isStreetNpc: true,
+        wanderRadius: 3.5,
+        look: { jacketColor: 0x3f4f38, shirtColor: 0x2b3036, pantsColor: 0x23262e, hatColor: 0x3b2c20, hairStyle: 'cap', prop: 'snack' },
+      },
+      {
+        id: 'bejenaru_andreea',
+        x: camp1.x - 1.2,
+        z: camp1.z + 1.5,
+        yaw: 0.5,
+        isContrabandDealer: true,
+        isStreetNpc: true,
+        look: { jacketColor: 0x6b2c44, shirtColor: 0xd6cfc2, pantsColor: 0x1e2430, hatColor: 0x2a1b14, hairStyle: 'ponytail', bodyBuild: 'slim', prop: 'none' },
+      },
+      {
+        id: 'miron_constantin',
+        x: camp1.x + 1.6,
+        z: camp1.z + 1.1,
+        yaw: -0.5,
+        isContrabandDealer: true,
+        isStreetNpc: true,
+        look: { jacketColor: 0x333c48, shirtColor: 0x5c4632, pantsColor: 0x1c2028, hatColor: 0x1e1b18, hairStyle: 'ushanka', longCoat: true, prop: 'none' },
+      },
+      {
+        id: 'bonta_patrick',
+        x: camp2.x - 1.3,
+        z: camp2.z + 1.3,
+        yaw: 0.4,
+        isContrabandDealer: true,
+        isStreetNpc: true,
+        look: { jacketColor: 0x293b52, shirtColor: 0xc29238, pantsColor: 0x1c222d, hatColor: 0x1b1e24, hairStyle: 'cap', hasBackpack: true, prop: 'none' },
+      },
+      {
+        id: 'milita_andrei',
+        x: camp2.x + 1.6,
+        z: camp2.z + 1.3,
+        yaw: -0.6,
+        isStreetNpc: true,
+        wanderRadius: 4.0,
+        look: { jacketColor: 0x4f3b2b, shirtColor: 0x36404a, pantsColor: 0x21242b, hatColor: 0x251d17, hairStyle: 'short', prop: 'none' },
+      },
+      {
+        id: 'ciochina_andrei',
+        x: camp3.x - 1.2,
+        z: camp3.z + 1.4,
+        yaw: 0.3,
+        isStreetNpc: true,
+        wanderRadius: 4.5,
+        look: { jacketColor: 0x3a4a3f, shirtColor: 0x6e665a, pantsColor: 0x1f242c, hatColor: 0x2b221a, hairStyle: 'beanie', prop: 'radio' },
+      },
+      {
+        id: 'dragne_mihai',
+        x: camp4.x - 1.2,
+        z: camp4.z + 1.5,
+        yaw: 0.5,
+        isContrabandDealer: true,
+        isStreetNpc: true,
+        look: { jacketColor: 0x2b2834, shirtColor: 0x456b4c, pantsColor: 0x181c24, hatColor: 0x1f1a18, hairStyle: 'detective', longCoat: true, prop: 'none' },
+      },
+      {
+        id: 'mataranga_ianis',
+        x: camp4.x + 1.5,
+        z: camp4.z + 1.2,
+        yaw: -0.45,
+        isContrabandDealer: true,
+        isStreetNpc: true,
+        look: { jacketColor: 0x5c2c24, shirtColor: 0x262b34, pantsColor: 0x1b2029, hatColor: 0x1d1a18, hairStyle: 'beanie', glasses: true, prop: 'none' },
+      },
+      {
+        id: 'carausu_stefanno',
+        x: parc.x + 22,
+        z: parc.z + 11,
+        yaw: -1.1,
+        isContrabandDealer: true,
+        isStreetNpc: true,
+        wanderRadius: 6.0,
+        look: { jacketColor: 0x1d232c, shirtColor: 0xb58932, pantsColor: 0x161920, hatColor: 0x1a1816, hairStyle: 'short', aviatorShades: true, prop: 'none' },
+      },
+      {
+        id: 'constantinescu_serban',
+        x: parc.x - 14,
+        z: parc.z - 12,
+        yaw: 0.9,
+        isStreetNpc: true,
+        wanderRadius: 7.5,
+        look: { jacketColor: 0x2e455c, shirtColor: 0x8c867a, pantsColor: 0x20252e, hatColor: 0x33271e, hairStyle: 'short', glasses: true, prop: 'none' },
+      },
+      {
+        id: 'dobromir_teodor',
+        x: licee.x - 16,
+        z: licee.z + 12,
+        yaw: 0.25,
+        isStreetNpc: true,
+        wanderRadius: 6.5,
+        look: { jacketColor: 0x42384f, shirtColor: 0x627385, pantsColor: 0x1e222b, hatColor: 0x241d18, hairStyle: 'cap', hasBackpack: true, prop: 'none' },
+      },
     ];
 
     const NPC_CHOICES: Partial<Record<NpcId, NpcDialogueChoice[]>> = {
       tanasescu_david: [
         {
           id: 'david_friends',
-          labelRo: '[1] Promit să scot tot grupul din Brănești! (+25 Încredere Grup · +2 Piese Upgrade)',
+          labelRo: '[1] Promit sa scot tot grupul din Branesti! (+25 Incredere Grup · +2 Piese Upgrade)',
           trustAxis: 'friends',
           trustGain: 25,
           rewardItem: 'piese_upgrade',
           rewardQty: 2,
-          replyRo: 'Tănăsescu David: „Așa te vreau! Ia piesele astea pentru upgrade. Când strângi 60 Încredere Grup, sună-mă din Telefon [Tab] pentru Evadarea Grupului!”',
+          replyRo: 'Tanasescu David: "Asa te vreau! Ia piesele astea pentru upgrade. Cand strangi 60 Incredere Grup, suna-ma din Telefon [Tab] pentru Evadarea Grupului!"',
         },
         {
           id: 'david_police',
-          labelRo: '[2] Colaborez cu Comisar-Șef Mihai Postolache (+20 Încredere Poliție · +12 Cartușe 9 mm)',
+          labelRo: '[2] Colaborez cu Comisar-Sef Mihai Postolache (+20 Incredere Politie · +12 Cartuse 9 mm)',
           trustAxis: 'police',
           trustGain: 20,
           rewardItem: 'munitie_9mm',
           rewardQty: 12,
-          replyRo: 'Tănăsescu David: „Înțeleg, Postolache are oameni serioși. Ia muniția asta 9 mm și ține legătura pe 112!”',
+          replyRo: 'Tanasescu David: "Inteleg, Postolache are oameni seriosi. Ia munitia asta 9 mm si tine legatura pe 112!"',
         },
       ],
       mihai_postolache: [
         {
           id: 'postolache_ally',
-          labelRo: '[1] Lucrez oficial cu Poliția Română! (+30 Încredere Poliție · +18 Cartușe 9 mm)',
+          labelRo: '[1] Lucrez oficial cu Politia Romana! (+30 Incredere Politie · +18 Cartuse 9 mm)',
           trustAxis: 'police',
           trustGain: 30,
           rewardItem: 'munitie_9mm',
           rewardQty: 18,
-          replyRo: 'Comisar-Șef Mihai Postolache: „Excelent! Ai spatele asigurat — sună 112 oricând vrei întăriri și când atingi 60 Încredere, pornim Evacuarea Oficială!”',
+          replyRo: 'Comisar-Sef Mihai Postolache: "Excelent! Ai spatele asigurat — suna 112 oricand vrei intariri si cand atingi 60 Incredere, pornim Evacuarea Oficiala!"',
         },
         {
           id: 'postolache_ritual',
-          labelRo: '[2] Monștrii nu cad doar cu gloanțe — merg pe calea Bisericii (+20 Ritual · +2 Apă Sfințită)',
+          labelRo: '[2] Monstrii nu cad doar cu gloante — merg pe calea Bisericii (+20 Ritual · +2 Apa Sfintita)',
           trustAxis: 'ritual',
           trustGain: 20,
           rewardItem: 'apa_sfintita',
           rewardQty: 2,
-          replyRo: 'Comisar-Șef Mihai Postolache: „Dacă Anton Teodor are dreptate despre Pustnicu, ia sticlele astea. Ai grijă de tine!”',
+          replyRo: 'Comisar-Sef Mihai Postolache: "Daca Anton Teodor are dreptate despre Pustnicu, ia sticlele astea. Ai grija de tine!"',
         },
       ],
       anton_teodor: [
         {
           id: 'anton_ritual',
-          labelRo: '[1] Te ajut să curățăm Pădurea Pustnicu! (+30 Încredere Ritual · +3 Piese Upgrade)',
+          labelRo: '[1] Te ajut sa curatam Padurea Pustnicu! (+30 Incredere Ritual · +3 Piese Upgrade)',
           trustAxis: 'ritual',
           trustGain: 30,
           rewardItem: 'piese_upgrade',
           rewardQty: 3,
-          replyRo: 'Anton Teodor: „Dumnezeu să te țină! Când atingi 60 Încredere Ritual, sună-mă din Telefon [Tab] ca să batem clopotele și să rupem blestemul!”',
+          replyRo: 'Anton Teodor: "Dumnezeu sa te tina! Cand atingi 60 Incredere Ritual, suna-ma din Telefon [Tab] ca sa batem clopotele si sa rupem blestemul!"',
         },
         {
           id: 'anton_friends',
-          labelRo: '[2] Mai bine salvăm prietenii lui David mai întâi (+20 Încredere Grup · +1 Trusă Medicală)',
+          labelRo: '[2] Mai bine salvam prietenii lui David mai intai (+20 Incredere Grup · +1 Trusa Medicala)',
           trustAxis: 'friends',
           trustGain: 20,
           rewardItem: 'trusa_prim_ajutor',
           rewardQty: 1,
-          replyRo: 'Anton Teodor: „Viața oamenilor e pe primul loc. Ia trusa asta și ai grijă de Tănăsescu David și ceilalți!”',
+          replyRo: 'Anton Teodor: "Viata oamenilor e pe primul loc. Ia trusa asta si ai grija de Tanasescu David si ceilalti!"',
         },
       ],
       neagu_andrei: [
         {
           id: 'andrei_friends',
-          labelRo: '[1] Împart proviziile cu grupul de supraviețuitori (+20 Încredere Grup · +2 Piese Upgrade)',
+          labelRo: '[1] Impart proviziile cu grupul de supravietuitori (+20 Incredere Grup · +2 Piese Upgrade)',
           trustAxis: 'friends',
           trustGain: 20,
           rewardItem: 'piese_upgrade',
           rewardQty: 2,
-          replyRo: 'Neagu Andrei: „Respect! Îți las piesele astea de upgrade — upgradează Lanterna și Rucsacul din [I]!”',
+          replyRo: 'Neagu Andrei: "Respect! Iti las piesele astea de upgrade — upgradeaza Lanterna si Rucsacul din [I]!"',
         },
         {
           id: 'andrei_police',
-          labelRo: '[2] Predau caseta DVR direct la Poliție (+20 Încredere Poliție · +16 Muniție AR)',
+          labelRo: '[2] Predau caseta DVR direct la Politie (+20 Incredere Politie · +16 Munitie AR)',
           trustAxis: 'police',
           trustGain: 20,
           rewardItem: 'munitie_ar',
           rewardQty: 16,
-          replyRo: 'Neagu Andrei: „Bună mișcare! Ia și muniția asta de AR pe care am găsit-o în depozit.”',
+          replyRo: 'Neagu Andrei: "Buna miscare! Ia si munitia asta de AR pe care am gasit-o in depozit."',
         },
       ],
       mircea_cimpoeas: [
         {
           id: 'mircea_ritual',
-          labelRo: '[1] O să fotografiez Chioara și o să opresc blestemul (+20 Încredere Ritual · +2 Tămâie)',
+          labelRo: '[1] O sa fotografiez Chioara si o sa opresc blestemul (+20 Incredere Ritual · +2 Tamaie)',
           trustAxis: 'ritual',
           trustGain: 20,
           rewardItem: 'tamaie',
           rewardQty: 2,
-          replyRo: 'Mircea Cimpoeaș: „Curajos ești, frate! Ia tămâia asta și nu uita să o cauți pe Anca și pe Chioara în Ora Specială!”',
+          replyRo: 'Mircea Cimpoeas: "Curajos esti, frate! Ia tamaia asta si nu uita sa o cauti pe Anca si pe Chioara in Ora Speciala!"',
         },
         {
           id: 'mircea_friends',
-          labelRo: '[2] Mergem împreună spre Evadare cu David (+20 Încredere Grup · +2 Conserve)',
+          labelRo: '[2] Mergem impreuna spre Evadare cu David (+20 Incredere Grup · +2 Conserve)',
           trustAxis: 'friends',
           trustGain: 20,
           rewardItem: 'conserva',
           rewardQty: 2,
-          replyRo: 'Mircea Cimpoeaș: „Ahaaa, așa da! Să nu fugim pe stomacul gol — ia două conserve extra de la mine!”',
+          replyRo: 'Mircea Cimpoeas: "Ahaaa, asa da! Sa nu fugim pe stomacul gol — ia doua conserve extra de la mine!"',
         },
       ],
       connect_r: [
         {
           id: 'connectr_amsterdam',
-          labelRo: '[1] „Mergem cu trenul spre Amsterdam, frate!” (+1 Joint „Amsterdam” · +15 Încredere Grup)',
+          labelRo: '[1] "Mergem cu trenul spre Amsterdam, frate!" (+1 Joint "Amsterdam" · +15 Incredere Grup)',
           trustAxis: 'friends',
           trustGain: 15,
           rewardItem: 'joint_amsterdam',
           rewardQty: 1,
-          replyRo: 'Connect-R: „AAAAAAAAA! Așa te vreau, frate! N-avem avion, luăm CFR-ul! Ia încă un Joint «Amsterdam» și deschide taraba mea [E] oricând mai vrei!”',
+          replyRo: 'Connect-R: "AAAAAAAAA! Asa te vreau, frate! N-avem avion, luam CFR-ul! Ia inca un Joint «Amsterdam» si deschide taraba mea [E] oricand mai vrei!"',
         },
         {
           id: 'connectr_ritual',
-          labelRo: '[2] „Până vine trenul, ajută-ne să alungăm fantomele!” (+20 Încredere Ritual · +1 Apă Sfințită)',
+          labelRo: '[2] "Pana vine trenul, ajuta-ne sa alungam fantomele!" (+20 Incredere Ritual · +1 Apa Sfintita)',
           trustAxis: 'ritual',
           trustGain: 20,
           rewardItem: 'apa_sfintita',
           rewardQty: 1,
-          replyRo: 'Connect-R: „Respect, frate! Nu le lăsăm pe fantome să strice vibe-ul din gara Brănești — ține și sticla asta!”',
+          replyRo: 'Connect-R: "Respect, frate! Nu le lasam pe fantome sa strice vibe-ul din gara Branesti — tine si sticla asta!"',
         },
       ],
     };
@@ -412,8 +555,8 @@ export class NpcSystem {
     for (const sp of specs) {
       const textEntry = RO.NPCS.LIST[sp.id];
       const rig = createHumanoidRig('civilian', sp.look);
-      const needsOffRoad = sp.id === 'anton_teodor' || sp.id === 'mircea_cimpoeas' || sp.id === 'connect_r';
-      const safePt = needsOffRoad ? gis.pushOffRoad(sp.x, sp.z, 1.6, 18, true) : null;
+      const needsOffRoad = !sp.keepExactPos && (sp.id === 'anton_teodor' || sp.id === 'mircea_cimpoeas' || sp.isStreetNpc);
+      const safePt = needsOffRoad ? gis.pushOffRoad(sp.x, sp.z, 1.5, 16, true) : null;
       const nx = safePt ? safePt[0] : sp.x;
       const nz = safePt ? safePt[1] : sp.z;
       const y = gis.elevation.getWalkableHeight(nx, nz);
@@ -434,8 +577,17 @@ export class NpcSystem {
         completedStory: false,
         dialogueIndex: 0,
         position: new THREE.Vector3(nx, y, nz),
+        homePos: new THREE.Vector3(nx, y, nz),
         yaw: sp.yaw,
         rig,
+        isContrabandDealer: sp.isContrabandDealer,
+        isStreetNpc: sp.isStreetNpc,
+        wanderRadius: sp.wanderRadius,
+        hp: 100,
+        maxHp: 100,
+        isDown: false,
+        downTimer: 0,
+        knockVel: new THREE.Vector3(),
       });
     }
   }
@@ -448,6 +600,13 @@ export class NpcSystem {
       n.completedStory = false;
       n.dialogueIndex = 0;
       n.chosenId = undefined;
+      n.hp = n.maxHp;
+      n.isDown = false;
+      n.downTimer = 0;
+      n.knockVel.set(0, 0, 0);
+      n.position.copy(n.homePos);
+      n.rig.root.position.copy(n.position);
+      n.rig.setKnockedDown?.(false);
     }
   }
 
@@ -468,9 +627,9 @@ export class NpcSystem {
       this.inventory.addItem(ch.rewardItem, ch.rewardQty ?? 1);
     }
     this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.6 });
-    const axisLabel = ch.trustAxis === 'police' ? 'Poliție' : ch.trustAxis === 'friends' ? 'Grup' : 'Ritual';
+    const axisLabel = ch.trustAxis === 'police' ? 'Politie' : ch.trustAxis === 'friends' ? 'Grup' : 'Ritual';
     this.bus.emit('toast', {
-      text: `Alegere salvată! +${ch.trustGain} Încredere ${axisLabel} (Total: ${this.trust[ch.trustAxis]}/60)`,
+      text: `Alegere salvata! +${ch.trustGain} Incredere ${axisLabel} (Total: ${this.trust[ch.trustAxis]}/60)`,
       kind: 'success',
     });
     this.activeDialogue = {
@@ -531,6 +690,7 @@ export class NpcSystem {
     let best: InteractiveNpc | null = null;
     let bestD = maxDist;
     for (const npc of this.npcs) {
+      if (npc.isDown) continue;
       const d = Math.hypot(npc.position.x - x, npc.position.z - z);
       if (d < bestD) {
         bestD = d;
@@ -538,6 +698,95 @@ export class NpcSystem {
       }
     }
     return best;
+  }
+
+  public shootRay(origin: THREE.Vector3, dir: THREE.Vector3, damage: number, maxRange: number): NpcHitResult | null {
+    let bestNpc: InteractiveNpc | null = null;
+    let bestT = maxRange;
+    const hitPos = new THREE.Vector3();
+
+    for (const npc of this.npcs) {
+      if (npc.isDown) continue;
+      const cx = npc.position.x;
+      const cy = npc.position.y + 1.05;
+      const cz = npc.position.z;
+      const ox = cx - origin.x;
+      const oy = cy - origin.y;
+      const oz = cz - origin.z;
+      const proj = ox * dir.x + oy * dir.y + oz * dir.z;
+      if (proj < 0.4 || proj > bestT) continue;
+      const px = origin.x + dir.x * proj - cx;
+      const py = origin.y + dir.y * proj - cy;
+      const pz = origin.z + dir.z * proj - cz;
+      if (px * px + pz * pz <= 0.48 * 0.48 && Math.abs(py) <= 0.92) {
+        bestT = proj;
+        bestNpc = npc;
+        hitPos.set(origin.x + dir.x * proj, origin.y + dir.y * proj, origin.z + dir.z * proj);
+      }
+    }
+
+    if (!bestNpc) return null;
+    bestNpc.hp = Math.max(0, bestNpc.hp - damage);
+    const killed = bestNpc.hp <= 0;
+    bestNpc.knockVel.set(dir.x * (killed ? 7.5 : 2.8), killed ? 3.2 : 0.8, dir.z * (killed ? 7.5 : 2.8));
+    if (killed) {
+      bestNpc.isDown = true;
+      bestNpc.downTimer = 48;
+      bestNpc.rig.setKnockedDown?.(true);
+      if (this.activeDialogue?.npcId === bestNpc.id) this.activeDialogue = null;
+    }
+    return {
+      npc: bestNpc,
+      hitPos,
+      killed,
+      leiDrop: killed ? (bestNpc.isContrabandDealer ? 95 : 40) : 0,
+    };
+  }
+
+  public applyVehicleHit(
+    carPos: THREE.Vector3,
+    carFwdX: number,
+    carFwdZ: number,
+    carSpeed: number
+  ): NpcHitResult[] {
+    const absSpeed = Math.abs(carSpeed);
+    if (absSpeed < 3.2) return [];
+    const hits: NpcHitResult[] = [];
+    const sign = Math.sign(carSpeed) || 1;
+    for (const npc of this.npcs) {
+      if (npc.isDown) continue;
+      const dist = Math.hypot(npc.position.x - carPos.x, npc.position.z - carPos.z);
+      if (dist < 2.25) {
+        npc.hp = 0;
+        npc.isDown = true;
+        npc.downTimer = 50;
+        npc.rig.setKnockedDown?.(true);
+        const launch = Math.min(16, absSpeed * 1.15);
+        npc.knockVel.set(carFwdX * sign * launch + (Math.random() - 0.5) * 4, 4.8 + absSpeed * 0.18, carFwdZ * sign * launch + (Math.random() - 0.5) * 4);
+        if (this.activeDialogue?.npcId === npc.id) this.activeDialogue = null;
+        hits.push({
+          npc,
+          hitPos: npc.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
+          killed: true,
+          leiDrop: npc.isContrabandDealer ? 95 : 40,
+        });
+      }
+    }
+    return hits;
+  }
+
+  public reviveAllAtDawn(): void {
+    for (const npc of this.npcs) {
+      if (npc.isDown) {
+        npc.isDown = false;
+        npc.hp = npc.maxHp;
+        npc.downTimer = 0;
+        npc.knockVel.set(0, 0, 0);
+        npc.position.copy(npc.homePos);
+        npc.rig.root.position.copy(npc.position);
+        npc.rig.setKnockedDown?.(false);
+      }
+    }
   }
 
   /**
@@ -632,12 +881,69 @@ export class NpcSystem {
 
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
+
+      // Ragdoll tumble / knockback physics when hit by bullets or Dacia Logan
+      if (npc.knockVel.lengthSq() > 0.04) {
+        npc.position.x += npc.knockVel.x * dt;
+        npc.position.z += npc.knockVel.z * dt;
+        npc.position.y += npc.knockVel.y * dt;
+        const groundY = this.gis.elevation.getWalkableHeight(npc.position.x, npc.position.z);
+        if (npc.position.y <= groundY + (npc.isDown ? 0.16 : 0)) {
+          npc.position.y = groundY + (npc.isDown ? 0.16 : 0);
+          npc.knockVel.y = 0;
+          npc.knockVel.x *= Math.max(0, 1 - dt * 6.5);
+          npc.knockVel.z *= Math.max(0, 1 - dt * 6.5);
+        } else {
+          npc.knockVel.y -= 14.5 * dt;
+        }
+        npc.rig.root.position.copy(npc.position);
+        if (npc.isDown) {
+          npc.rig.root.rotation.z += dt * 2.5 * Math.min(1, npc.knockVel.length() * 0.25);
+        }
+      }
+
+      if (npc.isDown) {
+        npc.downTimer -= dt;
+        if (npc.downTimer <= 0) {
+          npc.isDown = false;
+          npc.hp = npc.maxHp;
+          npc.position.copy(npc.homePos);
+          npc.rig.root.position.copy(npc.position);
+          npc.rig.root.rotation.set(0, npc.yaw, 0);
+          npc.rig.setKnockedDown?.(false);
+        }
+        continue;
+      }
+
       const dx = playerPos.x - npc.position.x;
       const dz = playerPos.z - npc.position.z;
       const dist = Math.hypot(dx, dz);
 
+      let walkSpeed = 0;
+      // Gentle ambient strolling for wandering street locals when player is not right in front talking
+      if (npc.wanderRadius && dist > 4.2) {
+        const ang = timeSec * 0.22 + i * 1.9;
+        const tx = npc.homePos.x + Math.cos(ang) * npc.wanderRadius;
+        const tz = npc.homePos.z + Math.sin(ang * 0.7) * (npc.wanderRadius * 0.7);
+        const wx = tx - npc.position.x;
+        const wz = tz - npc.position.z;
+        const wd = Math.hypot(wx, wz);
+        if (wd > 0.6) {
+          const step = Math.min(wd, 1.35 * dt);
+          const nx = npc.position.x + (wx / wd) * step;
+          const nz = npc.position.z + (wz / wd) * step;
+          if (!this.gis.isRoadOrRail(nx, nz, 0.8)) {
+            npc.position.set(nx, this.gis.elevation.getWalkableHeight(nx, nz), nz);
+            npc.yaw = Math.atan2(wx, wz);
+            npc.rig.root.position.copy(npc.position);
+            npc.rig.root.rotation.y = npc.yaw;
+            walkSpeed = 1.35;
+          }
+        }
+      }
+
       // Smoothly turn to face the player when nearby
-      if (dist < 14) {
+      if (dist < 11 && walkSpeed === 0) {
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - npc.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -646,7 +952,7 @@ export class NpcSystem {
         npc.rig.root.rotation.y = npc.yaw;
       }
 
-      npc.rig.animate(timeSec + i * 1.1, 0, false);
+      npc.rig.animate(timeSec + i * 1.1, walkSpeed, false);
     }
   }
 

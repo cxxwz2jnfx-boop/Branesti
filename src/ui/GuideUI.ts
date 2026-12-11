@@ -63,7 +63,7 @@ export class GuideUI {
         <div style="font-size:16px;font-weight:800;color:#ffffff;margin-top:5px;">${mission.titleRo}</div>
         <div style="font-size:13px;color:#dce6f2;margin-top:4px;line-height:1.45;">${mission.hintRo}</div>
         <div style="margin-top:9px;padding:8px 10px;border-radius:5px;background:rgba(10,16,26,0.75);border-left:3px solid #4ce8ff;font-size:12.5px;color:#c9f2ff;">
-          <strong style="color:#4ce8ff;">${RO.GUIDE_UI.DAVID_TIP_HEADER}:</strong> „${mission.davidRadioTipRo}”
+          <strong style="color:#4ce8ff;">${RO.GUIDE_UI.DAVID_TIP_HEADER}:</strong> "${mission.davidRadioTipRo}"
         </div>
       </div>
 

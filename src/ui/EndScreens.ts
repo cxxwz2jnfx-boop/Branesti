@@ -71,13 +71,13 @@ export class EndScreens {
       ending_truth: { title: RO.ENDINGS.TRUTH_TITLE, sub: RO.ENDINGS.TRUTH_SUB, color: '#7dffb0' },
       ending_blind: { title: RO.ENDINGS.BLIND_TITLE, sub: RO.ENDINGS.BLIND_SUB, color: '#ff9b3d' },
       ending_police: {
-        title: 'FINAL: EVACUARE OFICIALĂ CU POLIȚIA ROMÂNĂ',
-        sub: 'Comisar-Șef Mihai Postolache, împreună cu agenții Alexandru Gogoașă și Pitea Ariana, au deschis cordonul de pe DN3 cu convoi blindat! Datorită încrederii tale în Poliție și probelor strânse, tu și locuitorii din Brănești ați fost evacuați în siguranță.',
+        title: 'FINAL: EVACUARE OFICIALA CU POLITIA ROMANA',
+        sub: 'Comisar-Sef Mihai Postolache, impreuna cu agentii Alexandru Gogoasa si Pitea Ariana, au deschis cordonul de pe DN3 cu convoi blindat! Datorita increderii tale in Politie si probelor stranse, tu si locuitorii din Branesti ati fost evacuati in siguranta.',
         color: '#4d94ff',
       },
       ending_ritual: {
-        title: 'FINAL: CURĂȚAREA PĂDURII PUSTNICU',
-        sub: 'Alături de Anton Teodor, clopotele Bisericii Brănești și relicvele adunate au destrămat ceața blestemată a lui Oliver Varga Leonard și a Chioarei. Luminile s-au reaprins definitiv pe DN3, iar Brăneștiul respiră liber!',
+        title: 'FINAL: CURATAREA PADURII PUSTNICU',
+        sub: 'Alaturi de Anton Teodor, clopotele Bisericii Branesti si relicvele adunate au destramat ceata blestemata a lui Oliver Varga Leonard si a Chioarei. Luminile s-au reaprins definitiv pe DN3, iar Branestiul respira liber!',
         color: '#6ad49a',
       },
     };

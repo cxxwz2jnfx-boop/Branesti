@@ -64,8 +64,8 @@ export class MainMenu {
       <div class="main-menu-layout">
         <div class="main-menu-col">
           <div class="menu-location-tag">${RO.APP_KICKER}</div>
-          <h1 class="menu-title">BRĂNEȘTI</h1>
-          <div class="menu-title-subline">ZILE SUPRAVIEȚUITE</div>
+          <h1 class="menu-title">BRANESTI</h1>
+          <div class="menu-title-subline">ZILE SUPRAVIETUITE</div>
           <div class="menu-title-rule"></div>
           <div class="menu-subtitle">${RO.APP_SUBTITLE}</div>
 
@@ -81,7 +81,7 @@ export class MainMenu {
             </button>
             <button class="menu-rail-item" data-btn-character data-cam-view="police">
               <span class="menu-rail-bar"></span>
-              <span data-char-label>Personaj &amp; Realizări</span>
+              <span data-char-label>Personaj &amp; Realizari</span>
             </button>
             <button class="menu-rail-item" data-btn-settings data-cam-view="logan">
               <span class="menu-rail-bar"></span>
@@ -125,13 +125,13 @@ export class MainMenu {
         <div class="menu-ambient-footer">
           <div class="menu-survivor-stamp" data-survivor-stamp></div>
           <div class="menu-cam-switcher" data-cam-switcher>
-            <span class="menu-cam-label">CAMERĂ LIVE</span>
+            <span class="menu-cam-label">CAMERA LIVE</span>
             <button class="menu-cam-btn active" data-view="logan">Dacia Logan</button>
             <button class="menu-cam-btn" data-view="park">Parc</button>
-            <button class="menu-cam-btn" data-view="police">Poliție</button>
+            <button class="menu-cam-btn" data-view="police">Politie</button>
             <button class="menu-cam-btn" data-view="lake">Lacul Pustnicu</button>
           </div>
-          <div class="menu-coords">44.4636° N · 26.3348° E · COMUNA BRĂNEȘTI, ILFOV</div>
+          <div class="menu-coords">44.4636° N · 26.3348° E · COMUNA BRANESTI, ILFOV</div>
         </div>
       </div>
     `;
@@ -212,16 +212,26 @@ export class MainMenu {
   }
 
   public show(): void {
+    const cleanAscii = (v: string) =>
+      v
+        .replace(/[\u0103\u00e2]/g, 'a')
+        .replace(/[\u0102\u00c2]/g, 'A')
+        .replace(/\u00ee/g, 'i')
+        .replace(/\u00ce/g, 'I')
+        .replace(/[\u0219\u015f]/g, 's')
+        .replace(/[\u0218\u015e]/g, 'S')
+        .replace(/[\u021b\u0163]/g, 't')
+        .replace(/[\u021a\u0162]/g, 'T');
     const ach = this.cb.getAchievementSummary();
-    const charName = this.cb.getCharacterName();
+    const charName = cleanAscii(this.cb.getCharacterName());
     const charLbl = this.root.querySelector('[data-char-label]');
     if (charLbl) {
-      charLbl.textContent = `Personaj & Realizări (${ach.unlocked}/${ach.total})`;
+      charLbl.textContent = `Personaj & Realizari (${ach.unlocked}/${ach.total})`;
     }
     this.stampEl.innerHTML = `
-      <span class="stamp-kicker">SUPRAVIEȚUITOR ACTIV</span>
+      <span class="stamp-kicker">SUPRAVIETUITOR ACTIV</span>
       <span class="stamp-name">${charName}</span>
-      <span class="stamp-meta">Realizări deblocate: ${ach.unlocked} / ${ach.total}</span>
+      <span class="stamp-meta">Realizari deblocate: ${ach.unlocked} / ${ach.total}</span>
     `;
 
     const slots = this.cb.getSaveSlots();
@@ -237,7 +247,7 @@ export class MainMenu {
         .map(
           (s) => `
           <button class="menu-slot-chip" data-load-slot="${s.slot}">
-            <span>Lumea ${s.slot + 1} · Z${s.day} (${s.timeStr}) · ${s.zoneName}</span>
+            <span>Lumea ${s.slot + 1} · Z${s.day} (${s.timeStr}) · ${cleanAscii(s.zoneName)}</span>
             <span class="slot-clues">${s.cluesCount}/7 dovezi</span>
           </button>`
         )

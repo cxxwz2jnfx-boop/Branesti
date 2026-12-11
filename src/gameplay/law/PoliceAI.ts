@@ -21,9 +21,21 @@ export interface OfficerUnit {
   target: THREE.Vector3;
   yaw: number;
   active: boolean;
-  retreatUntil: number; // Threat Triangle fallback when creatures rush the patrol
+  retreatUntil: number;
   spottedCooldown: number;
   saluteCooldown: number;
+  hp: number;
+  maxHp: number;
+  isDown: boolean;
+  downTimer: number;
+  knockVel: THREE.Vector3;
+  shootPlayerCooldown: number;
+}
+
+export interface OfficerHitResult {
+  officer: OfficerUnit;
+  hitPos: THREE.Vector3;
+  killed: boolean;
 }
 
 /**
@@ -150,6 +162,12 @@ export class PoliceAI {
         retreatUntil: 0,
         spottedCooldown: 0,
         saluteCooldown: 0,
+        hp: h.mascati ? 130 : 100,
+        maxHp: h.mascati ? 130 : 100,
+        isDown: false,
+        downTimer: 0,
+        knockVel: new THREE.Vector3(),
+        shootPlayerCooldown: 1.5,
       });
     });
   }
@@ -170,11 +188,11 @@ export class PoliceAI {
     this.alert.setAlert(85);
     this.bus.emit('sfxTrigger', { id: 'armory_alarm', volume: 0.9 });
     this.bus.emit('toast', {
-      text: `⚠ EȘTI CĂUTAT DE POLIȚIE (${days} ZILE)! Ai furat din Rastelul Postului — Poliția și Mascații te vânează!`,
+      text: `⚠ ESTI CAUTAT DE POLITIE (${days} ZILE)! Ai furat din Rastelul Postului — Politia si Mascatii te vaneaza!`,
       kind: 'danger',
     });
     this.bus.emit('subtitle', {
-      text: 'Comisar-Șef Mihai Postolache: „TOATE ECHIPAJELE! Ne-a spart rastelul de arme! Alexandru Gogoașă, Pitea Ariana, Mascații — prindeți-l, cod roșu 3 zile!”',
+      text: 'Comisar-Sef Mihai Postolache: "TOATE ECHIPAJELE! Ne-a spart rastelul de arme! Alexandru Gogoasa, Pitea Ariana, Mascatii — prindeti-l, cod rosu 3 zile!"',
       duration: 7.5,
     });
   }
@@ -200,10 +218,100 @@ export class PoliceAI {
     this.backupShotTimer = 0.5;
     this.bus.emit('sfxTrigger', { id: 'siren_distant', volume: 0.55 });
     this.bus.emit('subtitle', {
-      text: `${off.displayName}: „Recepționat 112! Venim acum la poziția ta cu întăriri și muniție — rezistă câteva secunde!”`,
+      text: `${off.displayName}: "Receptionat 112! Venim acum la pozitia ta cu intariri si munitie — rezista cateva secunde!"`,
       duration: 5.5,
     });
     return off;
+  }
+
+  public triggerCrimeWanted(currentDay: number, reason: 'assault_police' | 'assault_civilian' | 'vehicular', days = 2): void {
+    const targetDay = currentDay + Math.max(1, days) - 1;
+    const wasWanted = this.isWanted(currentDay);
+    this.wantedUntilDay = Math.max(this.wantedUntilDay, targetDay);
+    this.backupTimer = 0;
+    this.backupOfficerId = null;
+    this.alert.setAlert(Math.max(this.alert.value, 90));
+    if (!wasWanted) {
+      this.bus.emit('sfxTrigger', { id: 'siren_distant', volume: 0.85 });
+      const msg =
+        reason === 'assault_police'
+          ? 'COD ROSU! Ai atacat un politist — toate echipajele si Mascatii te vaneaza!'
+          : reason === 'vehicular'
+          ? 'ACCIDENT GRAV! Ai dat cu masina peste oameni — Politia e pe urmele tale!'
+          : 'AGRESIUNE ARMATA! Ai tras in localnici — Politia Romana te cauta!';
+      this.bus.emit('toast', { text: msg, kind: 'danger' });
+      this.bus.emit('subtitle', {
+        text: 'Comisar-Sef Mihai Postolache: "TOATE ECHIPAJELE! Suspect armat si periculos in Branesti! Opriti-l imediat, foc autorizat!"',
+        duration: 6.5,
+      });
+    }
+  }
+
+  public shootRay(origin: THREE.Vector3, dir: THREE.Vector3, damage: number, maxRange: number): OfficerHitResult | null {
+    let bestOff: OfficerUnit | null = null;
+    let bestT = maxRange;
+    const hitPos = new THREE.Vector3();
+
+    for (const o of this.officers) {
+      if (!o.active || o.isDown) continue;
+      const cx = o.position.x;
+      const cy = o.position.y + 1.05;
+      const cz = o.position.z;
+      const ox = cx - origin.x;
+      const oy = cy - origin.y;
+      const oz = cz - origin.z;
+      const proj = ox * dir.x + oy * dir.y + oz * dir.z;
+      if (proj < 0.4 || proj > bestT) continue;
+      const px = origin.x + dir.x * proj - cx;
+      const py = origin.y + dir.y * proj - cy;
+      const pz = origin.z + dir.z * proj - cz;
+      if (px * px + pz * pz <= 0.5 * 0.5 && Math.abs(py) <= 0.94) {
+        bestT = proj;
+        bestOff = o;
+        hitPos.set(origin.x + dir.x * proj, origin.y + dir.y * proj, origin.z + dir.z * proj);
+      }
+    }
+
+    if (!bestOff) return null;
+    bestOff.hp = Math.max(0, bestOff.hp - damage);
+    const killed = bestOff.hp <= 0;
+    bestOff.knockVel.set(dir.x * (killed ? 8.2 : 3.0), killed ? 3.5 : 0.9, dir.z * (killed ? 8.2 : 3.0));
+    if (killed) {
+      bestOff.isDown = true;
+      bestOff.downTimer = 42;
+      bestOff.rig.setKnockedDown?.(true);
+    }
+    return { officer: bestOff, hitPos, killed };
+  }
+
+  public applyVehicleHit(
+    carPos: THREE.Vector3,
+    carFwdX: number,
+    carFwdZ: number,
+    carSpeed: number
+  ): OfficerHitResult[] {
+    const absSpeed = Math.abs(carSpeed);
+    if (absSpeed < 3.2) return [];
+    const hits: OfficerHitResult[] = [];
+    const sign = Math.sign(carSpeed) || 1;
+    for (const o of this.officers) {
+      if (!o.active || o.isDown) continue;
+      const dist = Math.hypot(o.position.x - carPos.x, o.position.z - carPos.z);
+      if (dist < 2.35) {
+        o.hp = 0;
+        o.isDown = true;
+        o.downTimer = 45;
+        o.rig.setKnockedDown?.(true);
+        const launch = Math.min(17, absSpeed * 1.2);
+        o.knockVel.set(carFwdX * sign * launch + (Math.random() - 0.5) * 4, 5.2 + absSpeed * 0.2, carFwdZ * sign * launch + (Math.random() - 0.5) * 4);
+        hits.push({
+          officer: o,
+          hitPos: o.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
+          killed: true,
+        });
+      }
+    }
+    return hits;
   }
 
   public findAskableOfficer(x: number, z: number, maxDist: number, currentDay = 1): OfficerUnit | null {
@@ -211,7 +319,7 @@ export class PoliceAI {
     let best: OfficerUnit | null = null;
     let bestD = maxDist;
     for (const o of this.officers) {
-      if (!o.active || o.isMascati) continue;
+      if (!o.active || o.isMascati || o.isDown) continue;
       const d = Math.hypot(o.position.x - x, o.position.z - z);
       if (d < bestD) {
         bestD = d;
@@ -224,7 +332,7 @@ export class PoliceAI {
   public askOfficerForHelp(o: OfficerUnit, playerPos: THREE.Vector3): void {
     const key = o.voiceKey ?? 'gogoasa';
     const lines = [
-      `${o.displayName}: „Suntem de partea ta! Dacă apar monștrii sau Oliver Varga Leonard, sună imediat la 112 din Telefon [T / Tab] și venim direct la tine cu foc de acoperire!”`,
+      `${o.displayName}: "Suntem de partea ta! Daca apar monstrii sau Oliver Varga Leonard, suna imediat la 112 din Telefon [T / Tab] si venim direct la tine cu foc de acoperire!"`,
       ...RO.LAW.ASK_HELP_LINES[key],
     ];
     const line = lines[o.askHelpCount % lines.length];
@@ -238,9 +346,16 @@ export class PoliceAI {
   public replenishMorningShift(): void {
     for (const o of this.officers) {
       o.retreatUntil = 0;
+      o.hp = o.maxHp;
+      o.isDown = false;
+      o.downTimer = 0;
+      o.knockVel.set(0, 0, 0);
       o.position.copy(o.homePos);
       o.target.copy(o.homePos);
       o.active = !o.isMascati;
+      o.rig.root.position.copy(o.position);
+      o.rig.root.rotation.set(0, o.yaw, 0);
+      o.rig.setKnockedDown?.(false);
       o.rig.root.visible = o.active;
     }
     this.bus.emit('toast', { text: RO.LAW.MORNING_SHIFT, kind: 'info' });
@@ -277,6 +392,7 @@ export class PoliceAI {
     onCatchPlayer: (officerName?: string) => void;
     onDamageCreaturesNear?: (x: number, z: number, radius: number, dmg: number) => number;
     onBackupDeliverAid?: (officerName: string) => void;
+    onShootPlayer?: (dmg: number, officerName: string) => void;
     cinematicFreeze?: boolean;
   }): void {
     this.anyOfficerSeesPlayer = false;
@@ -317,8 +433,42 @@ export class PoliceAI {
       o.rig.root.visible = o.active;
       if (!o.active) continue;
 
+      // Ragdoll tumble / knockback physics when shot or rammed by Dacia Logan
+      if (o.knockVel.lengthSq() > 0.04) {
+        o.position.x += o.knockVel.x * ctx.dt;
+        o.position.z += o.knockVel.z * ctx.dt;
+        o.position.y += o.knockVel.y * ctx.dt;
+        const groundY = this.gis.elevation.getWalkableHeight(o.position.x, o.position.z);
+        if (o.position.y <= groundY + (o.isDown ? 0.16 : 0)) {
+          o.position.y = groundY + (o.isDown ? 0.16 : 0);
+          o.knockVel.y = 0;
+          o.knockVel.x *= Math.max(0, 1 - ctx.dt * 6.5);
+          o.knockVel.z *= Math.max(0, 1 - ctx.dt * 6.5);
+        } else {
+          o.knockVel.y -= 14.5 * ctx.dt;
+        }
+        o.rig.root.position.copy(o.position);
+        if (o.isDown) {
+          o.rig.root.rotation.z += ctx.dt * 2.5 * Math.min(1, o.knockVel.length() * 0.25);
+        }
+      }
+
+      if (o.isDown) {
+        o.downTimer -= ctx.dt;
+        if (o.downTimer <= 0) {
+          o.isDown = false;
+          o.hp = o.maxHp;
+          o.position.copy(o.homePos);
+          o.rig.root.position.copy(o.position);
+          o.rig.root.rotation.set(0, o.yaw, 0);
+          o.rig.setKnockedDown?.(false);
+        }
+        continue;
+      }
+
       o.spottedCooldown = Math.max(0, o.spottedCooldown - ctx.dt);
       o.saluteCooldown = Math.max(0, o.saluteCooldown - ctx.dt);
+      o.shootPlayerCooldown = Math.max(0, o.shootPlayerCooldown - ctx.dt);
 
       // 1. ALLIED PROTECTION: Officers engage & shoot nearby nocturnal creatures
       let creatureThreat: { x: number; z: number; type: string } | null = null;
@@ -340,7 +490,7 @@ export class PoliceAI {
             creatureType: creatureThreat.type,
           });
           this.bus.emit('subtitle', {
-            text: `${o.displayName}: „Foc de acoperire asupra monstrului! Stai în spatele nostru!”`,
+            text: `${o.displayName}: "Foc de acoperire asupra monstrului! Stai in spatele nostru!"`,
             duration: 4.5,
           });
         }
@@ -364,7 +514,7 @@ export class PoliceAI {
         if (ctx.playerLayer === 'exterior' && distPlayer < 10 && o.saluteCooldown <= 0) {
           o.saluteCooldown = 36;
           this.bus.emit('subtitle', {
-            text: `${o.displayName}: „Salut! Ești în siguranță lângă patrula noastră. Dacă ai probleme pe străzi, sună 112 [T]!”`,
+            text: `${o.displayName}: "Salut! Esti in siguranta langa patrula noastra. Daca ai probleme pe strazi, suna 112 [T]!"`,
             duration: 4.2,
           });
         }
@@ -405,12 +555,20 @@ export class PoliceAI {
           if (o.spottedCooldown <= 0) {
             o.spottedCooldown = 9.0;
             this.bus.emit('subtitle', {
-              text: `${o.displayName}: „E HOȚUL DE ARME! CĂUTAT 3 ZILE — STAI PE LOC, NU SCAPI!”`,
+              text: `${o.displayName}: "E HOTUL DE ARME! CAUTAT 3 ZILE — STAI PE LOC, NU SCAPI!"`,
               duration: 4.0,
             });
           }
           o.target.copy(ctx.playerPos);
           speed = o.isMascati ? 5.65 : 4.85;
+          // Hostile police fire warning/combat shots when Wanted & within shooting distance
+          if (distPlayer > 5.5 && distPlayer < 26 && o.shootPlayerCooldown <= 0 && !ctx.playerHiddenFromPolice) {
+            o.shootPlayerCooldown = o.isMascati ? 1.6 : 2.3;
+            this.bus.emit('sfxTrigger', { id: 'gun_pistol', x: o.position.x, y: o.position.y + 1.5, z: o.position.z, volume: 0.75 });
+            if (Math.random() < (o.isMascati ? 0.58 : 0.42)) {
+              ctx.onShootPlayer?.(o.isMascati ? 11 : 7, o.displayName);
+            }
+          }
         } else {
           // Even when out of sight, Wanted patrols actively converge toward the player's district
           if (Math.hypot(o.target.x - o.position.x, o.target.z - o.position.z) < 4.5 || distPlayer > 68) {

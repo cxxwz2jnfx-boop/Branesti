@@ -6,6 +6,7 @@ import { PALETTE } from '../config/Palette';
 import { RO } from '../config/Strings_RO';
 import { AdaptiveMusic } from '../audio/AdaptiveMusic';
 import { SpatialAudioEngine } from '../audio/SpatialAudioEngine';
+import { BloodSplatterFX } from '../gameplay/BloodSplatterFX';
 import { CinematicDirector, type RupturaBranch } from '../gameplay/CinematicDirector';
 import { DossierManager } from '../gameplay/DossierManager';
 import { EndingManager } from '../gameplay/EndingManager';
@@ -46,7 +47,7 @@ import { FirstPersonHands } from '../player/FirstPersonHands';
 import { FlashlightSystem } from '../player/FlashlightSystem';
 import { HandheldCameraSystem, type SubjectRecognitionCandidate } from '../player/HandheldCameraSystem';
 import { InteractionSystem } from '../player/InteractionSystem';
-import { InventorySystem } from '../player/InventorySystem';
+import { HOTBAR_SIZE, InventorySystem } from '../player/InventorySystem';
 import { VehicleController } from '../player/VehicleController';
 import { VitalsSystem } from '../player/VitalsSystem';
 import { WeaponSystem } from '../player/WeaponSystem';
@@ -56,7 +57,7 @@ import { CameraViewfinderUI } from '../ui/CameraViewfinderUI';
 import { DayTransitionOverlay } from '../ui/DayTransitionOverlay';
 import { DossierBoardUI } from '../ui/DossierBoardUI';
 import { EndScreens, type EndOutcome } from '../ui/EndScreens';
-import { HUD } from '../ui/HUD';
+import { HUD, type ScreenWaypointMarker } from '../ui/HUD';
 import { GuideUI } from '../ui/GuideUI';
 import { InventoryUI } from '../ui/InventoryUI';
 import { KeypadUI } from '../ui/KeypadUI';
@@ -178,6 +179,7 @@ export class Engine {
   private strikes!: StrikeSystem;
   private police!: PoliceAI;
   private npcs!: NpcSystem;
+  private bloodFX!: BloodSplatterFX;
   private worldEvents!: WorldEventSystem;
   private jumpscares!: JumpscareSystem;
   private checkpoints!: CheckpointSystem;
@@ -242,6 +244,9 @@ export class Engine {
   private lei = 120;
   private highTimer = 0;
   private drunkTimer = 0;
+  private activeContrabandNpcId: string | null = null;
+  private vehicleExitAnimTimer = 0;
+  private vehicleExitCamFrom = new THREE.Vector3();
   private lastHitTarget: { name: string; hp: number; maxHp: number; until: number } | null = null;
   // Reusable zero-shader-spike 3D tactical FX (Salt Ward Circle, Smoke Cloud, Holy Water Ring)
   private saltRingMesh: THREE.Mesh | null = null;
@@ -413,7 +418,9 @@ export class Engine {
     );
     this.exteriorWorld.add(this.vehicle.root);
 
-    this.npcs = new NpcSystem(this.gis, this.inventory, this.bus);
+    this.npcs = new NpcSystem(this.gis, this.inventory, this.bus, this.furniture.hoboCamps);
+    this.bloodFX = new BloodSplatterFX();
+    this.exteriorWorld.add(this.bloodFX.group);
     this.achievements = new AchievementManager(this.bus);
     this.upgrades = new UpgradeSystem(this.bus);
     this.homeBase = new HomeBaseSystem(this.bus);
@@ -440,8 +447,8 @@ export class Engine {
         if (this.drunkTimer >= 48) {
           this.bus.emit('toast', {
             text: this.highTimer > 0
-              ? 'CROSSFADED! Combinație de Bere + Joint „Amsterdam” — vezi Brăneștiul dublu și în culori!'
-              : 'Ești amețit bine de la bere! (+Luciditate, +Hrană, mers ușor legănat)',
+              ? 'CROSSFADED! Combinatie de Bere + Joint "Amsterdam" — vezi Branestiul dublu si in culori!'
+              : 'Esti ametit bine de la bere! (+Luciditate, +Hrana, mers usor leganat)',
             kind: 'info',
           });
         }
@@ -620,7 +627,12 @@ export class Engine {
         this.saveCurrentGame();
       },
       onTalkVendor: (vendor) => {
-        const targetId = vendor === 'connect_r' ? 'connect_r' : 'mircea_cimpoeas';
+        const targetId =
+          vendor === 'connect_r'
+            ? 'connect_r'
+            : vendor === 'contraband' && this.activeContrabandNpcId
+            ? this.activeContrabandNpcId
+            : 'mircea_cimpoeas';
         const npc = this.npcs.npcs.find((n) => n.id === targetId);
         if (npc) {
           this.npcs.talkTo(npc);
@@ -792,7 +804,7 @@ export class Engine {
         this.lightPool.setGlobalBlackout(false);
         this.achievements.unlock('supravietuitor_pana');
         this.bus.emit('toast', {
-          text: '⚡ Curentul electric și semnalul 4G au revenit în Brănești! Ai supraviețuit Penei de Curent!',
+          text: '⚡ Curentul electric si semnalul 4G au revenit in Branesti! Ai supravietuit Penei de Curent!',
           kind: 'success',
         });
       }
@@ -803,12 +815,13 @@ export class Engine {
         this.police.wantedUntilDay = 0;
         this.alert.reset();
         this.bus.emit('toast', {
-          text: '✓ Căutarea Poliției a expirat! Ești din nou aliat cu Poliția Română.',
+          text: '✓ Cautarea Politiei a expirat! Esti din nou aliat cu Politia Romana.',
           kind: 'success',
         });
       }
       this.strikes.onDawnSurvived();
       this.police.replenishMorningShift();
+      this.npcs.reviveAllAtDawn();
       if (nightsSurvived > 0 && nightsSurvived % 3 === 0) {
         this.loot.partialRespawn();
       }
@@ -851,8 +864,8 @@ export class Engine {
     this.inventoryUI.close();
     this.settingsUI.close();
     if (this.vehicle.isPlayerInside) {
-      const exitPos = this.vehicle.exit();
-      this.player.teleport(exitPos.x, exitPos.y, exitPos.z);
+      const exitInfo = this.vehicle.exit();
+      this.player.teleport(exitInfo.pos.x, exitInfo.pos.y, exitInfo.pos.z, exitInfo.yaw);
     }
     if (this.player.layer !== 'exterior') {
       if (this.player.layer === 'interior') {
@@ -927,6 +940,8 @@ export class Engine {
     this.missions.reset();
     this.interactables.reset();
     this.npcs.reset();
+    this.bloodFX.clearAll();
+    this.vehicleExitAnimTimer = 0;
     this.loot.reseed(this.runSeed);
     this.weather.reseed(this.runSeed);
     this.worldEvents.reset(this.runSeed);
@@ -969,8 +984,11 @@ export class Engine {
     this.clock.reset(rules.lethalRupturaAtDay8);
     this.vitals.reset();
     this.inventory.giveStarterLoadout();
+    this.selectedQuickIndex = 0;
+    this.vehicleExitAnimTimer = 0;
     this.applyUpgradeStats();
     this.applyCharacterProfile(true);
+    this.syncActiveHandFromHotbar();
     this.alert.reset();
     this.strikes.reset();
     this.dossier.deserialize({ clues: [], hasPandarPhoto: false });
@@ -1050,8 +1068,11 @@ export class Engine {
     this.vitals.restore(save.vitals);
     this.inventory.deserialize(save.inventory);
     this.weapons.deserialize(save.weapons);
+    this.selectedQuickIndex = 0;
+    this.vehicleExitAnimTimer = 0;
     this.applyUpgradeStats();
     this.applyCharacterProfile(false);
+    this.syncActiveHandFromHotbar();
     this.vehicle.deserialize(save.vehicle);
     this.wards.deserialize(save.wards);
     this.dossier.deserialize(save.dossier);
@@ -1070,7 +1091,7 @@ export class Engine {
       this.horrorDirector.resetIntroGrace(60);
       this.uiState.setState('playing');
       this.bus.emit('toast', {
-        text: `Lumea ${slot + 1} încărcată · Ziua ${save.clock.day} (${save.zoneName || 'Brănești'})`,
+        text: `Lumea ${slot + 1} incarcata · Ziua ${save.clock.day} (${save.zoneName || 'Branesti'})`,
         kind: 'success',
       });
     });
@@ -1080,11 +1101,11 @@ export class Engine {
     this.worldLoadingEl = document.createElement('div');
     this.worldLoadingEl.className = 'world-loading-screen hidden';
     this.worldLoadingEl.innerHTML = `
-      <div class="world-loading-title">SE ÎNCARCĂ BRĂNEȘTI...</div>
-      <div class="world-loading-status" data-wl-status>Pregătire hartă 3D și iluminat nocturn...</div>
+      <div class="world-loading-title">SE INCARCA BRANESTI...</div>
+      <div class="world-loading-status" data-wl-status>Pregatire harta 3D si iluminat nocturn...</div>
       <div class="world-loading-bar-wrap"><div class="world-loading-bar-fill" data-wl-bar></div></div>
       <div class="world-loading-tip">
-        Sfat: Ești complet în siguranță cât timp harta se încarcă pe placa video. Apasă [H] oricând în joc pentru Ghid, [Esc] pentru Meniu & Setări, iar Casele Sigure ⌂ au pat pentru somn și salvare!
+        Sfat: Esti complet in siguranta cat timp harta se incarca pe placa video. Apasa [H] oricand in joc pentru Ghid, [Esc] pentru Meniu & Setari, iar Casele Sigure ⌂ au pat pentru somn si salvare!
       </div>
     `;
     this.worldLoadingStatus = this.worldLoadingEl.querySelector('[data-wl-status]')!;
@@ -1102,7 +1123,7 @@ export class Engine {
     this.uiState.setState('loading');
     this.worldLoadingEl.classList.remove('hidden');
     this.worldLoadingBar.style.width = '10%';
-    this.worldLoadingStatus.textContent = '10% · Pregătire hartă 3D Brănești și poziție...';
+    this.worldLoadingStatus.textContent = '10% · Pregatire harta 3D Branesti si pozitie...';
 
     const savedYaw = this.player.yaw;
     const savedX = this.player.position.x;
@@ -1112,7 +1133,7 @@ export class Engine {
     const steps: { pct: number; label: string; run: () => void }[] = [
       {
         pct: 28,
-        label: '28% · Compilare shadere WebGL2 și lumini nocturne...',
+        label: '28% · Compilare shadere WebGL2 si lumini nocturne...',
         run: () => {
           this.weather.update(0.016, this.elapsedSec, this.clock.hour, this.clock.cordonLevel, this.clock.dread, this.player.position, false, this.sky, this.water, this.palette);
           this.lightPool.setNightFactor(1.0);
@@ -1126,7 +1147,7 @@ export class Engine {
       },
       {
         pct: 48,
-        label: '48% · Încărcare clădiri și asfalt pe placa video (Nord)...',
+        label: '48% · Incarcare cladiri si asfalt pe placa video (Nord)...',
         run: () => {
           this.player.teleport(savedX, savedY, savedZ, 0);
           this.post.render(0.016);
@@ -1134,7 +1155,7 @@ export class Engine {
       },
       {
         pct: 64,
-        label: '64% · Încărcare bulevard DN3 și stâlpi de sodiu (Est)...',
+        label: '64% · Incarcare bulevard DN3 si stalpi de sodiu (Est)...',
         run: () => {
           this.player.teleport(savedX, savedY, savedZ, -Math.PI * 0.5);
           this.post.render(0.016);
@@ -1142,7 +1163,7 @@ export class Engine {
       },
       {
         pct: 78,
-        label: '78% · Încărcare repere și Pădurea Pustnicu (Sud/Vest)...',
+        label: '78% · Incarcare repere si Padurea Pustnicu (Sud/Vest)...',
         run: () => {
           this.player.teleport(savedX, savedY, savedZ, Math.PI);
           this.post.render(0.016);
@@ -1150,7 +1171,7 @@ export class Engine {
       },
       {
         pct: 90,
-        label: '90% · Stabilizare FPS și calibrare cameră...',
+        label: '90% · Stabilizare FPS si calibrare camera...',
         run: () => {
           this.player.teleport(savedX, savedY, savedZ, savedYaw);
           this.post.render(0.016);
@@ -1191,7 +1212,7 @@ export class Engine {
       }
 
       this.worldLoadingBar.style.width = '100%';
-      this.worldLoadingStatus.textContent = '100% · Brănești pregătit!';
+      this.worldLoadingStatus.textContent = '100% · Branesti pregatit!';
       this.isWarmingUp = false;
       this.lastTimeMs = performance.now();
       this.worldLoadingEl.classList.add('hidden');
@@ -1269,7 +1290,7 @@ export class Engine {
         this.consumableFX.applyCharacterColors(profile.jacketColor, profile.gloveColor);
         this.mainMenu.show();
         this.bus.emit('toast', {
-          text: `Personajul principal „${profile.name}” a fost salvat pentru toate lumile tale!`,
+          text: `Personajul principal "${profile.name}" a fost salvat pentru toate lumile tale!`,
           kind: 'success',
         });
         afterSave?.();
@@ -1330,12 +1351,17 @@ export class Engine {
     );
   }
 
-  private openVendorShop(vendor: ShopVendorId): void {
+  private openVendorShop(vendor: ShopVendorId, dealerName?: string, dealerNpcId?: string): void {
     this.npcs.closeDialogue();
+    this.activeContrabandNpcId = dealerNpcId ?? null;
     this.uiState.setState('rest_modal');
-    this.shopUI.open(vendor, () => {
-      if (this.uiState.state === 'rest_modal') this.uiState.setState('playing');
-    });
+    this.shopUI.open(
+      vendor,
+      () => {
+        if (this.uiState.state === 'rest_modal') this.uiState.setState('playing');
+      },
+      dealerName
+    );
   }
 
   private handlePoliceArmoryHeist(): void {
@@ -1357,7 +1383,7 @@ export class Engine {
   private handlePhoneCall(target: PhoneCallTarget): void {
     if (this.isBlackoutNight) {
       this.bus.emit('toast', {
-        text: '⚡ FĂRĂ SEMNAL! Pană de curent în Brănești — rețelele revin la 06:00!',
+        text: '⚡ FARA SEMNAL! Pana de curent in Branesti — retelele revin la 06:00!',
         kind: 'danger',
       });
       return;
@@ -1366,11 +1392,11 @@ export class Engine {
 
     if (target === 'police_112') {
       if (this.police.isWanted(this.clock.day)) {
-        this.bus.emit('toast', { text: '112: Ești CĂUTAT pentru furtul de arme! Poliția nu îți trimite ajutor!', kind: 'danger' });
+        this.bus.emit('toast', { text: '112: Esti CAUTAT pentru furtul de arme! Politia nu iti trimite ajutor!', kind: 'danger' });
         return;
       }
       if (this.policeCallCooldown > 0) {
-        this.bus.emit('toast', { text: `Așteaptă ${Math.ceil(this.policeCallCooldown)}s înainte de următorul apel 112.`, kind: 'warn' });
+        this.bus.emit('toast', { text: `Asteapta ${Math.ceil(this.policeCallCooldown)}s inainte de urmatorul apel 112.`, kind: 'warn' });
         return;
       }
       this.policeCallCooldown = 45;
@@ -1378,7 +1404,7 @@ export class Engine {
       this.achievements.unlock('aliat_112');
       this.police.dispatchBackupTo(this.player.position);
       this.bus.emit('toast', {
-        text: `📞 112 Apelat! Poliția Română vine spre tine (+15 Încredere Poliție: ${this.npcs.trust.police}/60)!`,
+        text: `📞 112 Apelat! Politia Romana vine spre tine (+15 Incredere Politie: ${this.npcs.trust.police}/60)!`,
         kind: 'success',
       });
       return;
@@ -1386,22 +1412,22 @@ export class Engine {
 
     if (target === 'postolache') {
       this.bus.emit('subtitle', {
-        text: `Comisar-Șef Mihai Postolache: „Rezistă! Încrederea Poliției e la ${this.npcs.trust.police}/60. Când atingi 60, poți cere Evacuarea Oficială direct din Telefon — sau poți continua să supraviețuiești cât vrei!”`,
+        text: `Comisar-Sef Mihai Postolache: "Rezista! Increderea Politiei e la ${this.npcs.trust.police}/60. Cand atingi 60, poti cere Evacuarea Oficiala direct din Telefon — sau poti continua sa supravietuiesti cat vrei!"`,
         duration: 7.0,
       });
     } else if (target === 'david') {
       this.bus.emit('subtitle', {
-        text: `Tănăsescu David: „Suntem pe 104.7 FM! Încrederea Grupului e la ${this.npcs.trust.friends}/60. Vorbește cu prietenii prin Brănești și fă alegeri de echipă pentru Finalul Grupului!”`,
+        text: `Tanasescu David: "Suntem pe 104.7 FM! Increderea Grupului e la ${this.npcs.trust.friends}/60. Vorbeste cu prietenii prin Branesti si fa alegeri de echipa pentru Finalul Grupului!"`,
         duration: 7.0,
       });
     } else if (target === 'anton') {
       this.bus.emit('subtitle', {
-        text: `Anton Teodor: „Lumina bisericii ține! Încrederea Ritualului e la ${this.npcs.trust.ritual}/60. Fotografiază Chioara, curăță Strigoii și la 60 putem rupe blestemul Pustnicului!”`,
+        text: `Anton Teodor: "Lumina bisericii tine! Increderea Ritualului e la ${this.npcs.trust.ritual}/60. Fotografiaza Chioara, curata Strigoii si la 60 putem rupe blestemul Pustnicului!"`,
         duration: 7.0,
       });
     } else if (target === 'mircea') {
       this.bus.emit('subtitle', {
-        text: 'Mircea Cimpoeaș: „Băi, pont tare: găsești Pistol 9mm pe lângă Halta CFR, Rucsac Militar lângă Canton, iar în Postul de Poliție e Rastelul cu Pușca AR — dar dacă furi de acolo te vânează Poliția 3 zile!”',
+        text: 'Mircea Cimpoeas: "Bai, pont tare: gasesti Pistol 9mm pe langa Halta CFR, Rucsac Militar langa Canton, iar in Postul de Politie e Rastelul cu Pusca AR — dar daca furi de acolo te vaneaza Politia 3 zile!"',
         duration: 8.0,
       });
     }
@@ -1439,43 +1465,95 @@ export class Engine {
     this.camera.getWorldPosition(origin);
     this.camera.getWorldDirection(dir);
 
+    // 1. Check Monsters / Ghosts first
     const hit = this.horrorDirector.shootRay(origin, dir, shot.damage, shot.range);
-    if (!hit) return;
+    if (hit) {
+      const gy = this.gis.elevation.getWalkableHeight(hit.position.x, hit.position.z);
+      this.bloodFX.spawnBurst(hit.position.x, hit.position.y + 1.15, hit.position.z, hit.killed ? 28 : 16, gy, hit.killed);
+      this.hud.flashHitmarker(hit.killed);
+      this.bus.emit('sfxTrigger', { id: 'hitmarker', volume: 0.65 });
+      this.lastHitTarget = {
+        name: hit.targetName,
+        hp: hit.hp,
+        maxHp: hit.maxHp,
+        until: this.elapsedSec + 3.2,
+      };
 
-    this.hud.flashHitmarker(hit.killed);
-    this.bus.emit('sfxTrigger', { id: 'hitmarker', volume: 0.65 });
-    this.lastHitTarget = {
-      name: hit.targetName,
-      hp: hit.hp,
-      maxHp: hit.maxHp,
-      until: this.elapsedSec + 3.2,
-    };
-
-    if (hit.killed) {
-      this.bus.emit('sfxTrigger', { id: 'monster_die', volume: 0.85 });
-      this.achievements.unlock('vanator_noptii');
-      if (hit.isBoss) {
-        this.achievements.unlock('fara_mila_oliver');
-        this.lei += 180;
-        this.inventory.addItem('piese_upgrade', 3);
-        this.inventory.addItem('munitie_ar', 12);
-        this.inventory.addItem('apa_sfintita', 1);
-        this.npcs.addTrust('ritual', 15);
-        this.bus.emit('toast', {
-          text: 'OLIVER VARGA LEONARD ALUNGAT (95s)! Pradă: +180 Lei, +3 Piese Upgrade, +12 Muniție AR & Apă Sfințită!',
-          kind: 'success',
-        });
-      } else {
-        const parts = Math.random() < 0.45 ? 2 : 1;
-        const leiDrop = 30 + Math.floor(Math.random() * 16);
-        this.lei += leiDrop;
-        this.inventory.addItem('piese_upgrade', parts);
-        if (Math.random() < 0.6) {
-          this.inventory.addItem(Math.random() < 0.5 ? 'munitie_9mm' : 'munitie_ar', 8);
+      if (hit.killed) {
+        this.bus.emit('sfxTrigger', { id: 'monster_die', volume: 0.85 });
+        this.achievements.unlock('vanator_noptii');
+        if (hit.isBoss) {
+          this.achievements.unlock('fara_mila_oliver');
+          this.lei += 180;
+          this.inventory.addItem('piese_upgrade', 3);
+          this.inventory.addItem('munitie_ar', 12);
+          this.inventory.addItem('apa_sfintita', 1);
+          this.npcs.addTrust('ritual', 15);
+          this.bus.emit('toast', {
+            text: 'OLIVER VARGA LEONARD ALUNGAT (95s)! Prada: +180 Lei, +3 Piese Upgrade, +12 Munitie AR!',
+            kind: 'success',
+          });
+        } else {
+          const parts = Math.random() < 0.45 ? 2 : 1;
+          const leiDrop = 30 + Math.floor(Math.random() * 16);
+          this.lei += leiDrop;
+          this.inventory.addItem('piese_upgrade', parts);
+          if (Math.random() < 0.6) {
+            this.inventory.addItem(Math.random() < 0.5 ? 'munitie_9mm' : 'munitie_ar', 8);
+          }
+          this.bus.emit('toast', {
+            text: `${hit.targetName} eliminat! +${leiDrop} Lei, +${parts} Piese Upgrade`,
+            kind: 'success',
+          });
         }
+      }
+      return;
+    }
+
+    // 2. Check Shooting Police Officers (blood burst + immediate Wanted pursuit!)
+    const copHit = this.police.shootRay(origin, dir, shot.damage, shot.range);
+    if (copHit) {
+      const gy = this.gis.elevation.getWalkableHeight(copHit.hitPos.x, copHit.hitPos.z);
+      this.bloodFX.spawnBurst(copHit.hitPos.x, copHit.hitPos.y, copHit.hitPos.z, copHit.killed ? 34 : 20, gy, copHit.killed);
+      this.hud.flashHitmarker(copHit.killed);
+      this.bus.emit('sfxTrigger', { id: 'hitmarker', volume: 0.7 });
+      this.lastHitTarget = {
+        name: copHit.officer.displayName,
+        hp: copHit.officer.hp,
+        maxHp: copHit.officer.maxHp,
+        until: this.elapsedSec + 3.0,
+      };
+      this.police.triggerCrimeWanted(this.clock.day, 'assault_police', 3);
+      if (copHit.killed) {
+        this.lei += 65;
+        this.inventory.addItem('munitie_9mm', 10);
         this.bus.emit('toast', {
-          text: `${hit.targetName} eliminat! Pradă: +${leiDrop} Lei și +${parts} Piese de Upgrade!`,
-          kind: 'success',
+          text: `${copHit.officer.displayName} doborat! +65 Lei & +10 cartuse 9mm — Politia e pe urmele tale!`,
+          kind: 'danger',
+        });
+      }
+      return;
+    }
+
+    // 3. Check Shooting Street NPCs & Contrabandists (funny blood fountain + Lei drop + Police alert!)
+    const npcHit = this.npcs.shootRay(origin, dir, shot.damage, shot.range);
+    if (npcHit) {
+      const gy = this.gis.elevation.getWalkableHeight(npcHit.hitPos.x, npcHit.hitPos.z);
+      this.bloodFX.spawnBurst(npcHit.hitPos.x, npcHit.hitPos.y, npcHit.hitPos.z, npcHit.killed ? 34 : 20, gy, npcHit.killed);
+      this.hud.flashHitmarker(npcHit.killed);
+      this.bus.emit('sfxTrigger', { id: 'hitmarker', volume: 0.7 });
+      this.lastHitTarget = {
+        name: npcHit.npc.nameRo,
+        hp: npcHit.npc.hp,
+        maxHp: npcHit.npc.maxHp,
+        until: this.elapsedSec + 3.0,
+      };
+      this.police.triggerCrimeWanted(this.clock.day, 'assault_civilian', 2);
+      if (npcHit.killed) {
+        this.lei += npcHit.leiDrop;
+        this.bus.emit('toast', {
+          text: `${npcHit.npc.nameRo} a cazut lat! +${npcHit.leiDrop} Lei pe jos — Politia te cauta!`,
+          kind: 'warn',
         });
       }
     }
@@ -1541,7 +1619,7 @@ export class Engine {
 
     if (this.isBlackoutNight) {
       this.bus.emit('toast', {
-        text: '⚡ PANĂ DE CURENT ÎN CARTIER! Nu poți dormi în beznă — rezistă până la ora 06:00 când revine curentul și semnalul 112!',
+        text: '⚡ PANA DE CURENT IN CARTIER! Nu poti dormi in bezna — rezista pana la ora 06:00 cand revine curentul si semnalul 112!',
         kind: 'danger',
       });
       return;
@@ -1558,13 +1636,13 @@ export class Engine {
       }
       if (!inSafeCar && !inSafeHouse) {
         this.bus.emit('toast', {
-          text: 'Intră într-o Casă Sigură ⌂ (cu bec galben la ușă) și apropie-te de PAT pentru a dormi și a salva!',
+          text: 'Intra intr-o Casa Sigura ⌂ (cu bec galben la usa) si apropie-te de PAT pentru a dormi si a salva!',
           kind: 'warn',
         });
         return;
       }
       if (nearThreat < CONSTANTS.WARDS.SAFE_REST_CLEAR_RADIUS && !inSafeHouse) {
-        this.bus.emit('toast', { text: 'O creatură este prea aproape (<25 m) pentru a te odihni!', kind: 'danger' });
+        this.bus.emit('toast', { text: 'O creatura este prea aproape (<25 m) pentru a te odihni!', kind: 'danger' });
         return;
       }
     }
@@ -1573,12 +1651,12 @@ export class Engine {
     this.uiState.setState('rest_modal');
     this.restModalEl.innerHTML = `
       <div class="panel-card" style="width:min(500px,92vw);padding:22px;display:flex;flex-direction:column;gap:10px;">
-        <div style="font-size:19px;font-weight:800;color:#ffd43b;">🛏️ PAT · ${cell ? cell.titleRo : RO.REST_MODAL.TITLE}${isMyHome ? ' · ⌂ ACASĂ (HOME)' : ''}</div>
-        <div style="font-size:12.5px;color:#c9d6e6;line-height:1.45;">Consumă 8 Hrană · Reface Sănătatea${isMyHome ? ' (+20% Bonus ACASĂ!)' : ''} și Luciditatea · <strong>Salvează automat lumea</strong> (Slot ${this.saveManager.activeSlot + 1}).</div>
-        ${inSafeHouse && !hasWard ? `<div style="padding:7px 10px;border-radius:4px;background:rgba(255,155,61,0.12);border-left:3px solid #ff9b3d;color:#ffe0b8;font-size:12px;">Sfat: poți pune Sare/Tămâie [Ține E] pe ferestre pentru protecție maximă împotriva asediilor nocturne.</div>` : ''}
+        <div style="font-size:19px;font-weight:800;color:#ffd43b;">🛏️ PAT · ${cell ? cell.titleRo : RO.REST_MODAL.TITLE}${isMyHome ? ' · ⌂ ACASA (HOME)' : ''}</div>
+        <div style="font-size:12.5px;color:#c9d6e6;line-height:1.45;">Consuma 8 Hrana · Reface Sanatatea${isMyHome ? ' (+20% Bonus ACASA!)' : ''} si Luciditatea · <strong>Salveaza automat lumea</strong> (Slot ${this.saveManager.activeSlot + 1}).</div>
+        ${inSafeHouse && !hasWard ? `<div style="padding:7px 10px;border-radius:4px;background:rgba(255,155,61,0.12);border-left:3px solid #ff9b3d;color:#ffe0b8;font-size:12px;">Sfat: poti pune Sare/Tamaie [Tine E] pe ferestre pentru protectie maxima impotriva asediilor nocturne.</div>` : ''}
         ${warnDawn ? `<div style="padding:8px 10px;border-radius:4px;background:rgba(190,26,34,0.35);border:1px solid #ff5252;color:#ffd0d0;font-size:13px;font-weight:700;">⚠ ${RO.REST_MODAL.RUPTURA_WARNING}</div>` : ''}
-        <button class="btn btn-primary" data-rest="sleep4">Dormi 4 ore în pat (+45 Sănătate · +40 Luciditate · Salvează)</button>
-        <button class="btn" data-rest="dawn">${RO.REST_MODAL.REST_DAWN} (+Salvează Lumea)</button>
+        <button class="btn btn-primary" data-rest="sleep4">Dormi 4 ore in pat (+45 Sanatate · +40 Luciditate · Salveaza)</button>
+        <button class="btn" data-rest="dawn">${RO.REST_MODAL.REST_DAWN} (+Salveaza Lumea)</button>
         <button class="btn" data-rest="watch">${RO.REST_MODAL.WATCH_FAST}</button>
         <button class="btn" data-rest="close">${RO.REST_MODAL.CLOSE}</button>
       </div>
@@ -1596,19 +1674,19 @@ export class Engine {
       this.vitals.heal(25);
       this.clock.advanceHours(4.0, true);
       this.saveCurrentGame();
-      this.bus.emit('toast', { text: 'Ai dormit 4 ore în pat! Sănătatea s-a refăcut și lumea a fost salvată.', kind: 'success' });
+      this.bus.emit('toast', { text: 'Ai dormit 4 ore in pat! Sanatatea s-a refacut si lumea a fost salvata.', kind: 'success' });
     });
     this.restModalEl.querySelector('[data-rest="watch"]')!.addEventListener('click', () => {
       close();
       this.clock.timeScale = 8.0;
-      this.bus.emit('toast', { text: 'Timp accelerat ×8 activ (se oprește la orice eveniment sau mișcare).', kind: 'info' });
+      this.bus.emit('toast', { text: 'Timp accelerat ×8 activ (se opreste la orice eveniment sau miscare).', kind: 'info' });
     });
     this.restModalEl.querySelector('[data-rest="dawn"]')!.addEventListener('click', () => {
       close();
       this.vitals.applyRest();
       this.clock.skipToHour(6.05, true);
       this.saveCurrentGame();
-      this.bus.emit('toast', { text: 'Te-ai odihnit și lumea a fost salvată!', kind: 'success' });
+      this.bus.emit('toast', { text: 'Te-ai odihnit si lumea a fost salvata!', kind: 'success' });
     });
     this.restModalEl.querySelector('[data-rest="close"]')!.addEventListener('click', close);
   }
@@ -1643,11 +1721,11 @@ export class Engine {
         this.vitals.hallucinationClearTimer = Math.max(this.vitals.hallucinationClearTimer, 45);
         this.achievements.unlock('bilet_amsterdam');
         this.bus.emit('toast', {
-          text: 'Ai aprins Joint „Amsterdam”! Ține [Click Stânga] ca să tragi și eliberează ca să sufli fum!',
+          text: 'Ai aprins Joint "Amsterdam"! Tine [Click Stanga] ca sa tragi si elibereaza ca sa sufli fum!',
           kind: 'success',
         });
         this.bus.emit('subtitle', {
-          text: 'Connect-R (în mintea ta): „AAAAAAAAA! N-avem avion, mergem cu trenu spre Amsterdam, frate!”',
+          text: 'Connect-R (in mintea ta): "AAAAAAAAA! N-avem avion, mergem cu trenu spre Amsterdam, frate!"',
           duration: 5.5,
         });
         if (this.inventoryUI.isOpen) this.inventoryUI.close();
@@ -1661,7 +1739,7 @@ export class Engine {
         this.consumableFX.equipCigarette();
         this.vitals.adjustSanity(10);
         this.bus.emit('toast', {
-          text: 'Ai aprins o țigară „Carpați”! Ține [Click Stânga] ca să tragi și eliberează ca să sufli fum.',
+          text: 'Ai aprins o tigara "Carpati"! Tine [Click Stanga] ca sa tragi si elibereaza ca sa sufli fum.',
           kind: 'info',
         });
         if (this.inventoryUI.isOpen) this.inventoryUI.close();
@@ -1674,7 +1752,7 @@ export class Engine {
         this.weapons.equip('none', true);
         this.consumableFX.equipBeer();
         this.bus.emit('toast', {
-          text: 'Ai desfăcut o Bere Blondă „Brănești”! Apasă [Click Stânga] pentru încă o înghițitură.',
+          text: 'Ai desfacut o Bere Blonda "Branesti"! Apasa [Click Stanga] pentru inca o inghititura.',
           kind: 'info',
         });
         if (this.inventoryUI.isOpen) this.inventoryUI.close();
@@ -1684,7 +1762,7 @@ export class Engine {
 
     if (itemId === 'rucsac_militar') {
       if (this.inventory.maxSlots >= 32) {
-        this.bus.emit('toast', { text: 'Ai deja capacitatea maximă a rucsacului (32 sloturi)!', kind: 'info' });
+        this.bus.emit('toast', { text: 'Ai deja capacitatea maxima a rucsacului (32 sloturi)!', kind: 'info' });
         return;
       }
       if (this.inventory.consumeItem(itemId, 1)) {
@@ -1719,7 +1797,7 @@ export class Engine {
         this.vitals.addStamina(100);
         this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.85 });
         this.bus.emit('toast', {
-          text: 'Binecuvântarea Ancăi activată PERMANENT! (-38% consum baterii, +38% Stamina, +10% viteză & HP/Luciditate 100%)',
+          text: 'Binecuvantarea Ancai activata PERMANENT! (-38% consum baterii, +38% Stamina, +10% viteza & HP/Luciditate 100%)',
           kind: 'success',
         });
       }
@@ -1734,7 +1812,7 @@ export class Engine {
         this.vitals.adjustSanity(60);
         this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.85 });
         this.bus.emit('toast', {
-          text: 'Ochiul de Sticlă al Chioarei activat PERMANENT! (Radar fantome 110 m, -35% scădere Luciditate, bliț +45%)',
+          text: 'Ochiul de Sticla al Chioarei activat PERMANENT! (Radar fantome 110 m, -35% scadere Luciditate, blit +45%)',
           kind: 'success',
         });
       }
@@ -1746,7 +1824,7 @@ export class Engine {
         this.placeSaltWardCircle(this.player.position.x, this.player.position.y, this.player.position.z, itemId === 'sare_sfintita' ? 60 : 45);
         this.bus.emit('sfxTrigger', { id: 'salt_ward', volume: 0.75 });
         this.bus.emit('toast', {
-          text: '🛡️ Cerc de Sare desenat pe jos! Respinge fantomele și calmează Luciditatea (45 s)!',
+          text: '🛡️ Cerc de Sare desenat pe jos! Respinge fantomele si calmeaza Luciditatea (45 s)!',
           kind: 'success',
         });
       }
@@ -1759,7 +1837,7 @@ export class Engine {
         this.vitals.adjustSanity(20);
         this.bus.emit('sfxTrigger', { id: 'ward_apply', volume: 0.75 });
         this.bus.emit('toast', {
-          text: '✨ Ai aprins Tămâie! Aură protectoare & camuflaj anti-fantome timp de 45 s (+20 Luciditate)!',
+          text: '✨ Ai aprins Tamaie! Aura protectoare & camuflaj anti-fantome timp de 45 s (+20 Luciditate)!',
           kind: 'success',
         });
       }
@@ -1771,7 +1849,7 @@ export class Engine {
         this.flashlight.battery = Math.min(100, this.flashlight.battery + 45);
         this.vitals.adjustSanity(25);
         this.bus.emit('sfxTrigger', { id: 'ward_apply', volume: 0.7 });
-        this.bus.emit('toast', { text: '🔥 Torță Improvizată: +45% Baterie Lanternă și +25 Luciditate!', kind: 'success' });
+        this.bus.emit('toast', { text: '🔥 Torta Improvizata: +45% Baterie Lanterna si +25 Luciditate!', kind: 'success' });
       }
       return;
     }
@@ -1806,7 +1884,7 @@ export class Engine {
       this.spawnSmokeCloud(tx, ty, tz);
       this.bus.emit('sfxTrigger', { id: 'warning_shot' });
       this.bus.emit('toast', {
-        text: scared > 0 ? '🧨 Fumigena a speriat Pricolicii și a creat perdea de fum (15 s)!' : '🧨 Perdea de fum densă activă — orbește patrulele 15 s!',
+        text: scared > 0 ? '🧨 Fumigena a speriat Pricolicii si a creat perdea de fum (15 s)!' : '🧨 Perdea de fum densa activa — orbeste patrulele 15 s!',
         kind: 'success',
       });
     } else if (itemId === 'apa_sfintita') {
@@ -1817,17 +1895,17 @@ export class Engine {
       this.bus.emit('sfxTrigger', { id: 'ward_apply' });
       this.bus.emit('toast', {
         text: stunnedPandar
-          ? '✨ Apa Sfințită l-a paralizat pe Oliver Varga Leonard (5 s)!'
+          ? '✨ Apa Sfintita l-a paralizat pe Oliver Varga Leonard (5 s)!'
           : staggered > 0
-          ? '✨ Apa Sfințită a oprit Strigoii (6 s)!'
-          : '✨ Undă de Apă Sfințită aruncată!',
+          ? '✨ Apa Sfintita a oprit Strigoii (6 s)!'
+          : '✨ Unda de Apa Sfintita aruncata!',
         kind: 'success',
       });
     } else if (itemId === 'momeala_sonora') {
       this.sewer.scareRatsNear(tx, tz, this.elapsedSec);
       this.bus.emit('noiseEmitted', { x: tx, y: ty, z: tz, radius: 58, source: 'lure' });
       this.bus.emit('sfxTrigger', { id: 'crossing_bell' });
-      this.bus.emit('toast', { text: '🔔 Momeală Sonoră aruncată — atrage amenințările departe de tine!', kind: 'info' });
+      this.bus.emit('toast', { text: '🔔 Momeala Sonora aruncata — atrage amenintarile departe de tine!', kind: 'info' });
     }
   }
 
@@ -2060,12 +2138,61 @@ export class Engine {
       }
     }
 
-    // Quick slots 1-6 (1st press equips in 3D right hand; pressing selected slot again uses/consumes it)
-    for (let k = 1; k <= 6; k++) {
+    // Minecraft-style Hotbar slots 1-9 + Mouse Wheel scroll (auto-switches hand & auto-holsters guns!)
+    for (let k = 1; k <= HOTBAR_SIZE; k++) {
       if (this.input.wasCodePressed(`Digit${k}`)) {
-        this.selectOrUseQuickSlot(k - 1);
+        this.selectHotbarSlot(k - 1);
       }
     }
+    if (!this.dslr.isEquipped && !this.vehicle.isPlayerInside) {
+      const wheel = this.input.consumeWheelDelta();
+      if (Math.abs(wheel) > 4) {
+        const dir = wheel > 0 ? 1 : -1;
+        this.selectHotbarSlot((this.selectedQuickIndex + dir + HOTBAR_SIZE) % HOTBAR_SIZE);
+      }
+    }
+  }
+
+  private selectHotbarSlot(idx: number): void {
+    this.selectedQuickIndex = Math.max(0, Math.min(HOTBAR_SIZE - 1, idx));
+    this.syncActiveHandFromHotbar();
+  }
+
+  private syncActiveHandFromHotbar(): void {
+    const id = this.inventory.quickSlots[this.selectedQuickIndex] ?? null;
+    const hasIt = id !== null && this.inventory.hasItem(id);
+
+    // Lower DSLR whenever switching to another hotbar item
+    if (this.dslr.isEquipped) {
+      this.dslr.isEquipped = false;
+      this.dslr.isAiming = false;
+    }
+
+    if (hasIt && (id === 'pistol_9mm' || id === 'pusca_pompa' || id === 'pusca_ar')) {
+      this.consumableFX.stow();
+      this.hands.setHeldItem(null);
+      this.weapons.equip(id, true);
+      return;
+    }
+
+    // Automatically holster ANY active firearm when switching to a non-weapon slot (zero overlap!)
+    if (this.weapons.equipped !== 'none') {
+      this.weapons.equip('none', true);
+    }
+
+    // Keep active smoking/beer only if still on that matching slot; otherwise stow cleanly
+    if (
+      this.consumableFX.isActive &&
+      !(
+        (this.consumableFX.activeKind === 'cigarette' && id === 'pachet_tigari') ||
+        (this.consumableFX.activeKind === 'joint' && id === 'joint_amsterdam') ||
+        (this.consumableFX.activeKind === 'beer' && id === 'bere_blonda')
+      )
+    ) {
+      this.consumableFX.stow();
+    }
+
+    this.hands.setHeldItem(hasIt ? id : null);
   }
 
   private openGuide(): void {
@@ -2084,8 +2211,14 @@ export class Engine {
     this.uiState.setState('inventory');
     this.inventoryUI.open(
       (id) => this.useItem(id),
-      () => this.uiState.setState('playing'),
-      (id) => this.hands.setHeldItem(id)
+      () => {
+        this.uiState.setState('playing');
+        this.syncActiveHandFromHotbar();
+      },
+      (hotIdx) => {
+        if (hotIdx !== undefined) this.selectedQuickIndex = hotIdx;
+        this.syncActiveHandFromHotbar();
+      }
     );
   }
 
@@ -2113,15 +2246,19 @@ export class Engine {
   }
 
   private selectOrUseQuickSlot(idx: number): void {
-    const id = this.inventory.quickSlots[idx];
-    if (!id) return;
-    if (this.selectedQuickIndex === idx) {
-      this.useItem(id);
-    } else {
-      this.selectedQuickIndex = idx;
-      this.hands.setHeldItem(this.inventory.hasItem(id) ? id : null);
-      this.bus.emit('toast', { text: `Echipat în mână: ${ITEM_DB[id].nameRo} (apasă ${idx + 1} din nou pentru folosire)`, kind: 'info' });
-    }
+    this.selectHotbarSlot(idx);
+  }
+
+  private projectWorldMarker(wx: number, wy: number, wz: number, label: string, color: string): ScreenWaypointMarker | null {
+    const distM = Math.round(Math.hypot(wx - this.player.position.x, wz - this.player.position.z));
+    const v = new THREE.Vector3(wx, wy, wz);
+    v.project(this.camera);
+    // Behind camera check
+    if (v.z > 1) return null;
+    const xPct = (v.x * 0.5 + 0.5) * 100;
+    const yPct = (-v.y * 0.5 + 0.5) * 100;
+    const onScreen = xPct >= 4 && xPct <= 96 && yPct >= 6 && yPct <= 92;
+    return { xPct, yPct, distM, label, color, onScreen };
   }
 
   private computeNearestLandmarkHint(): string {
@@ -2148,12 +2285,12 @@ export class Engine {
   private computeObjectiveText(): string {
     const count = this.dossier.collected.size;
     if (count >= 7) {
-      return 'Toate cele 7 dovezi strânse! Evadează cu IF 07 BRN prin cordonul DN3 sau prin Gura de Evacuare!';
+      return 'Toate cele 7 dovezi stranse! Evadeaza cu IF 07 BRN prin cordonul DN3 sau prin Gura de Evacuare!';
     }
     if (count === 0) {
-      return 'Explorează Brănești (0/7 dovezi) · Urcă în IF 07 BRN [E], vizitează Magazinul Mixt sau Primăria [Tab = Hartă GPS]';
+      return 'Exploreaza Branesti (0/7 dovezi) · Urca in IF 07 BRN [E], viziteaza Magazinul Mixt sau Primaria [Tab = Harta GPS]';
     }
-    return `Strânge dovezile Dosarului Pustnicu (${count}/7) · Apasă [Tab] pentru Harta GPS și indicii · [B] Cameră DSLR`;
+    return `Strange dovezile Dosarului Pustnicu (${count}/7) · Apasa [Tab] pentru Harta GPS si indicii · [B] Camera DSLR`;
   }
 
   private getPhoneData() {
@@ -2350,11 +2487,11 @@ export class Engine {
           this.lightPool.setGlobalBlackout(true);
           this.bus.emit('sfxTrigger', { id: 'power_down', volume: 0.9 });
           this.bus.emit('toast', {
-            text: '⚡ PANĂ DE CURENT ÎN BRĂNEȘTI! Stâlpii s-au stins, semnalul 112 a căzut și nu poți dormi până la 06:00!',
+            text: '⚡ PANA DE CURENT IN BRANESTI! Stalpii s-au stins, semnalul 112 a cazut si nu poti dormi pana la 06:00!',
             kind: 'danger',
           });
           this.bus.emit('subtitle', {
-            text: 'A picat curentul în tot cartierul! Semnalul GSM este mort — supraviețuiește până la zorii zilei (06:00)!',
+            text: 'A picat curentul in tot cartierul! Semnalul GSM este mort — supravietuieste pana la zorii zilei (06:00)!',
             duration: 7.5,
           });
         }
@@ -2377,32 +2514,94 @@ export class Engine {
           this.ruptura.update(dt, this.camera, this.player.position);
         }
 
-        // Player or Vehicle movement
+        // Player or Vehicle movement + Vehicle Ramming against Ghosts, Police & Street NPCs
         const zoomFov = this.dslr.getZoomFovOverride(this.settings.get().fov);
         if (this.vehicle.isPlayerInside) {
           this.vehicle.update(dt, this.camera, this.weather.isRaining);
           this.player.position.copy(this.vehicle.position);
+
+          const carSpd = this.vehicle.speed;
+          if (Math.abs(carSpd) > 3.2) {
+            const fwdX = Math.sin(this.vehicle.rotY);
+            const fwdZ = Math.cos(this.vehicle.rotY);
+
+            const monsterRams = this.horrorDirector.applyVehicleRamming(this.vehicle.position, carSpd);
+            for (const mHit of monsterRams) {
+              const gy = this.gis.elevation.getWalkableHeight(mHit.position.x, mHit.position.z);
+              this.bloodFX.spawnBurst(mHit.position.x, mHit.position.y + 1.0, mHit.position.z, 26, gy, true);
+              this.hud.flashHitmarker(mHit.killed);
+              this.hud.flashBloodSplash();
+              this.bus.emit('sfxTrigger', { id: 'hitmarker', volume: 0.85 });
+              if (mHit.killed) {
+                this.lei += mHit.isBoss ? 180 : 45;
+                this.inventory.addItem('piese_upgrade', mHit.isBoss ? 3 : 1);
+                this.bus.emit('toast', { text: `Ai spulberat ${mHit.targetName} cu Dacia Logan! +${mHit.isBoss ? 180 : 45} Lei`, kind: 'success' });
+              }
+            }
+
+            const copRams = this.police.applyVehicleHit(this.vehicle.position, fwdX, fwdZ, carSpd);
+            for (const cHit of copRams) {
+              const gy = this.gis.elevation.getWalkableHeight(cHit.hitPos.x, cHit.hitPos.z);
+              this.bloodFX.spawnBurst(cHit.hitPos.x, cHit.hitPos.y, cHit.hitPos.z, 36, gy, true);
+              this.hud.flashHitmarker(true);
+              this.hud.flashBloodSplash();
+              this.bus.emit('sfxTrigger', { id: 'hitmarker', volume: 0.9 });
+              this.police.triggerCrimeWanted(this.clock.day, 'vehicular', 3);
+              this.bus.emit('toast', { text: `L-ai luat pe capota pe ${cHit.officer.displayName}! COD ROSU POLITIE!`, kind: 'danger' });
+            }
+
+            const npcRams = this.npcs.applyVehicleHit(this.vehicle.position, fwdX, fwdZ, carSpd);
+            for (const nHit of npcRams) {
+              const gy = this.gis.elevation.getWalkableHeight(nHit.hitPos.x, nHit.hitPos.z);
+              this.bloodFX.spawnBurst(nHit.hitPos.x, nHit.hitPos.y, nHit.hitPos.z, 34, gy, true);
+              this.hud.flashHitmarker(true);
+              this.hud.flashBloodSplash();
+              this.bus.emit('sfxTrigger', { id: 'hitmarker', volume: 0.85 });
+              this.lei += nHit.leiDrop;
+              this.police.triggerCrimeWanted(this.clock.day, 'vehicular', 2);
+              this.bus.emit('toast', { text: `L-ai luat pe capota pe ${nHit.npc.nameRo}! +${nHit.leiDrop} Lei — Politia te cauta!`, kind: 'warn' });
+            }
+          }
         } else if (gameplayActive) {
           this.player.update(dt, this.weather.isRaining, zoomFov);
           this.vehicle.update(dt, this.camera, this.weather.isRaining);
+          if (this.vehicleExitAnimTimer > 0) {
+            this.vehicleExitAnimTimer = Math.max(0, this.vehicleExitAnimTimer - dt);
+            const alpha = 1 - this.vehicleExitAnimTimer / 0.34;
+            const eased = alpha * alpha * (3 - 2 * alpha);
+            const targetEye = this.camera.position.clone();
+            this.camera.position.lerpVectors(this.vehicleExitCamFrom, targetEye, eased);
+          }
         } else {
           this.vehicle.update(dt, this.camera, this.weather.isRaining);
         }
+        this.bloodFX.update(dt);
 
-        // Flashlight (automatically dimmed while aiming DSLR OR driving inside vehicle + strobe FX on jumpscare)
+        // Flashlight (shoulder/headlamp beam toggled via [F]; auto-dimmed while aiming DSLR or driving)
         this.flashlight.forcedDimmed = this.dslr.isAiming || this.vehicle.isPlayerInside;
         this.flashlight.strobeMult = this.jumpscares.getFlashlightStrobeMultiplier(this.elapsedSec);
         this.flashlight.update(dt, this.elapsedSec);
 
-        // Permanent First-Person 3D Hands & Flashlight + 3D Firearms (Pistol 9mm / AR assault rifle)
+        // Auto-holster weapons & smoking whenever DSLR is raised so hands NEVER overlap
+        if (this.dslr.isEquipped) {
+          if (this.weapons.equipped !== 'none') this.weapons.equip('none', true);
+          if (this.consumableFX.isActive) this.consumableFX.stow();
+        }
+
+        // Exclusive First-Person Active Hand Viewmodel (Weapons / Smoking-Beer / Held Item / DSLR)
         const weaponVisible = !this.vehicle.isPlayerInside && !this.dslr.isEquipped;
         const holdingSmoke =
           gameplayActive &&
           weaponVisible &&
           this.consumableFX.isSmoking &&
           (this.input.isMouseDown(0) || this.input.isMouseDown(2));
+        const isAdsGun = gameplayActive && weaponVisible && this.weapons.equipped !== 'none' && this.input.isMouseDown(2);
         this.consumableFX.update(dt, this.elapsedSec, this.player.speedScalar, weaponVisible, holdingSmoke);
-        this.weapons.update(dt, this.player.speedScalar, weaponVisible && !this.consumableFX.isActive);
+        this.weapons.update(dt, this.player.speedScalar, weaponVisible && !this.consumableFX.isActive, isAdsGun);
+        if (this.weapons.pendingCameraPitchKick > 0) {
+          this.player.pitch = Math.min(1.42, this.player.pitch + this.weapons.pendingCameraPitchKick);
+          this.weapons.pendingCameraPitchKick = 0;
+        }
         this.hands.update(dt, {
           visible: weaponVisible,
           flashlightOn: this.flashlight.isEffectivelyLit,
@@ -2446,8 +2645,10 @@ export class Engine {
             },
             onEnterVehicle: () => this.vehicle.enter(this.weather.nightFactor > 0.25),
             onExitVehicle: () => {
-              const p = this.vehicle.exit();
-              this.player.teleport(p.x, p.y, p.z);
+              const res = this.vehicle.exit();
+              this.vehicleExitCamFrom.copy(res.startCamPos);
+              this.vehicleExitAnimTimer = 0.34;
+              this.player.teleport(res.pos.x, res.pos.y, res.pos.z, res.yaw);
             },
             onEnterInterior: (intId) => {
               this.interiors.enterInterior(intId, (pos, yaw) => {
@@ -2488,11 +2689,15 @@ export class Engine {
             onOutfallEscape: () => this.endings.triggerEscape('outfall', this.strikes.strikes),
             onTalkNpc: (npc) => {
               if (npc.id === 'mircea_cimpoeas') {
-                this.openVendorShop('mircea');
+                this.openVendorShop('mircea', npc.nameRo, npc.id);
                 return;
               }
               if (npc.id === 'connect_r' && npc.completedStory && !this.npcs.activeDialogue) {
-                this.openVendorShop('connect_r');
+                this.openVendorShop('connect_r', npc.nameRo, npc.id);
+                return;
+              }
+              if (npc.isContrabandDealer && npc.completedStory && !this.npcs.activeDialogue) {
+                this.openVendorShop('contraband', npc.nameRo, npc.id);
                 return;
               }
               const curMission = this.missions.update(
@@ -2555,12 +2760,12 @@ export class Engine {
         // Interactive Romanian NPCs, Special Hour Events, World Props & Horror Atmosphere FX
         this.npcs.update(dt, this.elapsedSec, this.player.position);
         this.worldEvents.update(dt, this.elapsedSec, this.player.position, this.player.layer === 'exterior');
-        // Weapon Firing (Pistol 9mm semi-auto / Pusca AR full-auto) OR snapping Anca's balloons when unarmed
+        // Unified Left-Click Action: shoots active firearm, puffs smoke, sips beer, OR uses/throws currently held hotbar item!
         if (gameplayActive && !this.dslr.isEquipped && !this.vehicle.isPlayerInside) {
           if (this.consumableFX.activeKind === 'beer' && this.input.wasMousePressed(0)) {
             this.consumableFX.triggerBeerSip();
           } else if (this.consumableFX.isSmoking) {
-            // Left or right click hold is handled smoothly by ConsumableHandFX
+            // Left click hold handled smoothly by ConsumableHandFX
           } else if (this.weapons.equipped !== 'none') {
             const pressed = this.input.wasMousePressed(0);
             const held = this.input.isMouseDown(0);
@@ -2569,7 +2774,14 @@ export class Engine {
               if (shot.fired) this.handleWeaponFire(shot);
             }
           } else if (this.input.wasMousePressed(0)) {
-            this.worldEvents.tryPopBalloonByAim(this.camera);
+            const popped = this.worldEvents.tryPopBalloonByAim(this.camera);
+            if (!popped) {
+              const heldId = this.inventory.quickSlots[this.selectedQuickIndex] ?? null;
+              if (heldId && this.inventory.hasItem(heldId) && ITEM_DB[heldId].usable) {
+                this.useItem(heldId);
+                this.syncActiveHandFromHotbar();
+              }
+            }
           }
         }
         this.interactables.update(dt, this.elapsedSec);
@@ -2663,19 +2875,24 @@ export class Engine {
             this.vitals.heal(25);
             this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.6 });
             this.bus.emit('toast', {
-              text: `🚓 ${offName} a ajuns la tine! Ai primit +12 Cartușe 9mm, Bandaj, Baterie AA și +25 Sănătate!`,
+              text: `🚓 ${offName} a ajuns la tine! Ai primit +12 Cartuse 9mm, Bandaj, Baterie AA si +25 Sanatate!`,
               kind: 'success',
             });
           },
           onCatchPlayer: (officerName) => {
             if (this.vehicle.isPlayerInside) {
-              const p = this.vehicle.exit();
-              this.player.teleport(p.x, p.y, p.z);
+              const res = this.vehicle.exit();
+              this.player.teleport(res.pos.x, res.pos.y, res.pos.z, res.yaw);
             }
             this.arrestSeq.trigger((releasePos) => {
               this.player.setLayer('exterior');
               this.player.teleport(releasePos.x, releasePos.y, releasePos.z, 0);
             }, officerName);
+          },
+          onShootPlayer: (dmg, officerName) => {
+            this.vitals.damage(dmg, officerName);
+            this.player.addShake(0.32);
+            this.hud.flashBloodSplash();
           },
         });
 
@@ -2761,8 +2978,12 @@ export class Engine {
           this.drunkTimer = Math.max(0, this.drunkTimer - dt);
           if (!this.vehicle.isPlayerInside) {
             const drunkStrength = Math.min(1, this.drunkTimer / 40);
-            this.camera.rotation.z = Math.sin(this.elapsedSec * 1.65) * 0.055 * drunkStrength;
+            this.player.cameraRoll = Math.sin(this.elapsedSec * 1.65) * 0.055 * drunkStrength;
+          } else {
+            this.player.cameraRoll = 0;
           }
+        } else {
+          this.player.cameraRoll = 0;
         }
         if (this.saltRingTimer > 0 && this.saltRingMesh) {
           this.saltRingTimer -= dt;
@@ -2899,7 +3120,7 @@ export class Engine {
       });
     }
     if (this.elapsedSec < this.incenseAuraUntil) {
-      activeBuffs.push({ icon: '', label: `TĂMÂIE ${Math.ceil(this.incenseAuraUntil - this.elapsedSec)}s`, color: '#e8bc66' });
+      activeBuffs.push({ icon: '', label: `TAMAIE ${Math.ceil(this.incenseAuraUntil - this.elapsedSec)}s`, color: '#e8bc66' });
     }
     if (this.saltRingTimer > 0) {
       activeBuffs.push({ icon: '', label: `CERC SARE ${Math.ceil(this.saltRingTimer)}s`, color: '#6ad49a' });
@@ -2909,7 +3130,7 @@ export class Engine {
     } else if (this.highTimer > 0) {
       activeBuffs.push({ icon: '', label: `AMSTERDAM ${Math.ceil(this.highTimer)}s`, color: '#69db7c' });
     } else if (this.drunkTimer > 0) {
-      const stage = this.drunkTimer > 55 ? 'BEAT CRIȚĂ' : this.drunkTimer > 28 ? 'BEAT' : 'AMEȚIT';
+      const stage = this.drunkTimer > 55 ? 'BEAT CRITA' : this.drunkTimer > 28 ? 'BEAT' : 'AMETIT';
       activeBuffs.push({ icon: '', label: `${stage} ${Math.ceil(this.drunkTimer)}s`, color: '#f5b841' });
     }
 
@@ -2950,7 +3171,7 @@ export class Engine {
       fps: this.fpsSmoothed,
       frameMs: this.frameMsSmoothed,
       showDebug: this.showDebug,
-      debugText: `POS: ${this.player.position.x.toFixed(1)}, ${this.player.position.y.toFixed(1)}, ${this.player.position.z.toFixed(1)} (${this.player.layer})\nDRAW CALLS: ${sceneCalls} | TRIS: ${sceneTris}\nOSM: ${this.gis.buildings.length} clădiri, ${this.gis.roads.length} drumuri | CL${this.clock.cordonLevel} DREAD ${this.clock.dread.toFixed(2)}\nPACING: ${this.horrorDirector.pacingPhase} | PÂNDAR: ${this.pandar.active ? 'ACTIV' : 'INACTIV'}`,
+      debugText: `POS: ${this.player.position.x.toFixed(1)}, ${this.player.position.y.toFixed(1)}, ${this.player.position.z.toFixed(1)} (${this.player.layer})\nDRAW CALLS: ${sceneCalls} | TRIS: ${sceneTris}\nOSM: ${this.gis.buildings.length} cladiri, ${this.gis.roads.length} drumuri | CL${this.clock.cordonLevel} DREAD ${this.clock.dread.toFixed(2)}\nPACING: ${this.horrorDirector.pacingPhase} | PANDAR: ${this.pandar.active ? 'ACTIV' : 'INACTIV'}`,
       hideReticle: this.dslr.isAiming,
       dialogue: this.npcs.activeDialogue,
       dangerLevel: Math.max(threatPulse, lowHpPulse),
@@ -2962,9 +3183,9 @@ export class Engine {
         this.weapons.equipped === 'pistol_9mm'
           ? `PISTOL 9 MM · LV.${this.upgrades.levels.pistol}`
           : this.weapons.equipped === 'pusca_pompa'
-          ? `PUȘCĂ 12G · LV.${this.upgrades.levels.shotgun}`
+          ? `PUSCA 12G · LV.${this.upgrades.levels.shotgun}`
           : this.weapons.equipped === 'pusca_ar'
-          ? `PUȘCĂ AR · LV.${this.upgrades.levels.ar}`
+          ? `PUSCA AR · LV.${this.upgrades.levels.ar}`
           : undefined,
       weaponMag: this.weapons.getCurrentMag(),
       weaponReserve: this.weapons.getReserveAmmo(),
@@ -2973,13 +3194,33 @@ export class Engine {
       isBlackoutNight: this.isBlackoutNight,
       wantedDaysLeft: this.police.getWantedDaysLeft(this.clock.day),
       lei: this.lei,
+      screenWaypoint:
+        this.player.layer === 'exterior' && state === 'playing'
+          ? this.projectWorldMarker(
+              activeMission.waypointX,
+              this.gis.elevation.getWalkableHeight(activeMission.waypointX, activeMission.waypointZ) + 2.8,
+              activeMission.waypointZ,
+              activeMission.titleRo,
+              '#ffd43b'
+            )
+          : null,
+      customPinMarker:
+        this.player.layer === 'exterior' && state === 'playing' && this.fullMapUI.customPin
+          ? this.projectWorldMarker(
+              this.fullMapUI.customPin.x,
+              this.gis.elevation.getWalkableHeight(this.fullMapUI.customPin.x, this.fullMapUI.customPin.z) + 2.8,
+              this.fullMapUI.customPin.z,
+              'PIN',
+              '#ff5fa2'
+            )
+          : null,
       targetCombatBar:
         this.lastHitTarget && this.elapsedSec < this.lastHitTarget.until
           ? { name: this.lastHitTarget.name, hp: this.lastHitTarget.hp, maxHp: this.lastHitTarget.maxHp }
           : null,
     });
 
-    // Permanent live corner Minimap HUD (always visible in gameplay, hides cleanly during DSLR viewfinder / menu)
+    // Heading-up rotating radar Minimap HUD (always visible in gameplay, hides cleanly during DSLR viewfinder / menu)
     this.minimap.update({
       visible: state === 'playing' && !aimingDslr,
       playerX: this.player.position.x,
@@ -2989,7 +3230,9 @@ export class Engine {
       carZ: this.vehicle.position.z,
       gpsScrambled: this.elapsedSec < this.pandarScrambledUntil,
       timeSec: this.elapsedSec,
-      npcs: this.npcs.npcs.map((n) => ({ x: n.position.x, z: n.position.z, name: n.nameRo })),
+      npcs: this.npcs.npcs
+        .filter((n) => !n.isDown)
+        .map((n) => ({ x: n.position.x, z: n.position.z, name: n.nameRo, isDealer: Boolean(n.isContrabandDealer) })),
       officers: this.police.officers
         .filter((o) => o.active)
         .map((o) => ({ x: o.position.x, z: o.position.z, isMascati: o.isMascati, isStrict: o.personality === 'strict_squad' })),
@@ -3123,6 +3366,7 @@ export class Engine {
         this.inventory.addItem('munitie_12g', 16);
         this.inventory.addItem('munitie_ar', 48);
         this.inventory.addItem('piese_upgrade', 12);
+        this.consumableFX.stow();
         this.weapons.equip(equip, true);
       },
       openInventoryTab: (tab) => {
@@ -3132,11 +3376,11 @@ export class Engine {
       openHomeVaultTest: () => {
         const sh = this.interiors.doors.find((d) => d.isSafeHouse && !d.locked);
         if (sh) {
-          this.homeBase.setHome(sh.interiorId, 'Casă Sigură #1', sh.exteriorPos.x, sh.exteriorPos.z);
+          this.homeBase.setHome(sh.interiorId, 'Casa Sigura #1', sh.exteriorPos.x, sh.exteriorPos.z);
           this.homeBase.addToVault('pusca_ar', 1);
           this.homeBase.addToVault('munitie_ar', 40);
           this.homeBase.addToVault('trusa_prim_ajutor', 2);
-          this.openVaultForCell(sh.interiorId, 'Casă Sigură #1');
+          this.openVaultForCell(sh.interiorId, 'Casa Sigura #1');
         }
       },
       closeHomeVaultTest: () => {
@@ -3189,12 +3433,60 @@ export class Engine {
         this.openCharacterCreator(true);
         this.characterCreatorUI.setTab(tab);
       },
-      openShopTest: (vendor) => {
-        this.lei = Math.max(this.lei, 360);
-        this.openVendorShop(vendor);
+      openShopTest: (vendor, dealerName) => {
+        this.lei = Math.max(this.lei, 480);
+        this.openVendorShop(vendor, dealerName);
       },
       closeShopTest: () => {
         this.shopUI.close();
+      },
+      teleportToHoboCamp: (idx = 0) => {
+        const camps = this.furniture.hoboCamps;
+        if (!camps.length) return;
+        const c = camps[idx % camps.length];
+        this.player.setLayer('exterior');
+        this.exteriorWorld.visible = true;
+        this.interiors.forceHideActiveForSewer();
+        this.sewer.sewerRoot.visible = false;
+        const tx = c.x + Math.sin(c.yaw) * 6.2;
+        const tz = c.z + Math.cos(c.yaw) * 6.2;
+        const ty = this.gis.elevation.getWalkableHeight(tx, tz);
+        const yaw = Math.atan2(-(c.x - tx), -(c.z - tz));
+        this.player.teleport(tx, ty, tz, yaw);
+      },
+      teleportToHouseDoor: (idx = 0) => {
+        const houses = this.architecture.enterableHouses;
+        if (!houses.length) return;
+        const h = houses[idx % houses.length];
+        this.player.setLayer('exterior');
+        this.exteriorWorld.visible = true;
+        this.interiors.forceHideActiveForSewer();
+        this.sewer.sewerRoot.visible = false;
+        const dx = h.doorX - h.x;
+        const dz = h.doorZ - h.z;
+        const len = Math.max(0.01, Math.hypot(dx, dz));
+        const tx = h.doorX + (dx / len) * 5.2;
+        const tz = h.doorZ + (dz / len) * 5.2;
+        const ty = this.gis.elevation.getWalkableHeight(tx, tz);
+        const yaw = Math.atan2(-(h.doorX - tx), -(h.doorZ - tz));
+        this.player.teleport(tx, ty, tz, yaw);
+      },
+      enterMagazinMixt: () => {
+        this.interiors.enterInterior('magazin_mixt', (pos) => {
+          this.player.setLayer('interior', 'magazin_mixt', pos.y - 0.05);
+          this.player.teleport(pos.x, pos.y, pos.z - 0.6, 0);
+        });
+      },
+      selectQuickSlot: (idx: number) => {
+        this.selectedQuickIndex = Math.max(0, Math.min(this.inventory.quickSlots.length - 1, idx));
+        this.syncActiveHandFromHotbar();
+      },
+      triggerBloodBurstTest: () => {
+        const fwd = this.player.getForwardDirection();
+        const origin = this.player.position.clone().addScaledVector(fwd, 3.2);
+        const gy = this.gis.elevation.getWalkableHeight(origin.x, origin.z);
+        this.bloodFX.spawnBurst(origin.x, gy + 1.3, origin.z, 34, gy, true);
+        this.hud.flashBloodSplash();
       },
       smokeJointTest: () => {
         if (this.inventory.maxSlots < 32) this.inventory.setMaxSlots(32);
@@ -3262,6 +3554,27 @@ export class Engine {
           this.achievements.recordProgress('primul_contact', this.talkedNpcSet.size, true);
           assert(this.achievements.isUnlocked('primul_contact'), 'Achievement primul_contact unlocked');
           assert(this.npcs.trust.police + this.npcs.trust.friends + this.npcs.trust.ritual >= 60, 'NPC branching choices built trust');
+
+          // 1b. Verify 9-slot Minecraft hotbar, contraband shop & shooting/ramming NPCs + blood FX
+          assert(this.inventory.quickSlots.length === 9, 'Minecraft 9-slot hotbar active');
+          this.inventory.swapQuickSlots(0, 1);
+          this.inventory.swapQuickSlots(0, 1);
+          assert(this.furniture.hoboCamps.length >= 4, `${this.furniture.hoboCamps.length} street hobo tent camps built`);
+          assert(this.npcs.npcs.length >= 20, `${this.npcs.npcs.length} named NPCs spawned in Branesti`);
+          this.openVendorShop('contraband', 'Baroian Sergiu');
+          assert(this.shopUI.isOpen, 'Contraband black-market shop opened');
+          this.shopUI.close();
+          const testTargetNpc = this.npcs.npcs.find((n) => n.id === 'baroian_sergiu');
+          if (testTargetNpc) {
+            const shotOrigin = testTargetNpc.position.clone().add(new THREE.Vector3(0, 1.2, 2.2));
+            const shotDir = new THREE.Vector3(0, 0, -1);
+            const npcHit = this.npcs.shootRay(shotOrigin, shotDir, 110, 8);
+            assert(Boolean(npcHit && npcHit.killed), 'Shooting NPC registers hit, blood & knockdown');
+            if (npcHit) {
+              this.bloodFX.spawnBurst(npcHit.hitPos.x, npcHit.hitPos.y, npcHit.hitPos.z, 24, npcHit.hitPos.y - 1.1, true);
+            }
+            this.npcs.reviveAllAtDawn();
+          }
 
           // 2. Test Generators, Crates, Safes, Breakers, Notes
           for (const g of this.interactables.generators) this.interactables.startGenerator(g);
@@ -3346,6 +3659,7 @@ export class Engine {
           assert(this.achievements.isUnlocked('mestesugar_pro'), 'Achievement mestesugar_pro unlocked');
 
           // 5. Test Consumables, Salt Circle, Smoke Bomb, Holy Water, Military Backpack
+          this.inventory.backpack[this.inventory.maxSlots - 1] = null;
           this.inventory.addItem('rucsac_militar', 1);
           this.useItem('rucsac_militar');
           assert(this.inventory.maxSlots >= 28, `Military backpack expanded to ${this.inventory.maxSlots} slots`);
@@ -3366,7 +3680,7 @@ export class Engine {
           }
           assert(themesVisited.size >= 6, `Visited ${themesVisited.size} distinct interior themes`);
           if (safeDoors[0]) {
-            this.homeBase.setHome(safeDoors[0].interiorId, 'Casă Sigură #1', safeDoors[0].exteriorPos.x, safeDoors[0].exteriorPos.z);
+            this.homeBase.setHome(safeDoors[0].interiorId, 'Casa Sigura #1', safeDoors[0].exteriorPos.x, safeDoors[0].exteriorPos.z);
             this.achievements.unlock('acasa_dulce_acasa');
             const firstFilled = this.inventory.backpack.findIndex((s) => s !== null);
             if (firstFilled >= 0) {
@@ -3411,8 +3725,8 @@ export class Engine {
       },
       exitCar: () => {
         if (this.vehicle.isPlayerInside) {
-          const p = this.vehicle.exit();
-          this.player.teleport(p.x, p.y, p.z);
+          const ex = this.vehicle.exit();
+          this.player.teleport(ex.pos.x, ex.pos.y, ex.pos.z, ex.yaw);
         }
       },
       toggleFlashlight: () => {
@@ -3610,6 +3924,7 @@ export class Engine {
     this.pricolici?.dispose();
     this.police?.dispose();
     this.npcs?.dispose();
+    this.bloodFX?.dispose();
     this.worldEvents?.dispose();
     this.jumpscares?.dispose();
     this.trainEvent?.dispose();

@@ -41,7 +41,7 @@ export class HomeBaseSystem {
     this.homeCoords = { x: exteriorX, z: exteriorZ };
     this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.55 });
     this.bus.emit('toast', {
-      text: `⌂ ${labelRo} a fost setată ca ACASĂ (HOME)! Marcată cu verde pe Minimapă & GPS.`,
+      text: `⌂ ${labelRo} a fost setata ca ACASA (HOME)! Marcata cu verde pe Minimapa & GPS.`,
       kind: 'success',
     });
   }
@@ -83,7 +83,7 @@ export class HomeBaseSystem {
       this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.45 });
       return true;
     }
-    this.bus.emit('toast', { text: 'Seiful personal ACASĂ este plin (40/40)!', kind: 'warn' });
+    this.bus.emit('toast', { text: 'Seiful personal ACASA este plin (40/40)!', kind: 'warn' });
     return false;
   }
 
@@ -98,7 +98,7 @@ export class HomeBaseSystem {
       this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.45 });
       return true;
     }
-    this.bus.emit('toast', { text: 'Rucsacul este plin! Eliberează un slot sau upgradează Rucsacul.', kind: 'warn' });
+    this.bus.emit('toast', { text: 'Rucsacul este plin! Elibereaza un slot sau upgradeaza Rucsacul.', kind: 'warn' });
     return false;
   }
 

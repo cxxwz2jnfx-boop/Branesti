@@ -126,7 +126,7 @@ describe('VitalsSystem (Hunger, Sanity, Fainting, Death)', () => {
     expect(vitals.sanity).toBe(30);
 
     // Lethal damage triggers playerDied
-    vitals.damage(90, 'Pândarul');
+    vitals.damage(90, 'Pandarul');
     expect(vitals.health).toBe(0);
     expect(died).toBe(true);
   });
@@ -259,7 +259,7 @@ describe('SaveManager round-trip & Desktop photo filename sanitization', () => {
 
   it('strictly sanitizes Desktop photo filenames against path traversal and bad extensions', () => {
     expect(sanitizePhotoFilename('../../Windows/System32/evil.exe')).toBe('evil.exe.png');
-    expect(sanitizePhotoFilename('Brănești Poza #1!?.png')).toMatch(/^[A-Za-z0-9._-]+\.png$/);
+    expect(sanitizePhotoFilename('Branesti Poza #1!?.png')).toMatch(/^[A-Za-z0-9._-]+\.png$/);
     expect(sanitizePhotoFilename('...hidden')).toBe('hidden.png');
     expect(sanitizePhotoFilename('Branesti_Z1_1930.png')).toBe('Branesti_Z1_1930.png');
     expect(sanitizePhotoFilename('a/b\\c/photo')).toBe('photo.png');

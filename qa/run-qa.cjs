@@ -376,6 +376,73 @@ app.whenReady().then(async () => {
   await flushFrames(win, 8);
   await snap(win, '44_beer_bottle_drunk_crossfaded.png');
 
+  // 45. Rebuilt Magazin Mixt exterior (stocked windows, glass door, beer cooler, no blocking crate)
+  await win.webContents.executeJavaScript(`
+    document.querySelectorAll(".toast-item").forEach(e => e.remove());
+    window.__BRANESTI_QA__.selectQuickSlot(0);
+    window.__BRANESTI_QA__.setTime(1, 21.5);
+    window.__BRANESTI_QA__.setWeather("senin");
+    window.__BRANESTI_QA__.teleportToLandmark("magazin", 0, 12.5, true);
+  `);
+  await flushFrames(win, 8);
+  await snap(win, '45_magazin_mixt_exterior.png');
+
+  // 46. Expanded Magazin Mixt interior (3 aisles, twin coolers, checkout)
+  await win.webContents.executeJavaScript('window.__BRANESTI_QA__.enterMagazinMixt()');
+  await wait(350);
+  await flushFrames(win, 8);
+  await snap(win, '46_magazin_mixt_interior.png');
+  await win.webContents.executeJavaScript('window.__BRANESTI_QA__.exitInterior()');
+  await wait(300);
+
+  // 47. Residential house exterior front door (verify single flush door, zero double slabs)
+  await win.webContents.executeJavaScript(`
+    window.__BRANESTI_QA__.teleportToHouseDoor(0);
+  `);
+  await flushFrames(win, 8);
+  await snap(win, '47_house_door_clean.png');
+
+  // 48. Safe House theme #6 (Cabana Vanatorului - verify zero floating loot box)
+  await win.webContents.executeJavaScript('window.__BRANESTI_QA__.enterSafeHouseByIndex(6)');
+  await wait(350);
+  await flushFrames(win, 8);
+  await snap(win, '48_cabana_vanatorului_fixed.png');
+  await win.webContents.executeJavaScript('window.__BRANESTI_QA__.exitInterior()');
+  await wait(300);
+
+  // 49. Street Hobo Tent Camp (tents, outdoor mattresses, burn barrel) & upgraded NPC
+  await win.webContents.executeJavaScript(`
+    window.__BRANESTI_QA__.setTime(1, 21.8);
+    window.__BRANESTI_QA__.setWeather("senin");
+    window.__BRANESTI_QA__.teleportToHoboCamp(0);
+  `);
+  await flushFrames(win, 8);
+  await snap(win, '49_hobo_camp_and_contrabandist.png');
+
+  // 50. Black-market Contrabandist Shop UI
+  await win.webContents.executeJavaScript('window.__BRANESTI_QA__.openShopTest("contraband", "Baroian Sergiu")');
+  await flushFrames(win, 6);
+  await snap(win, '50_contraband_shop_ui.png');
+  await win.webContents.executeJavaScript('window.__BRANESTI_QA__.closeShopTest()');
+  await flushFrames(win, 4);
+
+  // 51. Upgraded 12G Shotgun + Blood Splatter FX burst
+  await win.webContents.executeJavaScript(`
+    window.__BRANESTI_QA__.giveWeaponsTest("pusca_pompa");
+    window.__BRANESTI_QA__.triggerBloodBurstTest();
+  `);
+  await flushFrames(win, 6);
+  await snap(win, '51_shotgun_blood_burst.png');
+
+  // 52. Rotating Minimap heading-up check (Parcul Branesti rotated East)
+  await win.webContents.executeJavaScript(`
+    window.__BRANESTI_QA__.selectQuickSlot(0);
+    window.__BRANESTI_QA__.teleportToLandmark("parc", 2.0, 14.0, false);
+    window.__BRANESTI_QA__.teleport(-238, 38, -1.57, -0.02);
+  `);
+  await flushFrames(win, 8);
+  await snap(win, '52_minimap_rotated_90deg.png');
+
   // Verify all 4 graphics presets & 4 lens profiles live
   const gfxReport = await win.webContents.executeJavaScript('window.__BRANESTI_QA__.testAllGraphicsPresets()');
   console.log('[QA] Graphics presets check:', JSON.stringify(gfxReport));

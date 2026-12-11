@@ -18,14 +18,23 @@ import { buildDaciaLoganSedan } from './DaciaLoganBuilder';
  * - Branesti town entry/exit signs, DN3 directional boards, speed limits, and rail crossings
  * - Roadside shrines, parked Dacia Logan sedans, and quarantine barricades
  */
+export interface HoboCampSpot {
+  id: string;
+  x: number;
+  z: number;
+  yaw: number;
+}
+
 export class StreetFurniture {
   public readonly group = new THREE.Group();
+  public readonly hoboCamps: HoboCampSpot[] = [];
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
   private textures: THREE.Texture[] = [];
   private instancedMeshes: THREE.InstancedMesh[] = [];
   private coneMat: THREE.ShaderMaterial;
   private hazardBeaconMats: THREE.MeshBasicMaterial[] = [];
+  private barrelFireMats: THREE.MeshBasicMaterial[] = [];
 
   constructor(
     gis: BranestiGIS,
@@ -42,6 +51,8 @@ export class StreetFurniture {
     this.buildIlfovAndDn3Signage(gis, collision);
     this.buildParkedCarsAndTroite(gis, palette, collision);
     this.buildQuarantineBarricades(gis, palette, collision);
+    this.buildHoboTentCamps(gis, palette, lightPool, collision);
+    this.buildTownFillProps(gis, palette, collision);
   }
 
   private buildPolesLampsAndCables(
@@ -56,14 +67,14 @@ export class StreetFurniture {
 
     // Prioritize DN3 & main thoroughfares first so the entire boulevard has continuous glowing sodium lamps
     const roadPriority = (r: (typeof gis.roads)[number]): number => {
-      if (r.cls === 'primary' || r.ref === 'DN3' || (r.name?.includes('Brătianu') ?? false)) return 0;
+      if (r.cls === 'primary' || r.ref === 'DN3' || (r.name?.includes('Bratianu') ?? false)) return 0;
       if (r.cls === 'secondary' || r.cls === 'tertiary') return 1;
       return 2;
     };
     const sortedRoads = [...gis.roads].sort((a, b) => roadPriority(a) - roadPriority(b));
 
     for (const road of sortedRoads) {
-      const isDn3 = road.cls === 'primary' || road.ref === 'DN3' || (road.name?.includes('Brătianu') ?? false);
+      const isDn3 = road.cls === 'primary' || road.ref === 'DN3' || (road.name?.includes('Bratianu') ?? false);
       const isSecondary = road.cls === 'secondary' || road.cls === 'tertiary';
       if (!isDn3 && !isSecondary && road.cls !== 'residential') continue;
 
@@ -199,11 +210,11 @@ export class StreetFurniture {
     const chosen = gis.intersections.slice(0, 26);
 
     // Also explicitly add iconic DN3 plates near Primaria & Parcul Branesti using real OSM street name
-    const dn3Road = gis.roads.find((r) => r.name && r.name.includes('Brătianu'));
-    const dn3Name = dn3Road?.name || 'Bulevardul Ion C. Brătianu';
+    const dn3Road = gis.roads.find((r) => r.name && r.name.includes('Bratianu'));
+    const dn3Name = dn3Road?.name || 'Bulevardul Ion C. Bratianu';
     const parc = gis.getLandmark('parc');
     chosen.unshift(
-      { x: parc.x + 24, z: parc.z + 20.5, streetA: dn3Name, streetB: 'DN3 · BRĂNEȘTI', angle: -Math.PI * 0.52 },
+      { x: parc.x + 24, z: parc.z + 20.5, streetA: dn3Name, streetB: 'DN3 · BRANESTI', angle: -Math.PI * 0.52 },
       { x: -12, z: 11, streetA: dn3Name, streetB: 'CENTRUL CIVIC', angle: -0.14 }
     );
 
@@ -434,9 +445,9 @@ export class StreetFurniture {
     }
 
     for (const r of gis.roads) {
-      if (r.cls !== 'residential' && r.cls !== 'secondary' && r.cls !== 'tertiary') continue;
-      if (carSpots.length >= 18) break;
-      if (rng.chance(0.2) && r.pts.length >= 2) {
+      if (r.cls !== 'residential' && r.cls !== 'secondary' && r.cls !== 'tertiary' && r.cls !== 'primary') continue;
+      if (carSpots.length >= 26) break;
+      if (rng.chance(0.28) && r.pts.length >= 2) {
         const [ax, az] = r.pts[0];
         const [bx, bz] = r.pts[1];
         const mx = (ax + bx) * 0.5;
@@ -572,10 +583,272 @@ export class StreetFurniture {
     });
   }
 
+  private buildHoboTentCamps(
+    gis: BranestiGIS,
+    palette: StylizedPalette,
+    lightPool: StreetlightPool,
+    collision: CollisionSystem
+  ): void {
+    // 5 atmospheric street drifter / contrabandist tent camps with outdoor mattresses, blankets & burn barrels
+    const parc = gis.getLandmark('parc');
+    const mag = gis.getLandmark('magazin');
+    const licee = gis.getLandmark('licee');
+    const prim = gis.getLandmark('primarie');
+    const halta = gis.getLandmark('halta');
+
+    const rawCamps: { id: string; x: number; z: number; yaw: number }[] = [
+      { id: 'camp_parc_vest', x: parc.x - 24, z: parc.z + 18, yaw: 0.7 },
+      { id: 'camp_magazin_colt', x: mag.x - 19, z: mag.z - 12, yaw: -0.4 },
+      { id: 'camp_licee_colt', x: licee.x + 22, z: licee.z + 15, yaw: 2.3 },
+      { id: 'camp_primarie_alee', x: prim.x + 22, z: prim.z - 14, yaw: -1.2 },
+      { id: 'camp_halta_cfr', x: halta.x - 18, z: halta.z + 14, yaw: 0.45 },
+    ];
+
+    const tentColors = [0x264b78, 0x3b4f34, 0x7c3b28, 0x5c5138, 0x2f4d52];
+    const mattressMat = new THREE.MeshStandardMaterial({ color: 0xbcb3a2, roughness: 0.96 });
+    const blanketMats = [
+      new THREE.MeshStandardMaterial({ color: 0x7a2b2b, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: 0x2c4768, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: 0x4b5c3a, roughness: 0.95 }),
+    ];
+    const pillowMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.94 });
+    const cardboardMat = new THREE.MeshStandardMaterial({ color: 0x7a5c3c, roughness: 0.95 });
+    const barrelMat = new THREE.MeshStandardMaterial({ color: 0x2c2826, roughness: 0.82, metalness: 0.42 });
+    const bottleMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.25, metalness: 0.1 });
+    this.materials.push(mattressMat, pillowMat, cardboardMat, barrelMat, bottleMat, ...blanketMats);
+
+    // Triangular prism A-frame tent geometry (3-sided cylinder rotated horizontally)
+    const tentGeo = new THREE.CylinderGeometry(1.05, 1.05, 2.35, 3);
+    tentGeo.rotateZ(Math.PI / 2);
+    tentGeo.rotateY(Math.PI / 2);
+    const matGeo = new THREE.BoxGeometry(0.95, 0.16, 1.85);
+    const blanketGeo = new THREE.BoxGeometry(0.92, 0.06, 1.15);
+    const pillowGeo = new THREE.BoxGeometry(0.55, 0.1, 0.34);
+    const cardGeo = new THREE.BoxGeometry(1.3, 0.03, 2.1);
+    const barrelGeo = new THREE.CylinderGeometry(0.32, 0.34, 0.94, 10);
+    const emberGeo = new THREE.CylinderGeometry(0.28, 0.22, 0.16, 8);
+    const crateGeo = new THREE.BoxGeometry(0.62, 0.48, 0.54);
+    const bottleGeo = new THREE.CylinderGeometry(0.038, 0.042, 0.24, 6);
+    this.geometries.push(tentGeo, matGeo, blanketGeo, pillowGeo, cardGeo, barrelGeo, emberGeo, crateGeo, bottleGeo);
+
+    rawCamps.forEach((rc, idx) => {
+      const clean = gis.pushOffRoad(rc.x, rc.z, 3.8, 28, true);
+      const [cx, cz] = clean ?? [rc.x, rc.z];
+      const gy = gis.elevation.getHeight(cx, cz);
+      if (gy < -0.8) return;
+
+      this.hoboCamps.push({ id: rc.id, x: cx, z: cz, yaw: rc.yaw });
+
+      const g = new THREE.Group();
+      g.position.set(cx, gy, cz);
+      g.rotation.y = rc.yaw;
+
+      // Two pitched street tents angled slightly toward the center fire barrel
+      const tMat1 = new THREE.MeshStandardMaterial({ color: tentColors[idx % tentColors.length], roughness: 0.92 });
+      const tMat2 = new THREE.MeshStandardMaterial({ color: tentColors[(idx + 2) % tentColors.length], roughness: 0.92 });
+      this.materials.push(tMat1, tMat2);
+
+      const tent1 = new THREE.Mesh(tentGeo, tMat1);
+      tent1.position.set(-2.1, 0.56, -1.6);
+      tent1.rotation.y = 0.35;
+      tent1.castShadow = true;
+
+      const tent2 = new THREE.Mesh(tentGeo, tMat2);
+      tent2.position.set(2.1, 0.56, -1.5);
+      tent2.rotation.y = -0.45;
+      tent2.castShadow = true;
+
+      // Two worn mattresses laid outside the tents on cardboard sheets with blankets & pillows
+      const matOffsets: [number, number, number][] = [
+        [-2.2, 0.9, 0.22],
+        [2.25, 0.85, -0.3],
+      ];
+      matOffsets.forEach(([mx, mz, mr], mi) => {
+        const mg = new THREE.Group();
+        mg.position.set(mx, 0.02, mz);
+        mg.rotation.y = mr;
+        const card = new THREE.Mesh(cardGeo, cardboardMat);
+        card.position.y = 0.015;
+        const matt = new THREE.Mesh(matGeo, mattressMat);
+        matt.position.y = 0.1;
+        const blnk = new THREE.Mesh(blanketGeo, blanketMats[(idx + mi) % blanketMats.length]);
+        blnk.position.set(0, 0.2, 0.24);
+        const pil = new THREE.Mesh(pillowGeo, pillowMat);
+        pil.position.set(0, 0.21, -0.66);
+        mg.add(card, matt, blnk, pil);
+        g.add(mg);
+      });
+
+      // Flickering steel burn barrel in center of camp
+      const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+      barrel.position.set(0, 0.47, 0.2);
+      barrel.castShadow = true;
+      const fireMat = new THREE.MeshBasicMaterial({ color: 0xff6e1a });
+      this.materials.push(fireMat);
+      this.barrelFireMats.push(fireMat);
+      const fireCore = new THREE.Mesh(emberGeo, fireMat);
+      fireCore.position.set(0, 0.92, 0.2);
+
+      // Stacked cardboard/wooden crates & empty bottles beside barrel
+      const c1 = new THREE.Mesh(crateGeo, palette.woodMat);
+      c1.position.set(-0.95, 0.24, -0.35);
+      c1.rotation.y = 0.28;
+      const c2 = new THREE.Mesh(crateGeo, cardboardMat);
+      c2.position.set(0.95, 0.24, 0.72);
+      c2.rotation.y = -0.4;
+      const b1 = new THREE.Mesh(bottleGeo, bottleMat);
+      b1.position.set(-0.85, 0.6, -0.32);
+      const b2 = new THREE.Mesh(bottleGeo, bottleMat);
+      b2.position.set(0.6, 0.12, 0.85);
+      b2.rotation.z = Math.PI / 2;
+
+      g.add(tent1, tent2, barrel, fireCore, c1, c2, b1, b2);
+      this.group.add(g);
+
+      // Register warm campfire glow in pooled dynamic light pool (0 shader recompile!)
+      lightPool.registerLamp({
+        x: cx,
+        y: gy + 1.35,
+        z: cz,
+        baseIntensity: 22,
+        color: 0xff7b2c,
+        distance: 18,
+        flickerPhase: idx * 2.1,
+      });
+
+      collision.addCylinder(`hobo_barrel_${idx}`, cx, cz, 0.55, gy, gy + 1.3, 'exterior');
+    });
+  }
+
+  private buildTownFillProps(
+    gis: BranestiGIS,
+    palette: StylizedPalette,
+    collision: CollisionSystem
+  ): void {
+    // Fill wide empty roadside grass strips (e.g. DN3, Zona Liceelor, residential corners) with trees, bushes, dumpsters & utility boxes
+    const rng = new SeededRandom(94217);
+    const trunkCoords: { x: number; y: number; z: number; sc: number }[] = [];
+    const bushCoords: { x: number; y: number; z: number; sc: number }[] = [];
+    const dumpsterCoords: { x: number; y: number; z: number; rotY: number }[] = [];
+
+    for (const r of gis.roads) {
+      if (r.pts.length < 2) continue;
+      const isMain = r.cls === 'primary' || r.cls === 'secondary' || r.cls === 'tertiary';
+      if (!isMain && r.cls !== 'residential') continue;
+      const halfW = gis.getRoadWidth(r.cls) * 0.5;
+
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const [ax, az] = r.pts[i];
+        const [bx, bz] = r.pts[i + 1];
+        const segLen = Math.hypot(bx - ax, bz - az);
+        if (segLen < 8) continue;
+        const tx = (bx - ax) / segLen;
+        const tz = (bz - az) / segLen;
+        const nx = -tz;
+        const nz = tx;
+        const rotY = Math.atan2(tx, tz);
+
+        const step = isMain ? 16 : 22;
+        for (let d = 4; d < segLen - 4; d += step) {
+          for (const side of [-1, 1]) {
+            const distOut = halfW + rng.range(3.8, 8.5);
+            const px = ax + tx * d + nx * side * distOut;
+            const pz = az + tz * d + nz * side * distOut;
+            if (Math.abs(px) > 360 || Math.abs(pz) > 360) continue;
+            if (gis.isRoadOrRail(px, pz, 2.2) || gis.elevation.isPointInWater(px, pz)) continue;
+            if (gis.buildings.some((b) => Math.hypot(b.cx - px, b.cz - pz) < b.radius + 2.4)) continue;
+            const py = gis.elevation.getHeight(px, pz);
+            if (py < -0.8) continue;
+
+            const roll = rng.next();
+            if (roll < 0.42 && trunkCoords.length < 220) {
+              trunkCoords.push({ x: px, y: py, z: pz, sc: rng.range(0.85, 1.35) });
+            } else if (roll < 0.78 && bushCoords.length < 240) {
+              bushCoords.push({ x: px, y: py, z: pz, sc: rng.range(0.75, 1.4) });
+            } else if (roll < 0.88 && dumpsterCoords.length < 48) {
+              dumpsterCoords.push({ x: px, y: py, z: pz, rotY });
+            }
+          }
+        }
+      }
+    }
+
+    const dummy = new THREE.Object3D();
+    if (trunkCoords.length > 0) {
+      const tGeo = new THREE.CylinderGeometry(0.16, 0.24, 3.0, 6);
+      tGeo.translate(0, 1.5, 0);
+      const cGeo = new THREE.DodecahedronGeometry(1.55, 1);
+      cGeo.translate(0, 3.7, 0);
+      const tMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.95 });
+      const cMat = new THREE.MeshStandardMaterial({ color: 0x1e3623, roughness: 0.94 });
+      this.materials.push(tMat, cMat);
+      const tInst = new THREE.InstancedMesh(tGeo, tMat, trunkCoords.length);
+      const cInst = new THREE.InstancedMesh(cGeo, cMat, trunkCoords.length);
+      trunkCoords.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, (i * 1.3) % 6.28, 0);
+        dummy.scale.setScalar(p.sc);
+        dummy.updateMatrix();
+        tInst.setMatrixAt(i, dummy.matrix);
+        cInst.setMatrixAt(i, dummy.matrix);
+      });
+      tInst.instanceMatrix.needsUpdate = true;
+      cInst.instanceMatrix.needsUpdate = true;
+      this.group.add(tInst, cInst);
+      this.instancedMeshes.push(tInst, cInst);
+      this.geometries.push(tGeo, cGeo);
+    }
+
+    if (bushCoords.length > 0) {
+      const bGeo = new THREE.DodecahedronGeometry(0.78, 0);
+      bGeo.scale(1.25, 0.72, 1.15);
+      bGeo.translate(0, 0.45, 0);
+      const bMat = new THREE.MeshStandardMaterial({ color: 0x243f29, roughness: 0.95 });
+      this.materials.push(bMat);
+      const bInst = new THREE.InstancedMesh(bGeo, bMat, bushCoords.length);
+      bushCoords.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, (i * 2.1) % 6.28, 0);
+        dummy.scale.setScalar(p.sc);
+        dummy.updateMatrix();
+        bInst.setMatrixAt(i, dummy.matrix);
+      });
+      bInst.instanceMatrix.needsUpdate = true;
+      this.group.add(bInst);
+      this.instancedMeshes.push(bInst);
+      this.geometries.push(bGeo);
+    }
+
+    if (dumpsterCoords.length > 0) {
+      const dGeo = new THREE.BoxGeometry(1.5, 1.15, 0.95);
+      dGeo.translate(0, 0.58, 0);
+      const dMat = new THREE.MeshStandardMaterial({ color: 0x2b4536, roughness: 0.78, metalness: 0.3 });
+      this.materials.push(dMat);
+      const dInst = new THREE.InstancedMesh(dGeo, dMat, dumpsterCoords.length);
+      dumpsterCoords.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        dInst.setMatrixAt(i, dummy.matrix);
+        collision.addBox(`dumpster_${i}`, p.x - 0.85, p.x + 0.85, p.y, p.y + 1.3, p.z - 0.85, p.z + 0.85, 'exterior');
+      });
+      dInst.instanceMatrix.needsUpdate = true;
+      this.group.add(dInst);
+      this.instancedMeshes.push(dInst);
+      this.geometries.push(dGeo);
+    }
+    void palette;
+  }
+
   public update(timeSec: number): void {
     const blink = Math.sin(timeSec * 4.2) > 0.1;
     for (const m of this.hazardBeaconMats) {
       m.color.setHex(blink ? 0xff941a : 0x3b220a);
+    }
+    for (let i = 0; i < this.barrelFireMats.length; i++) {
+      const flick = Math.sin(timeSec * 14 + i * 2.3) * 0.5 + 0.5;
+      this.barrelFireMats[i].color.setHex(flick > 0.45 ? 0xff7b24 : 0xd93814);
     }
   }
 
@@ -641,7 +914,7 @@ function createLocalityEntryTexture(): THREE.CanvasTexture {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '700 44px Bahnschrift, "Segoe UI", sans-serif';
-    ctx.fillText(`JUDEȚUL ILFOV · ${RO.SIGNS.DN3_SHIELD}`, w / 2, 76);
+    ctx.fillText(`JUDETUL ILFOV · ${RO.SIGNS.DN3_SHIELD}`, w / 2, 76);
 
     ctx.fillStyle = '#141923';
     ctx.font = '800 92px Bahnschrift, "Segoe UI", sans-serif';

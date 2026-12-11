@@ -64,7 +64,7 @@ export class VaultUI {
         }
         const def = ITEM_DB[s.itemId];
         return `
-          <div class="inv-slot filled" data-dep-idx="${idx}" style="min-height:58px;cursor:pointer;" title="Click pentru a depozita în Seif">
+          <div class="inv-slot filled" data-dep-idx="${idx}" style="min-height:58px;cursor:pointer;" title="Click pentru a depozita in Seif">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               ${getItemSvgIcon(s.itemId, def.meshColor, 22)}
               <span class="inv-qty">×${s.count}</span>
@@ -81,7 +81,7 @@ export class VaultUI {
         }
         const def = ITEM_DB[s.itemId];
         return `
-          <div class="inv-slot filled" data-wd-idx="${idx}" style="min-height:58px;cursor:pointer;border-left:2px solid #52ff9a;" title="Click pentru a lua în Rucsac">
+          <div class="inv-slot filled" data-wd-idx="${idx}" style="min-height:58px;cursor:pointer;border-left:2px solid #52ff9a;" title="Click pentru a lua in Rucsac">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               ${getItemSvgIcon(s.itemId, def.meshColor, 22)}
               <span class="inv-qty">×${s.count}</span>
@@ -95,29 +95,29 @@ export class VaultUI {
       <div class="panel-card inv-shell" style="width:min(1040px,95vw);max-height:90vh;overflow-y:auto;">
         <div class="inv-header">
           <div>
-            <div class="inv-title">⌂ SEIF PERSONAL ACASĂ · ${this.currentCellTitle.toUpperCase()}</div>
-            <div class="inv-sub">CLICK PE ORICE OBIECT PENTRU TRANSFER INSTANT ÎNTRE RUCSAC ȘI SEIF (40 SLOTURI SIGURE)</div>
+            <div class="inv-title">⌂ SEIF PERSONAL ACASA · ${this.currentCellTitle.toUpperCase()}</div>
+            <div class="inv-sub">CLICK PE ORICE OBIECT PENTRU TRANSFER INSTANT INTRE RUCSAC SI SEIF (40 SLOTURI SIGURE)</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             ${
               isThisHome
                 ? `<span style="padding:6px 12px;border-radius:3px;background:rgba(82,255,154,0.16);border:1px solid #52ff9a;color:#7dffb0;font-family:var(--font-mono);font-size:11px;font-weight:800;">✓ ACEASTA ESTE CASA TA (HOME)</span>`
-                : `<button class="btn btn-primary" data-set-home>⌂ Setează această casă ca ACASĂ (HOME)</button>`
+                : `<button class="btn btn-primary" data-set-home>⌂ Seteaza aceasta casa ca ACASA (HOME)</button>`
             }
-            <button class="btn" data-vault-close>Închide [Esc]</button>
+            <button class="btn" data-vault-close>Inchide [Esc]</button>
           </div>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:16px;">
           <div>
             <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#e6c24c;margin-bottom:8px;">
-              RUCSACUL TĂU (${usedBp}/${this.inventory.maxSlots}) · CLICK = DEPOZITEAZĂ →
+              RUCSACUL TAU (${usedBp}/${this.inventory.maxSlots}) · CLICK = DEPOZITEAZA →
             </div>
             <div class="inv-grid" style="max-height:56vh;overflow-y:auto;padding-right:4px;">${bpSlots}</div>
           </div>
           <div>
             <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#6ad49a;margin-bottom:8px;">
-              ← SEIF PERSONAL ACASĂ (${usedVault}/${this.homeBase.maxVaultSlots}) · CLICK = IA ÎN RUCSAC
+              ← SEIF PERSONAL ACASA (${usedVault}/${this.homeBase.maxVaultSlots}) · CLICK = IA IN RUCSAC
             </div>
             <div class="inv-grid" style="grid-template-columns:repeat(5,1fr);max-height:56vh;overflow-y:auto;padding-right:4px;">${vaultSlots}</div>
           </div>

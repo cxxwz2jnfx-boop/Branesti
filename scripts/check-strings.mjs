@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const CEDILLA_REGEX = /[\u015E\u015F\u0162\u0163]/g; // S s T t
+const DIACRITIC_REGEX = /[\u0102\u0103\u00C2\u00E2\u00CE\u00EE\u0218\u0219\u021A\u021B\u015E\u015F\u0162\u0163]/g;
 
 // Obvious English UI phrases that should never leak into Romanian string values
 const FORBIDDEN_ENGLISH_PHRASES = [
@@ -54,10 +54,10 @@ for (const file of files) {
   const lines = content.split(/\r?\n/);
 
   lines.forEach((line, idx) => {
-    const cedillas = line.match(CEDILLA_REGEX);
-    if (cedillas) {
+    const found = line.match(DIACRITIC_REGEX);
+    if (found) {
       errors.push(
-        `${rel}:${idx + 1} — Found forbidden cedilla character(s) (${cedillas.join(', ')}). Use comma-below ș/ț (U+0219/U+021B).`
+        `${rel}:${idx + 1} - Found diacritic character(s) (${found.join(', ')}). Use plain ASCII Romanian without diacritics.`
       );
     }
   });
@@ -80,4 +80,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`check-strings OK (${files.length} files verified, 0 cedilla chars, 0 English UI leaks).`);
+console.log(`check-strings OK (${files.length} files verified, 0 diacritic chars, 0 English UI leaks).`);

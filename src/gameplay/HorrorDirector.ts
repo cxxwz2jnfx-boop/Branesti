@@ -92,7 +92,7 @@ export class HorrorDirector {
   public getAllActiveCreaturePositions(): { x: number; z: number; type: string }[] {
     const out: { x: number; z: number; type: string }[] = [];
     if (this.pandar.active) out.push({ x: this.pandar.position.x, z: this.pandar.position.z, type: 'Oliver Varga Leonard' });
-    for (const u of this.smilers.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Cei de Afară' });
+    for (const u of this.smilers.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Cei de Afara' });
     for (const u of this.revenants.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Strigoii' });
     for (const u of this.pricolici.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Pricolicii' });
     return out;
@@ -230,7 +230,7 @@ export class HorrorDirector {
       return {
         hit: true,
         killed,
-        targetName: 'Cei de Afară',
+        targetName: 'Cei de Afara',
         isBoss: false,
         hp: u.hp,
         maxHp: u.maxHp,
@@ -261,6 +261,58 @@ export class HorrorDirector {
       maxHp: u.maxHp,
       position: hitInfo.pos,
     };
+  }
+
+  /** Ramming ghosts & creatures at driving speed with Dacia Logan IF 07 BRN */
+  public applyVehicleRamming(carPos: THREE.Vector3, carSpeed: number): CreatureHitResult[] {
+    const absSpeed = Math.abs(carSpeed);
+    if (absSpeed < 3.6) return [];
+    const dmg = Math.round(75 + absSpeed * 7.5);
+    const hits: CreatureHitResult[] = [];
+    const hitRadius = 2.45;
+
+    if (this.pandar.active && Math.hypot(this.pandar.position.x - carPos.x, this.pandar.position.z - carPos.z) < hitRadius) {
+      const pos = this.pandar.position.clone();
+      const killed = this.pandar.takeDamage(dmg);
+      this.pandar.stun(2.5);
+      // Push Oliver aside so he doesn't re-hit every single frame
+      const awayX = (this.pandar.position.x - carPos.x) || 1;
+      const awayZ = (this.pandar.position.z - carPos.z) || 1;
+      const len = Math.hypot(awayX, awayZ) || 1;
+      this.pandar.position.x += (awayX / len) * 3.8;
+      this.pandar.position.z += (awayZ / len) * 3.8;
+      hits.push({
+        hit: true,
+        killed,
+        targetName: 'Oliver Varga Leonard',
+        isBoss: true,
+        hp: this.pandar.hp,
+        maxHp: this.pandar.maxHp,
+        position: pos,
+      });
+    }
+    for (const u of this.smilers.units) {
+      if (u.active && Math.hypot(u.position.x - carPos.x, u.position.z - carPos.z) < hitRadius) {
+        const pos = u.position.clone();
+        const killed = this.smilers.damageUnit(u, dmg);
+        hits.push({ hit: true, killed, targetName: 'Cei de Afara', isBoss: false, hp: u.hp, maxHp: u.maxHp, position: pos });
+      }
+    }
+    for (const u of this.revenants.units) {
+      if (u.active && Math.hypot(u.position.x - carPos.x, u.position.z - carPos.z) < hitRadius) {
+        const pos = u.position.clone();
+        const killed = this.revenants.damageUnit(u, dmg);
+        hits.push({ hit: true, killed, targetName: 'Strigoi', isBoss: false, hp: u.hp, maxHp: u.maxHp, position: pos });
+      }
+    }
+    for (const u of this.pricolici.units) {
+      if (u.active && Math.hypot(u.position.x - carPos.x, u.position.z - carPos.z) < hitRadius) {
+        const pos = u.position.clone();
+        const killed = this.pricolici.damageUnit(u, dmg);
+        hits.push({ hit: true, killed, targetName: 'Pricolici', isBoss: false, hp: u.hp, maxHp: u.maxHp, position: pos });
+      }
+    }
+    return hits;
   }
 
   /** Used by friendly Police backup squads to shoot & repel nearby monsters */
@@ -432,7 +484,7 @@ export class HorrorDirector {
       if (nearNight && !this.siegeActive && this.smilers.activeCount() > 0 && this.wards.getIntegrity(currentInteriorId) > 0) {
         this.siegeActive = true;
         this.siegeInteriorId = currentInteriorId;
-        this.bus.emit('siegeStarted', { interiorId: currentInteriorId, entityType: 'Cei de Afară' });
+        this.bus.emit('siegeStarted', { interiorId: currentInteriorId, entityType: 'Cei de Afara' });
         this.bus.emit('subtitle', { text: RO.HORROR_BEATS.SIEGE_START, duration: 5.0 });
       }
       if (this.siegeActive && this.siegeInteriorId === currentInteriorId) {
@@ -445,7 +497,7 @@ export class HorrorDirector {
         if (remaining <= 0) {
           this.siegeActive = false;
           this.bus.emit('subtitle', { text: RO.HORROR_BEATS.SIEGE_BREACH, duration: 5.0 });
-          ctx.damagePlayer(25, 'Asediu Casă Sigură');
+          ctx.damagePlayer(25, 'Asediu Casa Sigura');
         }
       }
     } else {

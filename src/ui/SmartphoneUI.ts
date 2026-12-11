@@ -62,8 +62,8 @@ export class SmartphoneUI {
       <div class="panel-card phone-card">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div style="display:flex;align-items:center;gap:14px;">
-            <div style="font-size:18px;font-weight:800;letter-spacing:0.12em;color:#ff9b3d;">TELEFON · BRĂNEȘTI</div>
-            <div class="phone-signal-bar" data-phone-signal style="color:#6ad49a;">▂▄▆█ 4G BRĂNEȘTI</div>
+            <div style="font-size:18px;font-weight:800;letter-spacing:0.12em;color:#ff9b3d;">TELEFON · BRANESTI</div>
+            <div class="phone-signal-bar" data-phone-signal style="color:#6ad49a;">▂▄▆█ 4G BRANESTI</div>
           </div>
           <button class="btn" data-phone-close>${RO.MENU.BACK} [Tab/Esc]</button>
         </div>
@@ -227,13 +227,13 @@ export class SmartphoneUI {
     // District watermarks for instant geographic orientation
     ctx.font = '800 11px Bahnschrift, "Segoe UI", sans-serif';
     ctx.fillStyle = 'rgba(130, 198, 152, 0.42)';
-    ctx.fillText('PĂDUREA PUSTNICU', 32, h - 26);
+    ctx.fillText('PADUREA PUSTNICU', 32, h - 26);
     ctx.fillStyle = 'rgba(116, 206, 232, 0.52)';
     const [lx, ly] = toPx(-310, 200);
     ctx.fillText('LACUL PUSTNICU', Math.max(16, lx - 48), ly);
     ctx.fillStyle = 'rgba(255, 178, 92, 0.65)';
     const [dx, dy] = toPx(-90, 20);
-    ctx.fillText('DN3 · BD. I. C. BRĂTIANU', dx - 40, dy - 14);
+    ctx.fillText('DN3 · BD. I. C. BRATIANU', dx - 40, dy - 14);
   }
 
   public open(
@@ -275,13 +275,13 @@ export class SmartphoneUI {
     const sigEl = this.root.querySelector('[data-phone-signal]') as HTMLElement | null;
     if (sigEl) {
       if (data.isBlackoutNight) {
-        sigEl.textContent = '✕ FĂRĂ SEMNAL · PANĂ DE CURENT';
+        sigEl.textContent = '✕ FARA SEMNAL · PANA DE CURENT';
         sigEl.style.color = '#ff5252';
       } else if (data.gpsScrambled) {
-        sigEl.textContent = '⚠ INTERFERENȚĂ OLIVER VARGA';
+        sigEl.textContent = '⚠ INTERFERENTA OLIVER VARGA';
         sigEl.style.color = '#ffd43b';
       } else {
-        sigEl.textContent = '▂▄▆█ 4G BRĂNEȘTI · SEMNAL ACTIV';
+        sigEl.textContent = '▂▄▆█ 4G BRANESTI · SEMNAL ACTIV';
         sigEl.style.color = '#6ad49a';
       }
     }
@@ -296,71 +296,71 @@ export class SmartphoneUI {
         ${
           noSig
             ? `<div style="padding:12px 14px;border-radius:3px;background:rgba(165,24,32,0.28);border:1px solid #ff5252;color:#ffd0d0;font-size:13px;margin-bottom:12px;font-weight:700;">
-                ⚡ PANĂ DE CURENT ÎN CARTIER! Releele GSM din Brănești sunt căzute — nu ai semnal să suni la 112 sau prieteni până la ora 06:00!
+                ⚡ PANA DE CURENT IN CARTIER! Releele GSM din Branesti sunt cazute — nu ai semnal sa suni la 112 sau prieteni pana la ora 06:00!
               </div>`
             : ''
         }
         ${
           wanted
             ? `<div style="padding:10px 14px;border-radius:3px;background:rgba(165,24,32,0.28);border:1px solid #ff5252;color:#ffd0d0;font-size:12.5px;margin-bottom:12px;">
-                🚨 EȘTI CĂUTAT DE POLIȚIE (${data.wantedDaysLeft ?? 1} zile rămase)! Poliția nu mai răspunde la 112 cât timp ești urmărit pentru furtul de arme!
+                🚨 ESTI CAUTAT DE POLITIE (${data.wantedDaysLeft ?? 1} zile ramase)! Politia nu mai raspunde la 112 cat timp esti urmarit pentru furtul de arme!
               </div>`
             : ''
         }
         <div style="display:flex;flex-direction:column;gap:10px;">
           <div class="phone-contact-card" style="border-left:3px solid #3b82ff;">
             <div>
-              <strong style="font-size:15px;color:#8cc2ff;">112 · POLIȚIA ROMÂNĂ (Alexandru Gogoașă &amp; Pitea Ariana)</strong>
-              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Cheamă un echipaj aliat chiar la poziția ta! Te apără de monștri cu foc de armă, aduce provizii și crește Încrederea Poliției (+15).</div>
+              <strong style="font-size:15px;color:#8cc2ff;">112 · POLITIA ROMANA (Alexandru Gogoasa &amp; Pitea Ariana)</strong>
+              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Cheama un echipaj aliat chiar la pozitia ta! Te apara de monstri cu foc de arma, aduce provizii si creste Increderea Politiei (+15).</div>
             </div>
             <button class="btn btn-primary" data-call="police_112" ${noSig || wanted || cd > 0 ? 'disabled' : ''}>
-              ${cd > 0 ? `Așteaptă ${cd}s` : '📞 Sună 112'}
+              ${cd > 0 ? `Asteapta ${cd}s` : '📞 Suna 112'}
             </button>
           </div>
 
           <div class="phone-contact-card" style="border-left:3px solid #f5c842;">
             <div>
-              <strong style="font-size:15px;color:#ffd43b;">Comisar-Șef Mihai Postolache · Încredere Poliție: ${tr.police}/60</strong>
-              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Raportează progresul sau cere Finalul Evacuării Oficiale cu Poliția (disponibil la 60 Încredere).</div>
+              <strong style="font-size:15px;color:#ffd43b;">Comisar-Sef Mihai Postolache · Incredere Politie: ${tr.police}/60</strong>
+              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Raporteaza progresul sau cere Finalul Evacuarii Oficiale cu Politia (disponibil la 60 Incredere).</div>
             </div>
             <div style="display:flex;gap:6px;">
-              <button class="btn" data-call="postolache" ${noSig || wanted ? 'disabled' : ''}>📞 Sună</button>
-              ${tr.police >= 60 && !wanted ? `<button class="btn btn-primary" data-end="police" ${noSig ? 'disabled' : ''}>★ Evacuare Poliție</button>` : ''}
+              <button class="btn" data-call="postolache" ${noSig || wanted ? 'disabled' : ''}>📞 Suna</button>
+              ${tr.police >= 60 && !wanted ? `<button class="btn btn-primary" data-end="police" ${noSig ? 'disabled' : ''}>★ Evacuare Politie</button>` : ''}
             </div>
           </div>
 
           <div class="phone-contact-card" style="border-left:3px solid #4ce8ff;">
             <div>
-              <strong style="font-size:15px;color:#74efff;">Tănăsescu David (104.7 FM) · Încredere Grup: ${tr.friends}/60</strong>
-              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Coordonează supraviețuitorii din Brănești și deblochează Finalul Evadării Grupului (la 60 Încredere).</div>
+              <strong style="font-size:15px;color:#74efff;">Tanasescu David (104.7 FM) · Incredere Grup: ${tr.friends}/60</strong>
+              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Coordoneaza supravietuitorii din Branesti si deblocheaza Finalul Evadarii Grupului (la 60 Incredere).</div>
             </div>
             <div style="display:flex;gap:6px;">
-              <button class="btn" data-call="david" ${noSig ? 'disabled' : ''}>📞 Sună</button>
+              <button class="btn" data-call="david" ${noSig ? 'disabled' : ''}>📞 Suna</button>
               ${tr.friends >= 60 ? `<button class="btn btn-primary" data-end="friends" ${noSig ? 'disabled' : ''}>★ Finalul Grupului</button>` : ''}
             </div>
           </div>
 
           <div class="phone-contact-card" style="border-left:3px solid #6ad49a;">
             <div>
-              <strong style="font-size:15px;color:#86efac;">Anton Teodor (Biserica Brănești) · Ritual Pustnicu: ${tr.ritual}/60</strong>
-              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Sfaturi contra Chioarei și Strigoilor. La 60 Încredere poți declanșa Finalul Curățării Pădurii!</div>
+              <strong style="font-size:15px;color:#86efac;">Anton Teodor (Biserica Branesti) · Ritual Pustnicu: ${tr.ritual}/60</strong>
+              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Sfaturi contra Chioarei si Strigoilor. La 60 Incredere poti declansa Finalul Curatarii Padurii!</div>
             </div>
             <div style="display:flex;gap:6px;">
-              <button class="btn" data-call="anton" ${noSig ? 'disabled' : ''}>📞 Sună</button>
+              <button class="btn" data-call="anton" ${noSig ? 'disabled' : ''}>📞 Suna</button>
               ${tr.ritual >= 60 ? `<button class="btn btn-primary" data-end="ritual" ${noSig ? 'disabled' : ''}>★ Finalul Ritualului</button>` : ''}
             </div>
           </div>
 
           <div class="phone-contact-card" style="border-left:3px solid #f06595;">
             <div>
-              <strong style="font-size:15px;color:#ff85b3;">Mircea Cimpoeaș · Ponturi &amp; Evenimente Speciale</strong>
-              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Îți spune unde găsești provizii, arme ascunse și când apar Anca și Chioara!</div>
+              <strong style="font-size:15px;color:#ff85b3;">Mircea Cimpoeas · Ponturi &amp; Evenimente Speciale</strong>
+              <div style="font-size:12px;color:#9eb0c4;margin-top:2px;">Iti spune unde gasesti provizii, arme ascunse si cand apar Anca si Chioara!</div>
             </div>
-            <button class="btn" data-call="mircea" ${noSig ? 'disabled' : ''}>📞 Sună</button>
+            <button class="btn" data-call="mircea" ${noSig ? 'disabled' : ''}>📞 Suna</button>
           </div>
         </div>
         <div style="margin-top:12px;font-size:12px;color:#9aa7b8;line-height:1.45;">
-          Sfat: Nu ești obligat să alegi un Final — poți continua supraviețuirea la nesfârșit (până la Ziua 100+) sau poți declanșa unul dintre cele 3 Finaluri din Telefon oricând dorești!
+          Sfat: Nu esti obligat sa alegi un Final — poti continua supravietuirea la nesfarsit (pana la Ziua 100+) sau poti declansa unul dintre cele 3 Finaluri din Telefon oricand doresti!
         </div>
       `;
 
@@ -387,10 +387,10 @@ export class SmartphoneUI {
         <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#c2d0e2;margin-top:8px;align-items:center;">
           <span>▲ <strong style="color:#7dffb0;">${RO.SMARTPHONE.LEGEND_PLAYER}</strong></span>
           <span>★ <strong style="color:#ffd43b;">Obiectiv Activ</strong></span>
-          <span>⌂ <strong style="color:#ffd43b;">Casă Sigură (Pat & Salvare)</strong></span>
+          <span>⌂ <strong style="color:#ffd43b;">Casa Sigura (Pat & Salvare)</strong></span>
           <span>● <strong style="color:#4ce8ff;">Prieteni / NPC</strong></span>
           <span>■ <strong style="color:#ff9b3d;">${RO.SMARTPHONE.LEGEND_CAR}</strong></span>
-          <span>● <strong style="color:#4c8bff;">Post Poliție</strong></span>
+          <span>● <strong style="color:#4c8bff;">Post Politie</strong></span>
           <span>○ <strong style="color:#c8d4e0;">${RO.SMARTPHONE.LEGEND_MANHOLE} (${data.manholes.filter((m) => m.revealedOnMap).length}/${data.manholes.length})</strong></span>
         </div>
       `;
@@ -498,7 +498,7 @@ export class SmartphoneUI {
       ctx.fillStyle = '#52ff9a';
       ctx.font = '900 10px Bahnschrift, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('ACASĂ', hx, hy - 11);
+      ctx.fillText('ACASA', hx, hy - 11);
       ctx.textAlign = 'left';
     }
 
@@ -515,11 +515,11 @@ export class SmartphoneUI {
 
     // 4. Clean non-overlapping Landmark Labels
     const labelMeta: Record<string, { text: string; dx: number; dy: number; align: CanvasTextAlign }> = {
-      parc: { text: 'PARCUL BRĂNEȘTI', dx: 8, dy: -8, align: 'left' },
+      parc: { text: 'PARCUL BRANESTI', dx: 8, dy: -8, align: 'left' },
       licee: { text: 'ZONA LICEELOR', dx: -8, dy: 14, align: 'right' },
       magazin: { text: 'MAGAZIN MIXT', dx: 8, dy: 13, align: 'left' },
-      primarie: { text: 'PRIMĂRIA', dx: -8, dy: -8, align: 'right' },
-      politie: { text: 'POST POLIȚIE', dx: 8, dy: -8, align: 'left' },
+      primarie: { text: 'PRIMARIA', dx: -8, dy: -8, align: 'right' },
+      politie: { text: 'POST POLITIE', dx: 8, dy: -8, align: 'left' },
       halta: { text: 'HALTA CFR', dx: 8, dy: 4, align: 'left' },
       pod: { text: 'POD PUSTNICU', dx: 8, dy: 12, align: 'left' },
       canton: { text: 'CANTON SILVIC', dx: -8, dy: -7, align: 'right' },
@@ -550,15 +550,15 @@ export class SmartphoneUI {
 
     // 5. Story Friend NPCs (glowing cyan dot + crisp non-overlapping dark pill badge)
     const npcOffsets: Record<string, { dx: number; dy: number }> = {
-      'Tănăsescu David': { dx: 4, dy: -17 },
+      'Tanasescu David': { dx: 4, dy: -17 },
       'Neagu Andrei': { dx: 26, dy: 22 },
       'Gherman David': { dx: -34, dy: 20 },
       'Abujohar Victor': { dx: 12, dy: -16 },
       'Manceriu Alex': { dx: -10, dy: 16 },
       'Chirea Radu': { dx: -16, dy: -13 },
       'Anton Teodor': { dx: 4, dy: -14 },
-      'Comisar-Șef Mihai': { dx: 24, dy: 18 },
-      'Mircea Cimpoeaș': { dx: -52, dy: -2 },
+      'Comisar-Sef Mihai': { dx: 24, dy: 18 },
+      'Mircea Cimpoeas': { dx: -52, dy: -2 },
     };
     ctx.font = '700 9.5px Bahnschrift, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
@@ -572,8 +572,8 @@ export class SmartphoneUI {
       ctx.beginPath();
       ctx.arc(px, py, 3.8, 0, Math.PI * 2);
       ctx.fill();
-      const shortName = npc.name.startsWith('Comisar-Șef')
-        ? 'Comisar-Șef Mihai'
+      const shortName = npc.name.startsWith('Comisar-Sef')
+        ? 'Comisar-Sef Mihai'
         : npc.name.split(' ').slice(0, 2).join(' ');
       const off = npcOffsets[shortName] ?? { dx: 0, dy: -13 };
       const tx = px + off.dx;
