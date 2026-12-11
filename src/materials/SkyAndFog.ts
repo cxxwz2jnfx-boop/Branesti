@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import { PALETTE } from '../config/Palette';
+
+/**
+ * Stylized sky dome (gradient, stars, moon disc, low drifting clouds) + synchronized scene FogExp2.
+ */
+export class SkyAndFog {
+  public readonly group = new THREE.Group();
+  public readonly domeMesh: THREE.Mesh;
+  public readonly moonMesh: THREE.Mesh;
+  public readonly uniforms: {
+    uTopColor: { value: THREE.Color };
+    uHorizonColor: { value: THREE.Color };
+    uStarIntensity: { value: number };
+    uTime: { value: number };
+    uCloudDensity: { value: number };
+    uMoonDir: { value: THREE.Vector3 };
+  };
+
+  private domeGeo: THREE.SphereGeometry;
+  private domeMat: THREE.ShaderMaterial;
+  private moonGeo: THREE.SphereGeometry;
+  private moonMat: THREE.MeshBasicMaterial;
+
+  constructor() {
+    this.group.name = 'SkyAndFog';
+
+    this.uniforms = {
+      uTopColor: { value: new THREE.Color(PALETTE.skyDayTop) },
+      uHorizonColor: { value: new THREE.Color(PALETTE.skyDayHorizon) },
+      uStarIntensity: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uCloudDensity: { value: 0.35 },
+      uMoonDir: { value: new THREE.Vector3(0.4, 0.55, 0.72).normalize() },
+    };
+
+    this.domeGeo = new THREE.SphereGeometry(2400, 32, 20);
+    this.domeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: this.uniforms,
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldDir;
+        void main() {
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        uniform float uStarIntensity;
+        uniform float uTime;
+        uniform float uCloudDensity;
+        uniform vec3 uMoonDir;
+        varying vec3 vWorldDir;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = clamp(dir.y, 0.0, 1.0);
+          vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.58));
+
+          // Heavy brooding storm-cloud ceiling (atmospheric overcast horror!)
+          float cloudMask = 0.0;
+          if (h > 0.02) {
+            vec2 uv = dir.xz / (h + 0.22) * 1.65 + vec2(uTime * 0.012, uTime * 0.005);
+            float c = noise(uv) * 0.6 + noise(uv * 2.3 + 3.7) * 0.4;
+            cloudMask = smoothstep(0.42 - uCloudDensity * 0.22, 0.82, c) * smoothstep(0.02, 0.24, h);
+            vec3 darkCloud = mix(uTopColor * 0.58, uHorizonColor * 0.92, 0.44);
+            col = mix(col, darkCloud, cloudMask * 0.68 * uCloudDensity);
+          }
+
+          // Eerie misty lunar halo glowing through midnight clouds
+          float moonDot = max(dot(dir, normalize(uMoonDir)), 0.0);
+          float moonGlow = pow(moonDot, 16.0) * 0.22 + pow(moonDot, 96.0) * 0.32;
+          col += vec3(0.62, 0.76, 0.95) * moonGlow * (1.0 - cloudMask * 0.45);
+
+          // Subtle sparse pinpoint stars, naturally veiled behind night clouds
+          if (uStarIntensity > 0.02 && h > 0.12) {
+            vec2 starUv = floor(dir.xz / (h + 0.18) * 155.0);
+            float s = hash21(starUv);
+            float twinkle = 0.65 + 0.35 * sin(uTime * 1.9 + s * 60.0);
+            float star = step(0.9978, s) * twinkle * smoothstep(0.12, 0.42, h) * (1.0 - cloudMask * 0.88);
+            col += vec3(0.76, 0.84, 0.96) * star * uStarIntensity * 0.62;
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    this.domeMesh = new THREE.Mesh(this.domeGeo, this.domeMat);
+    this.domeMesh.renderOrder = -10;
+    this.group.add(this.domeMesh);
+
+    this.moonGeo = new THREE.SphereGeometry(52, 16, 12);
+    this.moonMat = new THREE.MeshBasicMaterial({
+      color: 0xdce6f5,
+      fog: false,
+    });
+    this.moonMesh = new THREE.Mesh(this.moonGeo, this.moonMat);
+    this.group.add(this.moonMesh);
+  }
+
+  public update(
+    timeSec: number,
+    playerPos: THREE.Vector3,
+    topColor: THREE.Color,
+    horizonColor: THREE.Color,
+    starIntensity: number,
+    cloudDensity: number,
+    moonDir: THREE.Vector3
+  ): void {
+    this.group.position.set(playerPos.x, 0, playerPos.z);
+    this.uniforms.uTime.value = timeSec;
+    this.uniforms.uTopColor.value.copy(topColor);
+    this.uniforms.uHorizonColor.value.copy(horizonColor);
+    this.uniforms.uStarIntensity.value = starIntensity;
+    this.uniforms.uCloudDensity.value = cloudDensity;
+    this.uniforms.uMoonDir.value.copy(moonDir).normalize();
+
+    this.moonMesh.position.copy(moonDir).multiplyScalar(1900);
+    this.moonMesh.visible = moonDir.y > -0.05 && starIntensity > 0.05;
+  }
+
+  public dispose(): void {
+    this.domeGeo.dispose();
+    this.domeMat.dispose();
+    this.moonGeo.dispose();
+    this.moonMat.dispose();
+  }
+}

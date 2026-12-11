@@ -1,0 +1,65 @@
+{
+  "name": "branesti-zile-supravietuite",
+  "version": "1.0.0",
+  "description": "3D first-person survival-horror game set in Branesti, Ilfov County, Romania",
+  "author": "Tudor",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check:strings": "node scripts/check-strings.mjs",
+    "build": "npm run check:strings && npx tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "bake": "node scripts/bake-osm.mjs && node scripts/bake-elevation.mjs",
+    "app": "vite build && node scripts/launch-electron.mjs",
+    "build:desktop": "vite build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis dir"
+  },
+  "dependencies": {
+    "postprocessing": "6.36.6",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/three": "0.170.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  },
+  "build": {
+    "appId": "ro.branesti.zilesupravietuite",
+    "productName": "Branesti_Zile_Supravietuite",
+    "forceCodeSigning": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "dir"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "shortcutName": "Branesti - Zile Supravietuite",
+      "artifactName": "Instaleaza_Branesti_Setup.exe"
+    }
+  }
+}

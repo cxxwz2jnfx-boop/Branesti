@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Build output & desktop installers
+dist/
+release/
+Branesti.rar
+Instaleaza_Branesti_Setup.exe
+
+# Automated QA captures & reports
+qa/screenshots/
+qa/playtest_shots/
+qa/qa_results.json
+qa/playtest_report.json
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

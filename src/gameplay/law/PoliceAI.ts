@@ -1,0 +1,461 @@
+import * as THREE from 'three';
+import { CONSTANTS } from '../../config/Constants';
+import { RO } from '../../config/Strings_RO';
+import type { EventBus } from '../../core/EventBus';
+import type { BranestiGIS } from '../../gis/BranestiGIS';
+import type { SubjectRecognitionCandidate } from '../../player/HandheldCameraSystem';
+import { createHumanoidRig, type AnimatedHumanoid } from '../../world/HumanoidRig';
+import type { Perception } from '../Perception';
+import type { AlertSystem } from './AlertSystem';
+
+export interface OfficerUnit {
+  id: string;
+  displayName: string;
+  personality: 'skeptical_patrol' | 'strict_squad';
+  voiceKey?: 'gogoasa' | 'pitea';
+  askHelpCount: number;
+  isMascati: boolean;
+  rig: AnimatedHumanoid;
+  position: THREE.Vector3;
+  homePos: THREE.Vector3;
+  target: THREE.Vector3;
+  yaw: number;
+  active: boolean;
+  retreatUntil: number; // Threat Triangle fallback when creatures rush the patrol
+  spottedCooldown: number;
+  saluteCooldown: number;
+}
+
+/**
+ * Stylized Romanian Police Patrols & tactical squad Tactical Squads.
+ * - Sweeps DN3 and guards the West/East cordon checkpoints
+ * - Deploys fast tactical squad at Alert 3+ (with blinding tactical beams)
+ * - Implements the Threat Triangle: officers detect & engage nearby creatures with warning flares/shots and fall back,
+ *   leaving checkpoints unguarded so a clever player can slip through
+ */
+export class PoliceAI {
+  public readonly group = new THREE.Group();
+  public readonly officers: OfficerUnit[] = [];
+  public policeEnabled = true;
+  public anyOfficerSeesPlayer = false;
+  public checkpointDistractedUntil = 0;
+  public wantedUntilDay = 0;
+  public backupTimer = 0;
+  public backupOfficerId: string | null = null;
+  private backupTarget = new THREE.Vector3();
+  private backupAidDelivered = false;
+  private backupShotTimer = 0;
+
+  private gis: BranestiGIS;
+  private perception: Perception;
+  private alert: AlertSystem;
+  private bus: EventBus;
+  private flareCooldown = 0;
+
+  constructor(
+    gis: BranestiGIS,
+    dn3Waypoints: [number, number][],
+    perception: Perception,
+    alert: AlertSystem,
+    bus: EventBus
+  ) {
+    this.gis = gis;
+    void dn3Waypoints;
+    this.perception = perception;
+    this.alert = alert;
+    this.bus = bus;
+
+    const prim = gis.getLandmark('primarie');
+    const pol = gis.getLandmark('politie');
+    const cW = gis.getLandmark('cordon_vest');
+    const cE = gis.getLandmark('cordon_est');
+
+    // Smart Romanian Police System:
+    // - Agent Alexandru Gogoasa & Agent Pitea Ariana: skeptical friendly patrols you can talk to [E] to ask for help
+    // (they laugh & don't believe your ghost stories; they only arrest you if caught prying doors or Alert >= 2)
+    // - ONE strict zero-tolerance squad ("strict intervention squad") on DN3 Est that arrests on sight without asking
+    const patrolHomes: {
+      x: number;
+      z: number;
+      mascati: boolean;
+      personality: 'skeptical_patrol' | 'strict_squad';
+      voiceKey?: 'gogoasa' | 'pitea';
+      name: string;
+      femaleHair?: boolean;
+    }[] = [
+      {
+        x: pol.x - 9,
+        z: pol.z + 17,
+        mascati: false,
+        personality: 'skeptical_patrol',
+        voiceKey: 'gogoasa',
+        name: RO.LAW.OFFICERS.GOGOASA,
+      },
+      {
+        x: cW.x + 14,
+        z: cW.z + 2,
+        mascati: false,
+        personality: 'skeptical_patrol',
+        voiceKey: 'pitea',
+        name: RO.LAW.OFFICERS.PITEA,
+        femaleHair: true,
+      },
+      {
+        x: cE.x - 14,
+        z: cE.z - 2,
+        mascati: false,
+        personality: 'strict_squad',
+        name: RO.LAW.OFFICERS.STRICT_SQUAD,
+      },
+      {
+        x: pol.x + 6,
+        z: pol.z + 18,
+        mascati: true,
+        personality: 'strict_squad',
+        name: RO.LAW.OFFICERS.MASCATI,
+      },
+      {
+        x: prim.x + 15,
+        z: prim.z + 22,
+        mascati: true,
+        personality: 'strict_squad',
+        name: RO.LAW.OFFICERS.MASCATI,
+      },
+    ];
+
+    patrolHomes.forEach((h, i) => {
+      const rig = createHumanoidRig(
+        h.mascati || h.personality === 'strict_squad' ? 'mascati' : 'police',
+        h.femaleHair
+          ? { jacketColor: 0x162542, pantsColor: 0x111a2e, hairStyle: 'ponytail', bodyBuild: 'slim', hatColor: 0x2b1c15 }
+          : undefined
+      );
+      const y = gis.elevation.getWalkableHeight(h.x, h.z);
+      rig.root.position.set(h.x, y, h.z);
+      rig.root.visible = !h.mascati;
+      this.group.add(rig.root);
+      this.officers.push({
+        id: h.mascati ? `mascati_${i}` : `police_${i}`,
+        displayName: h.name,
+        personality: h.personality,
+        voiceKey: h.voiceKey,
+        askHelpCount: 0,
+        isMascati: h.mascati,
+        rig,
+        position: new THREE.Vector3(h.x, y, h.z),
+        homePos: new THREE.Vector3(h.x, y, h.z),
+        target: new THREE.Vector3(h.x, y, h.z),
+        yaw: 0,
+        active: !h.mascati,
+        retreatUntil: 0,
+        spottedCooldown: 0,
+        saluteCooldown: 0,
+      });
+    });
+  }
+
+  public isWanted(currentDay: number): boolean {
+    return this.wantedUntilDay >= currentDay && this.wantedUntilDay > 0;
+  }
+
+  public getWantedDaysLeft(currentDay: number): number {
+    if (!this.isWanted(currentDay)) return 0;
+    return Math.max(1, this.wantedUntilDay - currentDay + 1);
+  }
+
+  public setWantedForDays(currentDay: number, days = 3): void {
+    this.wantedUntilDay = currentDay + Math.max(1, days) - 1;
+    this.backupTimer = 0;
+    this.backupOfficerId = null;
+    this.alert.setAlert(85);
+    this.bus.emit('sfxTrigger', { id: 'armory_alarm', volume: 0.9 });
+    this.bus.emit('toast', {
+      text: `⚠ EȘTI CĂUTAT DE POLIȚIE (${days} ZILE)! Ai furat din Rastelul Postului — Poliția și Mascații te vânează!`,
+      kind: 'danger',
+    });
+    this.bus.emit('subtitle', {
+      text: 'Comisar-Șef Mihai Postolache: „TOATE ECHIPAJELE! Ne-a spart rastelul de arme! Alexandru Gogoașă, Pitea Ariana, Mascații — prindeți-l, cod roșu 3 zile!”',
+      duration: 7.5,
+    });
+  }
+
+  public dispatchBackupTo(playerPos: THREE.Vector3): OfficerUnit | null {
+    const off = this.officers.find((o) => !o.isMascati && o.voiceKey === 'gogoasa') ?? this.officers[0];
+    if (!off) return null;
+    off.active = true;
+    off.rig.root.visible = true;
+    const dist = Math.hypot(off.position.x - playerPos.x, off.position.z - playerPos.z);
+    // If officer is far away across town, bring patrol closer down the road so backup arrives quickly (~5s)
+    if (dist > 40) {
+      const ang = Math.atan2(off.position.z - playerPos.z, off.position.x - playerPos.x);
+      const sx = Math.max(-360, Math.min(360, playerPos.x + Math.cos(ang) * 26));
+      const sz = Math.max(-360, Math.min(360, playerPos.z + Math.sin(ang) * 26));
+      off.position.set(sx, this.gis.elevation.getWalkableHeight(sx, sz), sz);
+      off.rig.root.position.copy(off.position);
+    }
+    this.backupOfficerId = off.id;
+    this.backupTimer = 45;
+    this.backupTarget.copy(playerPos);
+    this.backupAidDelivered = false;
+    this.backupShotTimer = 0.5;
+    this.bus.emit('sfxTrigger', { id: 'siren_distant', volume: 0.55 });
+    this.bus.emit('subtitle', {
+      text: `${off.displayName}: „Recepționat 112! Venim acum la poziția ta cu întăriri și muniție — rezistă câteva secunde!”`,
+      duration: 5.5,
+    });
+    return off;
+  }
+
+  public findAskableOfficer(x: number, z: number, maxDist: number, currentDay = 1): OfficerUnit | null {
+    if (this.isWanted(currentDay)) return null;
+    let best: OfficerUnit | null = null;
+    let bestD = maxDist;
+    for (const o of this.officers) {
+      if (!o.active || o.isMascati) continue;
+      const d = Math.hypot(o.position.x - x, o.position.z - z);
+      if (d < bestD) {
+        bestD = d;
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  public askOfficerForHelp(o: OfficerUnit, playerPos: THREE.Vector3): void {
+    const key = o.voiceKey ?? 'gogoasa';
+    const lines = [
+      `${o.displayName}: „Suntem de partea ta! Dacă apar monștrii sau Oliver Varga Leonard, sună imediat la 112 din Telefon [T / Tab] și venim direct la tine cu foc de acoperire!”`,
+      ...RO.LAW.ASK_HELP_LINES[key],
+    ];
+    const line = lines[o.askHelpCount % lines.length];
+    o.askHelpCount++;
+    o.yaw = Math.atan2(playerPos.x - o.position.x, playerPos.z - o.position.z);
+    o.rig.root.rotation.y = o.yaw;
+    this.bus.emit('subtitle', { text: line, duration: 7.0 });
+    this.bus.emit('sfxTrigger', { id: 'radio_click', volume: 0.7 });
+  }
+
+  public replenishMorningShift(): void {
+    for (const o of this.officers) {
+      o.retreatUntil = 0;
+      o.position.copy(o.homePos);
+      o.target.copy(o.homePos);
+      o.active = !o.isMascati;
+      o.rig.root.visible = o.active;
+    }
+    this.bus.emit('toast', { text: RO.LAW.MORNING_SHIFT, kind: 'info' });
+  }
+
+  public collectCameraCandidates(out: SubjectRecognitionCandidate[]): void {
+    for (const o of this.officers) {
+      if (!o.active) continue;
+      out.push({
+        kind: 'police',
+        id: o.id,
+        labelRo: `${RO.CAMERA.SUBJECTS.POLICE} (${o.displayName})`,
+        position: o.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
+        maxDist: 65,
+      });
+    }
+  }
+
+  public update(ctx: {
+    dt: number;
+    timeSec: number;
+    currentDay?: number;
+    isCurfew: boolean;
+    isNight: boolean;
+    isFoggy: boolean;
+    playerPos: THREE.Vector3;
+    playerLayer: 'exterior' | 'interior' | 'sewer';
+    playerHiddenFromPolice: boolean;
+    playerHasVipPass?: boolean;
+    smokeBlindedPos?: { x: number; z: number; radius: number } | null;
+    playerFlashlightOn: boolean;
+    rangeScale: number;
+    activeCreatures: { x: number; z: number; type: string }[];
+    onCatchPlayer: (officerName?: string) => void;
+    onDamageCreaturesNear?: (x: number, z: number, radius: number, dmg: number) => number;
+    onBackupDeliverAid?: (officerName: string) => void;
+    cinematicFreeze?: boolean;
+  }): void {
+    this.anyOfficerSeesPlayer = false;
+    if (!this.policeEnabled || ctx.cinematicFreeze) {
+      for (const o of this.officers) o.rig.root.visible = false;
+      return;
+    }
+
+    const day = ctx.currentDay ?? 1;
+    const wanted = this.isWanted(day);
+    const tier = wanted ? 3 : this.alert.tier;
+    const nowWall = performance.now() / 1000;
+    this.flareCooldown = Math.max(0, this.flareCooldown - ctx.dt);
+    if (this.backupTimer > 0) {
+      this.backupTimer = Math.max(0, this.backupTimer - ctx.dt);
+      this.backupTarget.copy(ctx.playerPos);
+      if (this.backupTimer <= 0) this.backupOfficerId = null;
+    }
+    this.backupShotTimer = Math.max(0, this.backupShotTimer - ctx.dt);
+
+    for (let i = 0; i < this.officers.length; i++) {
+      const o = this.officers[i];
+      // Activate tactical squad tactical squads whenever Wanted (3-day armory heist) or Alert 3+
+      if (o.isMascati) {
+        if ((wanted || tier >= 3) && !o.active) {
+          o.active = true;
+          const spawnAng = i * 2.4;
+          const sx = Math.max(-375, Math.min(375, ctx.playerPos.x + Math.cos(spawnAng) * 34));
+          const sz = Math.max(-375, Math.min(375, ctx.playerPos.z + Math.sin(spawnAng) * 34));
+          o.position.set(sx, this.gis.elevation.getWalkableHeight(sx, sz), sz);
+        } else if (!wanted && tier < 2 && o.active) {
+          o.active = false;
+        }
+      } else {
+        o.active = true;
+      }
+
+      o.rig.root.visible = o.active;
+      if (!o.active) continue;
+
+      o.spottedCooldown = Math.max(0, o.spottedCooldown - ctx.dt);
+      o.saluteCooldown = Math.max(0, o.saluteCooldown - ctx.dt);
+
+      // 1. ALLIED PROTECTION: Officers engage & shoot nearby nocturnal creatures
+      let creatureThreat: { x: number; z: number; type: string } | null = null;
+      for (const cr of ctx.activeCreatures) {
+        if (Math.hypot(cr.x - o.position.x, cr.z - o.position.z) < 28) {
+          creatureThreat = cr;
+          break;
+        }
+      }
+      if (creatureThreat && this.backupShotTimer <= 0) {
+        this.backupShotTimer = 1.65;
+        ctx.onDamageCreaturesNear?.(o.position.x, o.position.z, 30, 52);
+        this.bus.emit('sfxTrigger', { id: 'gun_pistol', x: o.position.x, y: o.position.y + 1.5, z: o.position.z, volume: 0.72 });
+        if (this.flareCooldown <= 0) {
+          this.flareCooldown = 14;
+          this.bus.emit('policeEngagedCreature', {
+            x: o.position.x,
+            z: o.position.z,
+            creatureType: creatureThreat.type,
+          });
+          this.bus.emit('subtitle', {
+            text: `${o.displayName}: „Foc de acoperire asupra monstrului! Stai în spatele nostru!”`,
+            duration: 4.5,
+          });
+        }
+      }
+
+      let speed = o.isMascati ? 5.1 : 2.7;
+      const distHome = Math.hypot(o.position.x - o.homePos.x, o.position.z - o.homePos.z);
+      const isActiveBackup = !wanted && this.backupTimer > 0 && this.backupOfficerId === o.id;
+
+      if (isActiveBackup && ctx.playerLayer === 'exterior') {
+        const distPlayer = Math.hypot(o.position.x - ctx.playerPos.x, o.position.z - ctx.playerPos.z);
+        o.target.copy(this.backupTarget);
+        speed = distPlayer > 5.0 ? 5.8 : 0;
+        if (distPlayer <= 6.5 && !this.backupAidDelivered) {
+          this.backupAidDelivered = true;
+          ctx.onBackupDeliverAid?.(o.displayName);
+        }
+      } else if (!wanted) {
+        // FRIENDLY POLICE MODE: Officers are your allies They patrol calmly, greet you & protect you from monsters
+        const distPlayer = Math.hypot(o.position.x - ctx.playerPos.x, o.position.z - ctx.playerPos.z);
+        if (ctx.playerLayer === 'exterior' && distPlayer < 10 && o.saluteCooldown <= 0) {
+          o.saluteCooldown = 36;
+          this.bus.emit('subtitle', {
+            text: `${o.displayName}: „Salut! Ești în siguranță lângă patrula noastră. Dacă ai probleme pe străzi, sună 112 [T]!”`,
+            duration: 4.2,
+          });
+        }
+        if (distHome > 20 || Math.hypot(o.target.x - o.position.x, o.target.z - o.position.z) < 2.5) {
+          const beatAng = ctx.timeSec * 0.14 + i * 2.1;
+          o.target.set(o.homePos.x + Math.cos(beatAng) * 10, o.homePos.y, o.homePos.z + Math.sin(beatAng) * 6);
+        }
+      } else if (ctx.playerLayer === 'exterior') {
+        // 3-DAY WANTED MANHUNT MODE (Player stole weapons from Police Station Armory):
+        // Persistent, tough pursuit by all officers & tactical squad - NOT easy to shake
+        const distPlayer = Math.hypot(o.position.x - ctx.playerPos.x, o.position.z - ctx.playerPos.z);
+        const blindedBySmoke =
+          ctx.smokeBlindedPos != null &&
+          Math.hypot(o.position.x - ctx.smokeBlindedPos.x, o.position.z - ctx.smokeBlindedPos.z) < ctx.smokeBlindedPos.radius;
+
+        const seesPlayer =
+          !blindedBySmoke &&
+          (distPlayer < 48 ||
+            this.perception.canSeeTarget(
+              o.position.x,
+              o.position.z,
+              o.yaw,
+              ctx.playerPos.x,
+              ctx.playerPos.z,
+              {
+                isNight: ctx.isNight,
+                isFoggy: ctx.isFoggy,
+                targetFlashlightOn: ctx.playerFlashlightOn,
+                targetHidden: ctx.playerHiddenFromPolice,
+                rangeScale: ctx.rangeScale * 1.45,
+              }
+            ));
+
+        if (seesPlayer) {
+          this.anyOfficerSeesPlayer = true;
+          this.alert.reportPoliceSight();
+          this.alert.setAlert(Math.max(this.alert.value, 85));
+          if (o.spottedCooldown <= 0) {
+            o.spottedCooldown = 9.0;
+            this.bus.emit('subtitle', {
+              text: `${o.displayName}: „E HOȚUL DE ARME! CĂUTAT 3 ZILE — STAI PE LOC, NU SCAPI!”`,
+              duration: 4.0,
+            });
+          }
+          o.target.copy(ctx.playerPos);
+          speed = o.isMascati ? 5.65 : 4.85;
+        } else {
+          // Even when out of sight, Wanted patrols actively converge toward the player's district
+          if (Math.hypot(o.target.x - o.position.x, o.target.z - o.position.z) < 4.5 || distPlayer > 68) {
+            const offsetAng = ctx.timeSec * 0.35 + i * 1.8;
+            o.target.set(
+              ctx.playerPos.x + Math.cos(offsetAng) * 26,
+              ctx.playerPos.y,
+              ctx.playerPos.z + Math.sin(offsetAng) * 26
+            );
+          }
+          speed = o.isMascati ? 4.6 : 3.9;
+        }
+
+        if (!blindedBySmoke && distPlayer < 2.35 && !ctx.playerHiddenFromPolice) {
+          ctx.onCatchPlayer(o.displayName);
+          return;
+        }
+      }
+
+      const dx = o.target.x - o.position.x;
+      const dz = o.target.z - o.position.z;
+      const d = Math.hypot(dx, dz);
+      let moved = 0;
+      if (d > 1.0) {
+        o.yaw = Math.atan2(dx, dz);
+        const step = Math.min(d, speed * ctx.dt);
+        const nx = o.position.x + (dx / d) * step;
+        const nz = o.position.z + (dz / d) * step;
+        const ny = this.gis.elevation.getWalkableHeight(nx, nz);
+        if (ny >= CONSTANTS.WORLD.DEEP_WATER_BLOCK_Y) {
+          o.position.set(nx, ny, nz);
+          moved = speed;
+        }
+      }
+
+      o.rig.root.position.copy(o.position);
+      o.rig.root.rotation.y = o.yaw;
+      if (o.rig.flashlightBeam) {
+        o.rig.flashlightBeam.visible = ctx.isNight || ctx.isFoggy;
+      }
+      o.rig.animate(ctx.timeSec + i, moved, false);
+    }
+  }
+
+  public dispose(): void {
+    for (const o of this.officers) o.rig.dispose();
+  }
+}

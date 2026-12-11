@@ -1,0 +1,267 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import { computeCordonLevel, computeDread, isRupturaDay } from '../src/config/Constants';
+import { EventBus } from '../src/core/EventBus';
+import { SaveManager, sanitizePhotoFilename, type SaveFileV2 } from '../src/core/SaveManager';
+import { DossierManager } from '../src/gameplay/DossierManager';
+import { AlertSystem } from '../src/gameplay/law/AlertSystem';
+import { StrikeSystem } from '../src/gameplay/law/StrikeSystem';
+import bakedElevation from '../src/gis/data/elevation.baked.json';
+import { ElevationModel, type BakedElevationData } from '../src/gis/ElevationModel';
+import { CRAFTING_RECIPES, CraftingSystem } from '../src/items/CraftingSystem';
+import { WardSystem } from '../src/items/WardSystem';
+import { InventorySystem } from '../src/player/InventorySystem';
+import { VitalsSystem } from '../src/player/VitalsSystem';
+import { SurvivalClock } from '../src/time/SurvivalClock';
+
+describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
+  it('returns finite non-NaN elevations across a 100x100 dense grid and extreme inputs', () => {
+    const model = new ElevationModel(bakedElevation as unknown as BakedElevationData, [
+      [
+        [-380, 180],
+        [-310, 180],
+        [-310, 340],
+        [-380, 340],
+      ],
+    ]);
+
+    let nanCount = 0;
+    let minH = Infinity;
+    let maxH = -Infinity;
+    for (let iz = 0; iz < 100; iz++) {
+      const z = -460 + (iz / 99) * 920;
+      for (let ix = 0; ix < 100; ix++) {
+        const x = -460 + (ix / 99) * 920;
+        const h = model.getHeight(x, z);
+        if (!Number.isFinite(h)) nanCount++;
+        if (h < minH) minH = h;
+        if (h > maxH) maxH = h;
+      }
+    }
+
+    expect(nanCount).toBe(0);
+    expect(minH).toBeGreaterThanOrEqual(-4.1);
+    expect(maxH).toBeLessThanOrEqual(6.1);
+
+    // Out-of-bounds & NaN safety
+    expect(Number.isFinite(model.getHeight(999999, -999999))).toBe(true);
+    expect(Number.isFinite(model.getHeight(Number.NaN, 10))).toBe(true);
+
+    // Bridge deck raises walkable height over lake bed
+    const lakeBed = model.getHeight(-345, 260);
+    expect(lakeBed).toBeLessThan(-1.6);
+    model.registerBridge({ x: -345, z: 260, halfW: 2, halfL: 28, rotY: 0, deckY: 0.5 });
+    expect(model.getWalkableHeight(-345, 260)).toBeGreaterThan(0.4);
+  });
+});
+
+describe('SurvivalClock (Day rollover, Ruptura at 8/15/22, CL math)', () => {
+  it('computes Cordon Level, Ruptura schedule, and Dread accurately', () => {
+    expect(computeCordonLevel(1)).toBe(1);
+    expect(computeCordonLevel(7)).toBe(1);
+    expect(computeCordonLevel(8)).toBe(2);
+    expect(computeCordonLevel(15)).toBe(3);
+    expect(computeCordonLevel(22)).toBe(4);
+    expect(computeCordonLevel(29)).toBe(5);
+    expect(computeCordonLevel(36)).toBe(6);
+    expect(computeCordonLevel(99)).toBe(6);
+
+    expect(isRupturaDay(7)).toBe(false);
+    expect(isRupturaDay(8)).toBe(true);
+    expect(isRupturaDay(14)).toBe(false);
+    expect(isRupturaDay(15)).toBe(true);
+    expect(isRupturaDay(22)).toBe(true);
+
+    expect(computeDread(1, 0)).toBeCloseTo(0.1, 4);
+    expect(computeDread(6, 50)).toBe(1.0);
+  });
+
+  it('rolls days at 00:00, fires rupturaDue on Day 8/15/22, and counts survived nights at 06:00', () => {
+    const bus = new EventBus();
+    const clock = new SurvivalClock(bus);
+    const rupturaDays: number[] = [];
+    bus.on('rupturaDue', (ev) => rupturaDays.push(ev.day));
+
+    // Advance 21 full in-game days starting from Day 1 16:00
+    clock.advanceHours(24 * 21 + 10, true);
+    expect(clock.day).toBe(23);
+    expect(clock.nightsSurvived).toBeGreaterThanOrEqual(21);
+    expect(rupturaDays).toEqual([8, 15, 22]);
+  });
+});
+
+describe('VitalsSystem (Hunger, Sanity, Fainting, Death)', () => {
+  it('drains hunger, starves health at 0, faints at 0 sanity, and dies at 0 health', () => {
+    const bus = new EventBus();
+    const vitals = new VitalsSystem(bus);
+    let fainted = false;
+    let died = false;
+    bus.on('playerFainted', () => {
+      fainted = true;
+    });
+    bus.on('playerDied', () => {
+      died = true;
+    });
+
+    // Hunger drain over 10 in-game hours
+    vitals.update(1, 10, {
+      sprinting: false,
+      inPitchDarkOutdoorsAtNight: false,
+      nearCreatureWithin15m: false,
+      inLitWardedInterior: false,
+      radioOn: false,
+    });
+    expect(vitals.hunger).toBeCloseTo(86, 1);
+
+    // Sanity drop to 0 triggers faint (-15 health, sanity resets to 30)
+    vitals.sanity = 1;
+    vitals.update(2, 0.01, {
+      sprinting: false,
+      inPitchDarkOutdoorsAtNight: true,
+      nearCreatureWithin15m: true,
+      inLitWardedInterior: false,
+      radioOn: false,
+    });
+    expect(fainted).toBe(true);
+    expect(vitals.health).toBe(85);
+    expect(vitals.sanity).toBe(30);
+
+    // Lethal damage triggers playerDied
+    vitals.damage(90, 'Pândarul');
+    expect(vitals.health).toBe(0);
+    expect(died).toBe(true);
+  });
+});
+
+describe('AlertSystem & StrikeSystem', () => {
+  it('tracks all 5 alert tiers and decays after 25 s out of police LOS', () => {
+    const bus = new EventBus();
+    const alert = new AlertSystem(bus);
+    expect(alert.tier).toBe(0);
+
+    alert.addHeat(20);
+    expect(alert.tier).toBe(1);
+    alert.addHeat(25);
+    expect(alert.tier).toBe(2);
+    alert.addHeat(25);
+    expect(alert.tier).toBe(3);
+    alert.addHeat(25);
+    expect(alert.tier).toBe(4);
+
+    // Should NOT decay while timeOutOfSight < 25 s
+    alert.update(10, false);
+    expect(alert.value).toBe(95);
+
+    // After 25 s, decays at 1.5/s
+    alert.update(15, false);
+    alert.update(10, false);
+    expect(alert.value).toBeCloseTo(80, 1);
+  });
+
+  it('decays strikes after 5 arrest-free survived days and ends run on 3rd strike', () => {
+    const bus = new EventBus();
+    const strikes = new StrikeSystem(bus);
+    expect(strikes.addStrike()).toEqual({ strikes: 1, runOver: false });
+    for (let i = 0; i < 5; i++) strikes.onDawnSurvived();
+    expect(strikes.strikes).toBe(0);
+
+    strikes.addStrike();
+    strikes.addStrike();
+    expect(strikes.addStrike()).toEqual({ strikes: 3, runOver: true });
+  });
+});
+
+describe('WardSystem, Crafting & Dossier', () => {
+  it('applies wards, decays nightly (25% faster at CL5), and triggers breach at 0%', () => {
+    const bus = new EventBus();
+    const wards = new WardSystem(bus, ['house_1']);
+    let breached = false;
+    bus.on('siegeBreached', () => {
+      breached = true;
+    });
+
+    wards.applyWard('house_1', 35);
+    expect(wards.getIntegrity('house_1')).toBe(70);
+
+    wards.applyNightlyDecay(1);
+    expect(wards.getIntegrity('house_1')).toBe(58);
+
+    wards.applyNightlyDecay(5);
+    expect(wards.getIntegrity('house_1')).toBe(43);
+
+    wards.drainDuringSiege('house_1', 20);
+    expect(wards.getIntegrity('house_1')).toBe(0);
+    expect(breached).toBe(true);
+  });
+
+  it('crafts 2-ingredient recipes and unlocks manholes on Clue 7', () => {
+    const bus = new EventBus();
+    const inv = new InventorySystem(bus);
+    const craft = new CraftingSystem();
+    inv.addItem('sare', 1);
+    inv.addItem('apa_sfintita', 1);
+    const saltRecipe = CRAFTING_RECIPES.find((r) => r.result === 'sare_sfintita')!;
+    expect(craft.canCraft(saltRecipe, inv)).toBe(true);
+    expect(craft.craft(saltRecipe, inv)).toBe(true);
+    expect(inv.hasItem('sare_sfintita')).toBe(true);
+
+    let manholesUnlocked = false;
+    const dossier = new DossierManager(bus, () => {
+      manholesUnlocked = true;
+    });
+    dossier.collect('clue_7');
+    expect(manholesUnlocked).toBe(true);
+    dossier.giveAll();
+    expect(dossier.hasAll()).toBe(true);
+  });
+});
+
+describe('SaveManager round-trip & Desktop photo filename sanitization', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => store.set(k, v),
+          removeItem: (k: string) => store.delete(k),
+        },
+      },
+      configurable: true,
+    });
+  });
+
+  it('saves and loads SaveFileV2 cleanly', () => {
+    const mgr = new SaveManager();
+    const sample: SaveFileV2 = {
+      version: 2,
+      savedAt: 1730000000000,
+      mode: 'infinite',
+      difficulty: 'normal',
+      seed: 12345,
+      clock: { day: 4, hour: 22.5, nightsSurvived: 3, cordonLevel: 1, phase: 'NOAPTE' },
+      player: { x: -540, y: 1.2, z: 75, yaw: 0.4, flashlightBattery: 72, cameraBattery: 88 },
+      vitals: { health: 90, sanity: 75, hunger: 64, stamina: 100, hallucinationClearTimer: 0, dead: false },
+      inventory: { backpack: [{ itemId: 'baterie_aa', count: 2 }], quickSlots: ['baterie_aa', null, null, null, null, null], confiscated: [] },
+      vehicle: { x: -535, y: 1.2, z: 88, rotY: 1.2, fuel: 42, stalled: false, headlightsOn: false, radioOn: false },
+      wards: { canton_silvic: 85 },
+      dossier: { clues: ['clue_1', 'clue_2'], hasPandarPhoto: true },
+      strikes: { strikes: 1, daysSinceLastArrest: 2 },
+    };
+
+    expect(mgr.save(sample)).toBe(true);
+    expect(mgr.hasSave()).toBe(true);
+    const loaded = mgr.load();
+    expect(loaded).not.toBeNull();
+    expect(loaded!.clock.day).toBe(4);
+    expect(loaded!.dossier.hasPandarPhoto).toBe(true);
+    expect(loaded!.strikes.strikes).toBe(1);
+  });
+
+  it('strictly sanitizes Desktop photo filenames against path traversal and bad extensions', () => {
+    expect(sanitizePhotoFilename('../../Windows/System32/evil.exe')).toBe('evil.exe.png');
+    expect(sanitizePhotoFilename('Brănești Poza #1!?.png')).toMatch(/^[A-Za-z0-9._-]+\.png$/);
+    expect(sanitizePhotoFilename('...hidden')).toBe('hidden.png');
+    expect(sanitizePhotoFilename('Branesti_Z1_1930.png')).toBe('Branesti_Z1_1930.png');
+    expect(sanitizePhotoFilename('a/b\\c/photo')).toBe('photo.png');
+  });
+});

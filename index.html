@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <title>Brănești: Zile Supraviețuite — Dosarul Pustnicu</title>
+  </head>
+  <body>
+    <div id="game-root">
+      <canvas id="game-canvas"></canvas>
+      <div id="ui-layer"></div>
+      <div id="loading-screen" class="loading-screen">
+        <div class="loading-inner">
+          <div class="loading-kicker">ILFOV · CARANTINĂ ACTIVĂ</div>
+          <h1 class="loading-title">BRĂNEȘTI: ZILE SUPRAVIEȚUITE</h1>
+          <div class="loading-subtitle">DOSARUL PUSTNICU</div>
+          <div class="loading-bar-track">
+            <div id="loading-bar-fill" class="loading-bar-fill"></div>
+          </div>
+          <div id="loading-step" class="loading-step">Inițializare motor grafic...</div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
