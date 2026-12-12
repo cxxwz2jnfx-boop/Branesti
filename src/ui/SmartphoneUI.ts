@@ -3,6 +3,8 @@ import { RO } from '../config/Strings_RO';
 import type { PhotoCapturedEvent } from '../core/EventBus';
 import { DOSSIER_CLUES } from '../gameplay/DossierData';
 import type { DossierManager } from '../gameplay/DossierManager';
+import type { PhotoContractDef } from '../gameplay/PhotoContracts';
+import type { SideQuestDef } from '../gameplay/QuestSystem';
 import type { BranestiGIS } from '../gis/BranestiGIS';
 import type { EnterableHouseSpot } from '../world/BranestiArchitecture';
 import type { ManholeNode } from '../world/SewerNetwork';
@@ -32,6 +34,13 @@ export interface SmartphoneRenderData {
   specialEvent?: { x: number; z: number; title: string; color: string; icon: string } | null;
   onCallContact?: (target: PhoneCallTarget) => void;
   onTriggerEnding?: (ending: 'police' | 'friends' | 'ritual') => void;
+  activeQuests?: { def: SideQuestDef; current: number }[];
+  completedQuestCount?: number;
+  photoContracts?: { def: PhotoContractDef; done: boolean }[];
+  pressRankTitle?: string;
+  pressCredibility?: number;
+  anomaliesCaptured?: number;
+  anomaliesTotal?: number;
 }
 
 /**
@@ -45,7 +54,7 @@ export class SmartphoneUI {
   private root: HTMLDivElement;
   private bodyEl: HTMLDivElement;
   private tabBtns: NodeListOf<HTMLButtonElement>;
-  private activeTab: 'map' | 'calls' | 'dossier' | 'gallery' = 'map';
+  private activeTab: 'map' | 'calls' | 'quests' | 'dossier' | 'gallery' = 'map';
   private lastData: SmartphoneRenderData | null = null;
   private onCloseCb: (() => void) | null = null;
   private onOpenPhotoCb: ((photo: PhotoCapturedEvent) => void) | null = null;
@@ -71,6 +80,7 @@ export class SmartphoneUI {
         <div class="settings-tabs">
           <button class="btn settings-tab-btn active" data-ptab="map">${RO.SMARTPHONE.TAB_MAP}</button>
           <button class="btn settings-tab-btn" data-ptab="calls">Apeluri &amp; 112</button>
+          <button class="btn settings-tab-btn" data-ptab="quests">Misiuni &amp; Foto</button>
           <button class="btn settings-tab-btn" data-ptab="dossier">${RO.SMARTPHONE.TAB_DOSSIER}</button>
           <button class="btn settings-tab-btn" data-ptab="gallery">${RO.SMARTPHONE.TAB_GALLERY}</button>
         </div>
@@ -89,7 +99,7 @@ export class SmartphoneUI {
 
     this.tabBtns.forEach((b) => {
       b.addEventListener('click', () => {
-        this.activeTab = b.dataset.ptab as 'map' | 'calls' | 'dossier' | 'gallery';
+        this.activeTab = b.dataset.ptab as 'map' | 'calls' | 'quests' | 'dossier' | 'gallery';
         this.tabBtns.forEach((x) => x.classList.toggle('active', x === b));
         this.render();
       });
@@ -237,7 +247,7 @@ export class SmartphoneUI {
   }
 
   public open(
-    tab: 'map' | 'calls' | 'dossier' | 'gallery',
+    tab: 'map' | 'calls' | 'quests' | 'dossier' | 'gallery',
     data: SmartphoneRenderData,
     onClose: () => void,
     onOpenPhoto: (p: PhotoCapturedEvent) => void
@@ -284,6 +294,73 @@ export class SmartphoneUI {
         sigEl.textContent = '▂▄▆█ 4G BRANESTI · SEMNAL ACTIV';
         sigEl.style.color = '#6ad49a';
       }
+    }
+
+    if (this.activeTab === 'quests') {
+      const quests = data.activeQuests ?? [];
+      const contracts = data.photoContracts ?? [];
+      const doneContracts = contracts.filter((c) => c.done).length;
+      const anomCap = data.anomaliesCaptured ?? 0;
+      const anomTot = data.anomaliesTotal ?? 20;
+
+      const questHtml = quests
+        .slice(0, 12)
+        .map(
+          ({ def, current }) => `
+          <div style="padding:9px 11px;border-radius:4px;background:rgba(15,22,34,0.8);border-left:3px solid #f5c842;margin-bottom:7px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#f1f5f9;">
+              <span>${def.titleRo}</span>
+              <span style="font-family:var(--font-mono);color:#ffd166;">${current}/${def.targetCount}</span>
+            </div>
+            <div style="font-size:11.5px;color:#9eb5cc;margin-top:2px;">${def.giverRo} · ${def.descRo}</div>
+            <div style="font-family:var(--font-mono);font-size:10.5px;color:#6ad49a;margin-top:3px;">+${def.rewardLei} Lei · +${def.rewardXp} XP</div>
+          </div>`
+        )
+        .join('');
+
+      const contractHtml = contracts
+        .map(
+          ({ def, done }) => `
+          <div style="padding:8px 10px;border-radius:4px;background:rgba(15,22,34,0.75);border-left:3px solid ${done ? '#52ff9a' : '#38bdf8'};margin-bottom:6px;opacity:${done ? '0.68' : '1'};">
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:${done ? '#7dffb0' : '#e2ebf5'};">
+              <span>${done ? '✓ ' : ''}${def.titleRo}${def.requireIR ? ' [IR]' : ''}</span>
+              <span style="font-family:var(--font-mono);color:#7dd3fc;">+${def.rewardLei} Lei</span>
+            </div>
+            <div style="font-size:11px;color:#9eb5cc;">${def.clientRo} — ${def.descRo}</div>
+          </div>`
+        )
+        .join('');
+
+      this.bodyEl.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;">
+          <div style="padding:10px;border-radius:4px;background:rgba(20,28,42,0.85);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:10.5px;color:#9eb5cc;">RANG PRESA</div>
+            <div style="font-size:14px;font-weight:800;color:#7dd3fc;">${data.pressRankTitle ?? 'Stagiar Local'}</div>
+            <div style="font-family:var(--font-mono);font-size:11px;color:#6ad49a;">${data.pressCredibility ?? 0} pct credibilitate</div>
+          </div>
+          <div style="padding:10px;border-radius:4px;background:rgba(20,28,42,0.85);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:10.5px;color:#9eb5cc;">MISIUNI SECUNDARE</div>
+            <div style="font-size:16px;font-weight:800;color:#f5c842;">${data.completedQuestCount ?? 0} / 30</div>
+            <div style="font-size:11px;color:#9eb5cc;">Active: ${quests.length}</div>
+          </div>
+          <div style="padding:10px;border-radius:4px;background:rgba(20,28,42,0.85);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:10.5px;color:#9eb5cc;">ANOMALII IR &amp; BLIT</div>
+            <div style="font-size:16px;font-weight:800;color:#52ff9a;">${anomCap} / ${anomTot}</div>
+            <div style="font-size:11px;color:#9eb5cc;">Contracte Foto: ${doneContracts}/${contracts.length}</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#f5c842;margin-bottom:6px;">JURNAL MISIUNI (${quests.length} ramase)</div>
+            ${questHtml || '<div style="color:#6ad49a;">Toate cele 30 de misiuni secundare sunt complete!</div>'}
+          </div>
+          <div>
+            <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:6px;">CONTRACTE FOTO DSLR (${doneContracts}/${contracts.length})</div>
+            ${contractHtml}
+          </div>
+        </div>
+      `;
+      return;
     }
 
     if (this.activeTab === 'calls') {

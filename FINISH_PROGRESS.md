@@ -37,7 +37,7 @@
 
 ## Phase 4 — Content Depth & Story Bible (P0)
 - [x] **[P0] 4.1** VERIFIED — Authored `docs/STORY_BIBLE.md` (<1,500 words, strict `Dosarul Pustnicu` canon + Vitest test banning `Dosarul Pustnicului`), reworked all 7 clues in `DossierData.ts` into 3-step investigative chains across Acts I–III, upgraded `EndScreens.ts` with all 5 distinct victory endings (`ending_truth`, `ending_blind`, `ending_police`, `ending_ritual`, `ending_friends`), 24s 3-slide atmospheric epilogues & `Continua sa supravietuiesti` endless post-ending continuation (20/20 pass)
-- [ ] **[P0] 4.2** >=30 side quests across 10 templates tracked in phone Quest Log + >=12 Photo Contracts + >=20 IR/Flash Anomalies + Press Credibility rank
+- [x] **[P0] 4.2** VERIFIED — Created `QuestSystem.ts` (30 side quests across 10 templates, tracked live in new Phone `Misiuni & Foto` tab), `PhotoContracts.ts` (12 DSLR contracts + 5-tier Press Credibility rank), and `AnomalySystem.ts` (20 hidden IR & Xenon-Flash anomalies across all Branesti districts with DSLR subject lock & rewards) (22/22 pass)
 - [ ] **[P0] 4.3** Home Base >=12 upgrades + every 3–4 nights Siege waves + >=25 crafting/cooking/repair recipes (workbench, kitchen, medical table) + >=16 dynamic events (keep 4 existing + add 12 new)
 - [ ] **[P0] 4.4** Economy balance for 2+h runs, >=12 XP perks, 4 reputation tracks (Localnici, Politie, Contrabandisti, Presa), 40 achievements (expand from 19), Stats screen, Codex, >=60 collectibles, post-ending endless loop
 

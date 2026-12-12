@@ -21,6 +21,8 @@ import { NpcSystem } from '../gameplay/NpcSystem';
 import { UpgradeSystem } from '../gameplay/UpgradeSystem';
 import { WorldEventSystem, type SpecialEventKind } from '../gameplay/WorldEventSystem';
 import { Perception } from '../gameplay/Perception';
+import { PHOTO_CONTRACTS, PhotoContractSystem } from '../gameplay/PhotoContracts';
+import { QuestSystem } from '../gameplay/QuestSystem';
 import { TrainEvent } from '../gameplay/TrainEvent';
 import { ZoneDetector } from '../gameplay/ZoneDetector';
 import { IeleSystem } from '../gameplay/creatures/IeleSystem';
@@ -84,6 +86,7 @@ import { NavGrid } from '../world/NavGrid';
 import { RoadAndRailwayBuilder } from '../world/RoadAndRailwayBuilder';
 import { SewerNetwork } from '../world/SewerNetwork';
 import { StreetFurniture } from '../world/StreetFurniture';
+import { AnomalySystem } from '../world/AnomalySystem';
 import { TerrainBuilder } from '../world/TerrainBuilder';
 import { AtmosphereFX } from '../world/AtmosphereFX';
 import { WorldInteractables } from '../world/WorldInteractables';
@@ -139,6 +142,9 @@ export class Engine {
   private atmosphere!: AtmosphereFX;
   private interactables!: WorldInteractables;
   private missions!: MissionDirector;
+  private quests!: QuestSystem;
+  private photoContracts!: PhotoContractSystem;
+  private anomalies!: AnomalySystem;
   private landmarks!: LandmarksBuilder;
   private cordon!: CordonBuilder;
   private interiors!: InteriorManager;
@@ -460,6 +466,17 @@ export class Engine {
     this.interactables = new WorldInteractables(this.gis, this.palette, this.collision, this.inventory, this.bus);
     this.atmosphere = new AtmosphereFX(this.gis.elevation, this.bus);
     this.missions = new MissionDirector(this.gis, this.interactables, this.bus);
+    this.quests = new QuestSystem(this.bus, (q) => {
+      this.lei += q.rewardLei;
+      if (q.rewardItem) this.inventory.addItem(q.rewardItem, 1);
+      if (q.faction === 'politie') this.npcs.addTrust('police', Math.round(q.factionRep * 0.5));
+      else if (q.faction === 'localnici') this.npcs.addTrust('friends', Math.round(q.factionRep * 0.5));
+    });
+    this.photoContracts = new PhotoContractSystem(this.bus, (c) => {
+      this.lei += c.rewardLei;
+    });
+    this.anomalies = new AnomalySystem(this.gis);
+    this.exteriorWorld.add(this.anomalies.group);
     this.worldEvents = new WorldEventSystem(this.gis, this.inventory, this.bus, {
       onRestoreAreaLights: (x, z) => this.lightPool.setSectorPower(x, z, 130, true),
       onClearAlertAndCalm: () => {
@@ -801,10 +818,30 @@ export class Engine {
       this.pandarScrambledUntil = this.elapsedSec + 2.5;
     });
 
+    this.bus.on('cameraFlashFired', () => {
+      this.anomalies?.notifyFlashFired();
+    });
+
     this.bus.on('photoCaptured', (photo) => {
       if (!photo.nightVision && this.player.layer === 'exterior') {
         this.npcs.reactToFlash(this.player.position, 14);
       }
+      if (photo.detectedClueId && photo.detectedClueId.startsWith('anomaly_')) {
+        if (this.anomalies.markCaptured(photo.detectedClueId)) {
+          this.lei += 35;
+          this.photoContracts.addCredibility(25);
+          this.bus.emit('toast', {
+            text: `Anomalie IR documentata (${this.anomalies.getCapturedCount()}/20)! +35 Lei · +25 Credibilitate Presa`,
+            kind: 'success',
+          });
+        }
+      }
+      this.photoContracts.evaluatePhoto(photo);
+      this.quests.recordProgress(
+        'photo_subject',
+        1,
+        `${photo.subjectTag} ${photo.detectedEntity ?? ''} ${photo.detectedLandmarkId ?? ''} ${photo.zoneName}`
+      );
       this.uiState.setState('photo_review');
       this.photoModal.open(photo, () => {
         this.uiState.setState('playing');
@@ -826,7 +863,12 @@ export class Engine {
       }
     });
 
+    this.bus.on('zoneChanged', ({ zoneName }) => {
+      this.quests.recordProgress('explore_district', 1, zoneName);
+    });
+
     this.bus.on('morning', ({ nightsSurvived }) => {
+      this.quests.recordProgress('survive_eclipse', this.clock.day, undefined, true);
       this.lei += 60;
       if (this.isBlackoutNight) {
         this.isBlackoutNight = false;
@@ -950,6 +992,9 @@ export class Engine {
     this.missions.reset();
     this.interactables.reset();
     this.npcs.reset();
+    this.quests.reset();
+    this.photoContracts.reset();
+    this.anomalies.deserializeCaptured([]);
     this.bloodFX.clearAll();
     this.vehicleExitAnimTimer = 0;
     this.loot.reseed(this.runSeed);
@@ -1404,6 +1449,7 @@ export class Engine {
       this.lei += 45;
       label = '8x Cartuse 9mm + 45 Lei';
     }
+    this.quests.recordProgress('scavenge_trunks', 1);
     this.bus.emit('toast', { text: `Portbagaj ${car.plate}: ai gasit ${label}!`, kind: 'success' });
   }
 
@@ -1568,6 +1614,7 @@ export class Engine {
       };
 
       if (hit.killed) {
+        this.quests.recordProgress('hunt_entity', 1);
         this.bus.emit('sfxTrigger', { id: 'monster_die', volume: 0.85 });
         this.achievements.unlock('vanator_noptii');
         if (hit.isBoss) {
@@ -2448,6 +2495,13 @@ export class Engine {
         : null,
       onCallContact: (target: PhoneCallTarget) => this.handlePhoneCall(target),
       onTriggerEnding: (end: 'police' | 'friends' | 'ritual') => this.handleTriggerEndingFromPhone(end),
+      activeQuests: this.quests.getActiveQuests(),
+      completedQuestCount: this.quests.getCompletedCount(),
+      photoContracts: PHOTO_CONTRACTS.map((def) => ({ def, done: this.photoContracts.completed.has(def.id) })),
+      pressRankTitle: this.photoContracts.getPressRank().titleRo,
+      pressCredibility: this.photoContracts.credibility,
+      anomaliesCaptured: this.anomalies.getCapturedCount(),
+      anomaliesTotal: this.anomalies.spots.length,
     };
   }
 
@@ -2456,6 +2510,7 @@ export class Engine {
     this.horrorDirector.collectCameraCandidates(out);
     this.police.collectCameraCandidates(out);
     this.worldEvents.collectCameraCandidates(out);
+    this.anomalies.collectCameraCandidates(out);
     if (this.trainEvent.isRunning && this.trainEvent.isGhostTrain) {
       out.push({
         kind: 'ghost_train',
@@ -3183,6 +3238,7 @@ export class Engine {
         );
         this.cordon.update(this.elapsedSec, this.player.position.x, this.player.position.z);
         this.landmarks.setIrVisibility(this.dslr.nightVisionOn, this.weather.nightFactor);
+        this.anomalies.update(dt, this.elapsedSec, this.dslr.isEquipped && this.dslr.nightVisionOn, this.camera.position);
         this.landmarks.update(this.elapsedSec, this.weather.nightFactor);
         this.interiors.updateSiegeVisuals(this.horrorDirector.siegeActive, this.elapsedSec);
         this.interiors.updateWardVisuals(this.wards.getAllIntegrities());
@@ -4379,6 +4435,7 @@ export class Engine {
     this.npcs?.dispose();
     this.bloodFX?.dispose();
     this.worldEvents?.dispose();
+    this.anomalies?.dispose();
     this.interrogationUI?.dispose();
     this.aiDebugOverlay?.dispose();
     this.jumpscares?.dispose();

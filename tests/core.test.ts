@@ -20,6 +20,8 @@ import { InventorySystem } from '../src/player/InventorySystem';
 import { VitalsSystem } from '../src/player/VitalsSystem';
 import { SurvivalClock } from '../src/time/SurvivalClock';
 import { computeEclipseState } from '../src/time/TimeWeatherSystem';
+import { PHOTO_CONTRACTS, PhotoContractSystem } from '../src/gameplay/PhotoContracts';
+import { SIDE_QUESTS, QuestSystem } from '../src/gameplay/QuestSystem';
 import { ScareBudget } from '../src/gameplay/ScareBudget';
 
 describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
@@ -538,5 +540,55 @@ describe('Phase 4.1 Story Bible strict canon & 3-step clue chains', () => {
       expect(c.steps.length).toBe(3);
       expect(new Set(c.steps).size).toBe(3);
     }
+  });
+});
+
+describe('Phase 4.2 Side Quests (30), Photo Contracts (12) & Press Credibility', () => {
+  it('defines >=30 side quests across 10 distinct templates and tracks completion', () => {
+    expect(SIDE_QUESTS.length).toBeGreaterThanOrEqual(30);
+    const templates = new Set(SIDE_QUESTS.map((q) => q.template));
+    expect(templates.size).toBeGreaterThanOrEqual(10);
+    const bus = new EventBus();
+    let earnedLei = 0;
+    const qs = new QuestSystem(bus, (q) => {
+      earnedLei += q.rewardLei;
+    });
+    qs.recordProgress('sewer_recon', 1);
+    expect(qs.getCompletedCount()).toBeGreaterThanOrEqual(1);
+    expect(earnedLei).toBeGreaterThan(0);
+  });
+
+  it('defines >=12 photo contracts and advances Press Credibility ranks on matching photos', () => {
+    expect(PHOTO_CONTRACTS.length).toBeGreaterThanOrEqual(12);
+    const bus = new EventBus();
+    const pc = new PhotoContractSystem(bus);
+    expect(pc.getPressRank().rankIndex).toBe(0);
+    pc.evaluatePhoto({
+      id: 'p1',
+      dataUrl: '',
+      subjectTag: 'OLIVER VARGA LEONARD',
+      zoneName: 'PARC',
+      day: 1,
+      timeStr: '23:00',
+      focalMm: 50,
+      iso: 3200,
+      nightVision: true,
+      timestamp: 1,
+    });
+    pc.evaluatePhoto({
+      id: 'p2',
+      dataUrl: '',
+      subjectTag: 'DUBLURA (DEMASCATA IR)',
+      zoneName: 'DN3',
+      day: 2,
+      timeStr: '23:30',
+      focalMm: 70,
+      iso: 3200,
+      nightVision: true,
+      timestamp: 2,
+    });
+    expect(pc.completed.size).toBe(2);
+    expect(pc.credibility).toBeGreaterThanOrEqual(185);
+    expect(pc.getPressRank().rankIndex).toBeGreaterThanOrEqual(1);
   });
 });
