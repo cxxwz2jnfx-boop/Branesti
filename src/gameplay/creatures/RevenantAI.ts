@@ -5,12 +5,14 @@ import type { ElevationModel } from '../../gis/ElevationModel';
 import { createHumanoidRig, type AnimatedHumanoid } from '../../world/HumanoidRig';
 import type { Perception } from '../Perception';
 import type { CreatureContext } from './PandarAI';
+import { PathFollower } from './PathFollower';
 
 export interface RevenantUnit {
   id: string;
   rig: AnimatedHumanoid;
   position: THREE.Vector3;
   target: THREE.Vector3;
+  pathFollower: PathFollower;
   yaw: number;
   hp: number;
   maxHp: number;
@@ -46,6 +48,7 @@ export class RevenantAI {
         rig,
         position: new THREE.Vector3(),
         target: new THREE.Vector3(),
+        pathFollower: new PathFollower(),
         yaw: 0,
         hp: 85,
         maxHp: 85,
@@ -67,6 +70,7 @@ export class RevenantAI {
     slot.hp = slot.maxHp;
     slot.hitFlash = 0;
     slot.active = true;
+    slot.pathFollower.reset();
     slot.rig.root.visible = true;
     slot.rig.root.scale.set(1, 1, 1);
     slot.rig.root.position.copy(slot.position);
@@ -145,11 +149,20 @@ export class RevenantAI {
         this.bus.emit('sfxTrigger', { id: 'horror_sting' });
       }
 
-      const dx = u.target.x - u.position.x;
-      const dz = u.target.z - u.position.z;
+      const [sx, sz] = u.pathFollower.getSteeringTarget(
+        ctx.dt,
+        u.position.x,
+        u.position.z,
+        u.target.x,
+        u.target.z,
+        ctx.navGrid,
+        1.25
+      );
+      const dx = sx - u.position.x;
+      const dz = sz - u.position.z;
       const d = Math.hypot(dx, dz);
       let moved = 0;
-      if (d > 1.0) {
+      if (d > 0.55) {
         u.yaw = Math.atan2(dx, dz);
         const step = Math.min(d, speed * ctx.dt);
         const nx = u.position.x + (dx / d) * step;

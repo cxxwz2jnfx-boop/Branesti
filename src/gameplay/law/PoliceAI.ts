@@ -5,6 +5,8 @@ import type { EventBus } from '../../core/EventBus';
 import type { BranestiGIS } from '../../gis/BranestiGIS';
 import type { SubjectRecognitionCandidate } from '../../player/HandheldCameraSystem';
 import { createHumanoidRig, type AnimatedHumanoid } from '../../world/HumanoidRig';
+import type { NavGrid } from '../../world/NavGrid';
+import { PathFollower } from '../creatures/PathFollower';
 import type { Perception } from '../Perception';
 import type { AlertSystem } from './AlertSystem';
 
@@ -19,6 +21,7 @@ export interface OfficerUnit {
   position: THREE.Vector3;
   homePos: THREE.Vector3;
   target: THREE.Vector3;
+  pathFollower: PathFollower;
   yaw: number;
   active: boolean;
   retreatUntil: number;
@@ -157,6 +160,7 @@ export class PoliceAI {
         position: new THREE.Vector3(h.x, y, h.z),
         homePos: new THREE.Vector3(h.x, y, h.z),
         target: new THREE.Vector3(h.x, y, h.z),
+        pathFollower: new PathFollower(),
         yaw: 0,
         active: !h.mascati,
         retreatUntil: 0,
@@ -381,6 +385,7 @@ export class PoliceAI {
     isCurfew: boolean;
     isNight: boolean;
     isFoggy: boolean;
+    navGrid?: NavGrid;
     playerPos: THREE.Vector3;
     playerLayer: 'exterior' | 'interior' | 'sewer';
     playerHiddenFromPolice: boolean;
@@ -588,11 +593,20 @@ export class PoliceAI {
         }
       }
 
-      const dx = o.target.x - o.position.x;
-      const dz = o.target.z - o.position.z;
+      const [steerX, steerZ] = o.pathFollower.getSteeringTarget(
+        ctx.dt,
+        o.position.x,
+        o.position.z,
+        o.target.x,
+        o.target.z,
+        ctx.navGrid,
+        1.15
+      );
+      const dx = steerX - o.position.x;
+      const dz = steerZ - o.position.z;
       const d = Math.hypot(dx, dz);
       let moved = 0;
-      if (d > 1.0) {
+      if (d > 0.6) {
         o.yaw = Math.atan2(dx, dz);
         const step = Math.min(d, speed * ctx.dt);
         const nx = o.position.x + (dx / d) * step;

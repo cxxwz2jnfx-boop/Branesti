@@ -850,31 +850,59 @@ export function createHumanoidRig(
     headGroup.add(hairTop, strandL, strandR, strandB, hollowEye, glassEyeOrb, glassIris, glassPupil, openMouth);
   } else if (variant === 'smiler') {
     const voidMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x040508 }));
-    const eyeGeo = trackGeo(new THREE.SphereGeometry(0.032, 6, 6));
+    const toothMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd8dfd4, roughness: 0.45 }));
+    const eyeGeo = trackGeo(new THREE.SphereGeometry(0.036, 7, 6));
     const eyeL = new THREE.Mesh(eyeGeo, voidMat);
-    eyeL.position.set(-0.062, 0.042, 0.128);
+    eyeL.position.set(-0.064, 0.044, 0.128);
     const eyeR = new THREE.Mesh(eyeGeo, voidMat);
-    eyeR.position.set(0.062, 0.042, 0.128);
-    const smile = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.19, 0.036, 0.02)), voidMat);
-    smile.position.set(0, -0.065, 0.132);
+    eyeR.position.set(0.064, 0.044, 0.128);
+    const smile = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.21, 0.044, 0.024)), voidMat);
+    smile.position.set(0, -0.068, 0.132);
     headGroup.add(eyeL, eyeR, smile);
+    // Jagged pale grin teeth inside stretched jaw
+    const toothGeo = trackGeo(new THREE.ConeGeometry(0.011, 0.024, 4));
+    toothGeo.rotateX(Math.PI);
+    for (let t = -3; t <= 3; t++) {
+      const tooth = new THREE.Mesh(toothGeo, toothMat);
+      tooth.position.set(t * 0.025, -0.056, 0.145);
+      headGroup.add(tooth);
+    }
   } else if (variant === 'pandar') {
-    const hatMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.94 }));
-    const brim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.4, 0.42, 0.035, 10)), hatMat);
+    const hatMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.94 }));
+    const brim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.45, 0.038, 12)), hatMat);
     brim.position.y = 0.145;
-    brim.rotation.z = 0.06;
-    const crown = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.17, 0.21, 0.19, 10)), hatMat);
-    crown.position.y = 0.23;
+    brim.rotation.set(0.05, 0, 0.07);
+    const crown = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.22, 0.22, 10)), hatMat);
+    crown.position.y = 0.245;
     const socketMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x050608 }));
-    const ghostEyeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xc2f8ff }));
-    for (const sx of [-0.056, 0.056]) {
-      const sock = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.034, 6, 6)), socketMat);
+    const ghostEyeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x9ef6ff }));
+    for (const sx of [-0.058, 0.058]) {
+      const sock = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.036, 7, 6)), socketMat);
       sock.position.set(sx, 0.03, 0.12);
-      const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.018, 6, 6)), ghostEyeMat);
-      eye.position.set(sx, 0.03, 0.145);
+      const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.019, 7, 6)), ghostEyeMat);
+      eye.position.set(sx, 0.03, 0.148);
       headGroup.add(sock, eye);
     }
     headGroup.add(brim, crown);
+  } else if (variant === 'iele') {
+    // Luminous cyan-violet mist crown + orbital halo ring for unmistakable twilight visibility
+    const ringMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0x8ef2ff,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    const crownHalo = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.24, 0.018, 6, 18)), ringMat);
+    crownHalo.rotation.x = Math.PI * 0.48;
+    crownHalo.position.y = 0.16;
+    const waistRibbon = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.46, 0.024, 6, 20)), ringMat);
+    waistRibbon.rotation.x = Math.PI * 0.42;
+    waistRibbon.position.y = -0.58;
+    headGroup.add(crownHalo, waistRibbon);
   } else if (variant === 'revenant') {
     const eyeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xe6b85c }));
     for (const sx of [-0.055, 0.055]) {
@@ -1871,52 +1899,112 @@ function addHumanFaceFeatures(
 }
 
 /**
- * Stylized quadruped hound rig for Pricolicii packs.
+ * Redesigned predatory Carpathian shadow-wolf rig for Pricolicii packs:
+ * sculpted muscular chest, tapered haunches, dorsal spine ridges, pointed ears,
+ * elongated snarling snout with pale fangs, glowing amber eyes, and sweeping tail.
  */
 export function createHoundRig(): { root: THREE.Group; animate: (t: number, speed: number) => void; dispose: () => void } {
   const root = new THREE.Group();
   const disposables: { dispose: () => void }[] = [];
-  const mat = new THREE.MeshStandardMaterial({ color: PALETTE.pricoliciFur, roughness: 0.92 });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
-  disposables.push(mat, eyeMat);
+  const track = <T extends { dispose: () => void }>(d: T): T => {
+    disposables.push(d);
+    return d;
+  };
 
-  const bodyGeo = new THREE.BoxGeometry(0.42, 0.42, 1.15);
-  const headGeo = new THREE.BoxGeometry(0.28, 0.26, 0.4);
-  const legGeo = new THREE.BoxGeometry(0.1, 0.48, 0.1);
-  legGeo.translate(0, -0.24, 0);
-  const eyeGeo = new THREE.BoxGeometry(0.05, 0.04, 0.02);
-  disposables.push(bodyGeo, headGeo, legGeo, eyeGeo);
+  const furMat = track(new THREE.MeshStandardMaterial({ color: PALETTE.pricoliciFur, roughness: 0.92 }));
+  const maneMat = track(new THREE.MeshStandardMaterial({ color: 0x151419, roughness: 0.96 }));
+  const spineMat = track(new THREE.MeshStandardMaterial({ color: 0x9e9a8c, roughness: 0.72 }));
+  const eyeMat = track(new THREE.MeshBasicMaterial({ color: 0xffa826 }));
+  const fangMat = track(new THREE.MeshBasicMaterial({ color: 0xe6e4da }));
 
-  const body = new THREE.Mesh(bodyGeo, mat);
-  body.position.y = 0.62;
-  body.castShadow = true;
-  const head = new THREE.Mesh(headGeo, mat);
-  head.position.set(0, 0.78, 0.66);
+  // Arched muscular ribcage + lean hindquarters
+  const chest = new THREE.Mesh(track(new THREE.SphereGeometry(0.28, 10, 8)), furMat);
+  chest.scale.set(0.86, 0.94, 1.48);
+  chest.position.set(0, 0.68, 0.24);
+  chest.castShadow = true;
+
+  const waist = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.22, 0.66, 8)), furMat);
+  waist.rotation.x = Math.PI * 0.46;
+  waist.position.set(0, 0.62, -0.24);
+  waist.castShadow = true;
+
+  const ruff = new THREE.Mesh(track(new THREE.ConeGeometry(0.28, 0.36, 7)), maneMat);
+  ruff.rotation.x = -Math.PI * 0.42;
+  ruff.position.set(0, 0.76, 0.44);
+
+  // Jagged pale bone-ridge spine spikes along back
+  const spikeGeo = track(new THREE.ConeGeometry(0.028, 0.14, 4));
+  for (let s = 0; s < 5; s++) {
+    const sp = new THREE.Mesh(spikeGeo, spineMat);
+    sp.position.set(0, 0.9 - s * 0.03, 0.34 - s * 0.18);
+    sp.rotation.x = -0.32;
+    root.add(sp);
+  }
+
+  // Sculpted wolf head, pointed ears, snout & fangs
+  const head = new THREE.Group();
+  head.position.set(0, 0.84, 0.66);
+  const skull = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 9, 8)), furMat);
+  skull.scale.set(0.92, 0.88, 1.15);
+  const snout = new THREE.Mesh(track(new THREE.ConeGeometry(0.1, 0.32, 6)), furMat);
+  snout.rotation.x = Math.PI * 0.52;
+  snout.position.set(0, -0.025, 0.22);
+  const jaw = new THREE.Mesh(track(new THREE.BoxGeometry(0.11, 0.04, 0.22)), maneMat);
+  jaw.position.set(0, -0.095, 0.16);
+  jaw.rotation.x = 0.22;
+
+  const earGeo = track(new THREE.ConeGeometry(0.046, 0.16, 4));
+  const earL = new THREE.Mesh(earGeo, maneMat);
+  earL.position.set(-0.095, 0.15, -0.02);
+  earL.rotation.z = 0.22;
+  const earR = new THREE.Mesh(earGeo, maneMat);
+  earR.position.set(0.095, 0.15, -0.02);
+  earR.rotation.z = -0.22;
+
+  const eyeGeo = track(new THREE.SphereGeometry(0.022, 6, 6));
   const eL = new THREE.Mesh(eyeGeo, eyeMat);
-  eL.position.set(-0.07, 0.04, 0.21);
+  eL.position.set(-0.072, 0.04, 0.13);
   const eR = new THREE.Mesh(eyeGeo, eyeMat);
-  eR.position.set(0.07, 0.04, 0.21);
-  head.add(eL, eR);
+  eR.position.set(0.072, 0.04, 0.13);
 
-  const fl = new THREE.Mesh(legGeo, mat);
-  fl.position.set(-0.14, 0.48, 0.42);
-  const fr = new THREE.Mesh(legGeo, mat);
-  fr.position.set(0.14, 0.48, 0.42);
-  const bl = new THREE.Mesh(legGeo, mat);
-  bl.position.set(-0.14, 0.48, -0.42);
-  const br = new THREE.Mesh(legGeo, mat);
-  br.position.set(0.14, 0.48, -0.42);
-  root.add(body, head, fl, fr, bl, br);
+  const fangGeo = track(new THREE.ConeGeometry(0.012, 0.045, 4));
+  fangGeo.rotateX(Math.PI);
+  const fL = new THREE.Mesh(fangGeo, fangMat);
+  fL.position.set(-0.036, -0.055, 0.26);
+  const fR = new THREE.Mesh(fangGeo, fangMat);
+  fR.position.set(0.036, -0.055, 0.26);
+  head.add(skull, snout, jaw, earL, earR, eL, eR, fL, fR);
+
+  // Articulated tapered wolf limbs
+  const legGeo = track(new THREE.CylinderGeometry(0.068, 0.038, 0.56, 7));
+  legGeo.translate(0, -0.28, 0);
+  const fl = new THREE.Mesh(legGeo, furMat);
+  fl.position.set(-0.16, 0.56, 0.4);
+  const fr = new THREE.Mesh(legGeo, furMat);
+  fr.position.set(0.16, 0.56, 0.4);
+  const bl = new THREE.Mesh(legGeo, furMat);
+  bl.position.set(-0.15, 0.54, -0.44);
+  const br = new THREE.Mesh(legGeo, furMat);
+  br.position.set(0.15, 0.54, -0.44);
+
+  // Sweeping bush-wolf tail
+  const tail = new THREE.Mesh(track(new THREE.ConeGeometry(0.075, 0.58, 6)), maneMat);
+  tail.rotation.x = -Math.PI * 0.62;
+  tail.position.set(0, 0.56, -0.74);
+
+  root.add(chest, waist, ruff, head, fl, fr, bl, br, tail);
 
   return {
     root,
     animate: (t: number, speed: number) => {
-      const s = Math.min(1, speed / 5.0);
-      const g = Math.sin(t * 11) * 0.7 * s;
+      const s = Math.min(1.2, speed / 4.8);
+      const g = Math.sin(t * 11.5) * 0.72 * s;
       fl.rotation.x = g;
-      fr.rotation.x = g * 0.9;
+      fr.rotation.x = g * 0.88;
       bl.rotation.x = -g;
-      br.rotation.x = -g * 0.9;
+      br.rotation.x = -g * 0.88;
+      head.rotation.x = -0.08 + Math.sin(t * 5.2) * 0.06 * s;
+      tail.rotation.z = Math.sin(t * 7.5) * 0.28;
     },
     dispose: () => disposables.forEach((d) => d.dispose()),
   };

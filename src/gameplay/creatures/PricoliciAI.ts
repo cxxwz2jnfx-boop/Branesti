@@ -5,12 +5,14 @@ import type { ElevationModel } from '../../gis/ElevationModel';
 import { createHoundRig } from '../../world/HumanoidRig';
 import type { Perception } from '../Perception';
 import type { CreatureContext } from './PandarAI';
+import { PathFollower } from './PathFollower';
 
 export interface PricoliciUnit {
   id: string;
   rig: ReturnType<typeof createHoundRig>;
   position: THREE.Vector3;
   target: THREE.Vector3;
+  pathFollower: PathFollower;
   yaw: number;
   hp: number;
   maxHp: number;
@@ -45,6 +47,7 @@ export class PricoliciAI {
         rig,
         position: new THREE.Vector3(),
         target: new THREE.Vector3(),
+        pathFollower: new PathFollower(),
         yaw: 0,
         hp: 55,
         maxHp: 55,
@@ -70,6 +73,7 @@ export class PricoliciAI {
       u.hp = u.maxHp;
       u.hitFlash = 0;
       u.active = true;
+      u.pathFollower.reset();
       u.rig.root.visible = true;
       u.rig.root.scale.set(1, 1, 1);
       u.rig.root.position.copy(u.position);
@@ -160,11 +164,20 @@ export class PricoliciAI {
         }
       }
 
-      const dx = u.target.x - u.position.x;
-      const dz = u.target.z - u.position.z;
+      const [sx, sz] = u.pathFollower.getSteeringTarget(
+        ctx.dt,
+        u.position.x,
+        u.position.z,
+        u.target.x,
+        u.target.z,
+        ctx.navGrid,
+        0.95
+      );
+      const dx = sx - u.position.x;
+      const dz = sz - u.position.z;
       const d = Math.hypot(dx, dz);
       let moved = 0;
-      if (d > 1.0) {
+      if (d > 0.55) {
         u.yaw = Math.atan2(dx, dz);
         const step = Math.min(d, speed * ctx.dt);
         const nx = u.position.x + (dx / d) * step;

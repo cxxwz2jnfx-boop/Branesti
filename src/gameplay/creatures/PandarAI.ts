@@ -5,7 +5,9 @@ import type { EventBus } from '../../core/EventBus';
 import type { StreetlightPool } from '../../core/Pools';
 import type { ElevationModel } from '../../gis/ElevationModel';
 import { createHumanoidRig, type AnimatedHumanoid } from '../../world/HumanoidRig';
+import type { NavGrid } from '../../world/NavGrid';
 import type { Perception } from '../Perception';
+import { PathFollower } from './PathFollower';
 
 export interface CreatureContext {
   dt: number;
@@ -14,6 +16,8 @@ export interface CreatureContext {
   cordonLevel: number;
   isNight: boolean;
   isFoggy: boolean;
+  eclipseFactor?: number;
+  navGrid?: NavGrid;
   playerPos: THREE.Vector3;
   playerLayer: 'exterior' | 'interior' | 'sewer';
   playerHidden: boolean;
@@ -39,6 +43,7 @@ export class PandarAI {
   public hitFlash = 0;
   public stunnedUntil = 0;
   public campingManholeUntil = 0;
+  public readonly pathFollower = new PathFollower();
 
   private rig: AnimatedHumanoid;
   private yaw = 0;
@@ -101,6 +106,7 @@ export class PandarAI {
     this.hp = this.maxHp;
     this.hitFlash = 0;
     this.active = true;
+    this.pathFollower.reset();
     this.group.visible = true;
     this.group.scale.set(1, 1, 1);
     this.group.position.copy(this.position);
@@ -217,11 +223,20 @@ export class PandarAI {
       this.targetPos.set(ctx.playerPos.x + Math.cos(ang) * 30, 0, ctx.playerPos.z + Math.sin(ang) * 30);
     }
 
-    const dx = this.targetPos.x - this.position.x;
-    const dz = this.targetPos.z - this.position.z;
+    const [steerX, steerZ] = this.pathFollower.getSteeringTarget(
+      ctx.dt,
+      this.position.x,
+      this.position.z,
+      this.targetPos.x,
+      this.targetPos.z,
+      ctx.navGrid,
+      0.95
+    );
+    const dx = steerX - this.position.x;
+    const dz = steerZ - this.position.z;
     const d = Math.hypot(dx, dz);
     let actualSpeed = 0;
-    if (d > 1.2) {
+    if (d > 0.6) {
       this.yaw = Math.atan2(dx, dz);
       const step = Math.min(d, speed * ctx.dt);
       const nx = this.position.x + (dx / d) * step;
