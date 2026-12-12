@@ -97,7 +97,9 @@ export function getItemSellValue(id: ItemId): number {
 export interface ShopCallbacks {
   getLei: () => number;
   addLei: (delta: number) => void;
-  onTradeComplete: (vendor: ShopVendorId, boughtItem?: ItemId) => void;
+  getBuyMultiplier?: (vendor: ShopVendorId) => number;
+  getSellMultiplier?: () => number;
+  onTradeComplete: (vendor: ShopVendorId, boughtItem?: ItemId, leiAmount?: number) => void;
   onTalkVendor: (vendor: ShopVendorId) => void;
 }
 
@@ -161,18 +163,21 @@ export class ShopUI {
       : 'Cumpara provizii, arme, munitie si piese de upgrade sau vinde loot-ul din rucsac pe Lei.';
 
     const catalog = isConnectR ? CONNECT_R_CATALOG : isContraband ? CONTRABAND_CATALOG : MIRCEA_CATALOG;
+    const buyMult = this.cb.getBuyMultiplier ? this.cb.getBuyMultiplier(this.vendor) : 1;
+    const sellMult = this.cb.getSellMultiplier ? this.cb.getSellMultiplier() : 1;
 
     let bodyHtml = '';
     if (this.activeTab === 'buy') {
       const cards = catalog
         .map((entry, idx) => {
           const def = ITEM_DB[entry.itemId];
+          const finalPrice = Math.max(5, Math.round(entry.priceLei * buyMult));
           const alreadyOwnedUnique =
             !def.droppable && this.inventory.hasItem(entry.itemId);
-          const canAfford = lei >= entry.priceLei && !alreadyOwnedUnique;
+          const canAfford = lei >= finalPrice && !alreadyOwnedUnique;
           const btnLabel = alreadyOwnedUnique
             ? 'DETINUT'
-            : `Cumpara · ${entry.priceLei} LEI`;
+            : `Cumpara · ${finalPrice} LEI`;
           return `
             <div class="shop-item-card">
               <div class="shop-item-top">
@@ -197,7 +202,7 @@ export class ShopUI {
         if (!slot) continue;
         const def = ITEM_DB[slot.itemId];
         if (!def.droppable) continue;
-        const unitPrice = getItemSellValue(slot.itemId);
+        const unitPrice = Math.max(2, Math.round(getItemSellValue(slot.itemId) * sellMult));
         const stackTotal = unitPrice * slot.count;
         sellRows.push(`
           <div class="shop-item-card">
@@ -262,7 +267,8 @@ export class ShopUI {
         const idx = Number((btn as HTMLElement).dataset.buyIdx);
         const entry = catalog[idx];
         if (!entry) return;
-        if (this.cb.getLei() < entry.priceLei) {
+        const finalPrice = Math.max(5, Math.round(entry.priceLei * buyMult));
+        if (this.cb.getLei() < finalPrice) {
           this.bus.emit('toast', { text: 'Nu ai destui Lei pentru acest obiect!', kind: 'warn' });
           return;
         }
@@ -271,14 +277,14 @@ export class ShopUI {
           this.bus.emit('toast', { text: 'Rucsacul este plin! Vinde ceva sau depune in Seiful de Acasa.', kind: 'warn' });
           return;
         }
-        this.cb.addLei(-entry.priceLei);
+        this.cb.addLei(-finalPrice);
         this.bus.emit('sfxTrigger', { id: 'cash_register', volume: 0.72 });
         const def = ITEM_DB[entry.itemId];
         this.bus.emit('toast', {
-          text: `Ai cumparat ${def.nameRo}${entry.qty > 1 ? ` ×${entry.qty}` : ''} (-${entry.priceLei} Lei)!`,
+          text: `Ai cumparat ${def.nameRo}${entry.qty > 1 ? ` ×${entry.qty}` : ''} (-${finalPrice} Lei)!`,
           kind: 'success',
         });
-        this.cb.onTradeComplete(this.vendor, entry.itemId);
+        this.cb.onTradeComplete(this.vendor, entry.itemId, -finalPrice);
         this.render();
       });
     });
@@ -288,13 +294,13 @@ export class ShopUI {
         const idx = Number((btn as HTMLElement).dataset.sellOne);
         const slot = this.inventory.backpack[idx];
         if (!slot) return;
-        const gain = getItemSellValue(slot.itemId);
+        const gain = Math.max(2, Math.round(getItemSellValue(slot.itemId) * sellMult));
         const name = ITEM_DB[slot.itemId].nameRo;
         if (this.inventory.consumeItem(slot.itemId, 1)) {
           this.cb.addLei(gain);
           this.bus.emit('sfxTrigger', { id: 'cash_register', volume: 0.65 });
           this.bus.emit('toast', { text: `Ai vandut ${name} (+${gain} Lei)!`, kind: 'success' });
-          this.cb.onTradeComplete(this.vendor);
+          this.cb.onTradeComplete(this.vendor, undefined, gain);
           this.render();
         }
       });
@@ -306,13 +312,13 @@ export class ShopUI {
         const slot = this.inventory.backpack[idx];
         if (!slot) return;
         const qty = slot.count;
-        const gain = getItemSellValue(slot.itemId) * qty;
+        const gain = Math.max(2, Math.round(getItemSellValue(slot.itemId) * sellMult)) * qty;
         const name = ITEM_DB[slot.itemId].nameRo;
         if (this.inventory.consumeItem(slot.itemId, qty)) {
           this.cb.addLei(gain);
           this.bus.emit('sfxTrigger', { id: 'cash_register', volume: 0.72 });
           this.bus.emit('toast', { text: `Ai vandut ${name} ×${qty} (+${gain} Lei)!`, kind: 'success' });
-          this.cb.onTradeComplete(this.vendor);
+          this.cb.onTradeComplete(this.vendor, undefined, gain);
           this.render();
         }
       });

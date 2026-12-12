@@ -23,8 +23,16 @@ import { computeEclipseState } from '../src/time/TimeWeatherSystem';
 import { DYNAMIC_WORLD_EVENTS } from '../src/gameplay/DynamicEventsCatalog';
 import { HOME_BASE_UPGRADES, HomeBaseSystem } from '../src/gameplay/HomeBaseSystem';
 import { PHOTO_CONTRACTS, PhotoContractSystem } from '../src/gameplay/PhotoContracts';
+import {
+  BESTIARY_CODEX,
+  COLLECTIBLES_60,
+  FACTIONS,
+  ProgressionSystem,
+  XP_PERKS,
+} from '../src/gameplay/ProgressionSystem';
 import { SIDE_QUESTS, QuestSystem } from '../src/gameplay/QuestSystem';
 import { ScareBudget } from '../src/gameplay/ScareBudget';
+import { ACHIEVEMENTS } from '../src/core/AchievementManager';
 
 describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
   it('returns finite non-NaN elevations across a 100x100 dense grid and extreme inputs', () => {
@@ -617,5 +625,34 @@ describe('Phase 4.3 Home Base Upgrades (12), Crafting (26 recipes) & Dynamic Eve
     const defRes = hb.installUpgrade('sant_sare', 300, inv);
     expect(defRes.ok).toBe(true);
     expect(hb.getSiegeDefenseMultiplier()).toBeLessThan(0.7);
+  });
+});
+
+describe('Phase 4.4 Progression, 12 Perks, 4 Reputations, 40 Achievements, Codex & 60 Collectibles', () => {
+  it('provides 40 unique achievements, 12 XP perks, 4 faction tracks, 11 bestiary codex entries and 60 collectibles', () => {
+    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(40);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length);
+    expect(XP_PERKS.length).toBeGreaterThanOrEqual(12);
+    expect(FACTIONS.length).toBe(4);
+    expect(BESTIARY_CODEX.length).toBe(11);
+    expect(COLLECTIBLES_60.length).toBeGreaterThanOrEqual(60);
+    expect(new Set(COLLECTIBLES_60.map((c) => c.id)).size).toBe(COLLECTIBLES_60.length);
+
+    const prog = new ProgressionSystem();
+    const baseMircea = prog.getBuyPriceMultiplier('mircea', 1);
+    prog.addXp(250);
+    expect(prog.level).toBeGreaterThanOrEqual(2);
+    expect(prog.unlockPerk('negociator_ilfov').ok).toBe(true);
+    prog.addReputation('localnici', 50);
+    expect(prog.getBuyPriceMultiplier('mircea', 1)).toBeLessThan(baseMircea);
+    expect(prog.getSellPriceMultiplier()).toBeGreaterThan(1.2);
+    expect(prog.discoverCreature('muma_padurii')).toBe(true);
+    expect(prog.collectItem('ziar_01')?.id).toBe('ziar_01');
+
+    const restored = new ProgressionSystem();
+    restored.deserialize(prog.serialize());
+    expect(restored.hasPerk('negociator_ilfov')).toBe(true);
+    expect(restored.collectibles.has('ziar_01')).toBe(true);
+    expect(restored.discoveredCreatures.has('muma_padurii')).toBe(true);
   });
 });

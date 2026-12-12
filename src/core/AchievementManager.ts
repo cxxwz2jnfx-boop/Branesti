@@ -19,7 +19,28 @@ export type AchievementId =
   | 'maestru_ora_speciala'
   | 'evadare_branesti'
   | 'client_fidel'
-  | 'bilet_amsterdam';
+  | 'bilet_amsterdam'
+  | 'muma_padurii_codex'
+  | 'corbi_risipiti'
+  | 'dublura_demascata'
+  | 'doamna_alba_pod'
+  | 'sobolanii_canal'
+  | 'capcaun_cordon'
+  | 'bestiar_complet'
+  | 'misiuni_10'
+  | 'misiuni_30'
+  | 'fotojurnalist_elite'
+  | 'contracte_complete'
+  | 'vanator_anomalii_10'
+  | 'anomalii_complete'
+  | 'cetate_branesti'
+  | 'fortareata_suprema'
+  | 'aparator_asediu'
+  | 'maestru_atelier'
+  | 'arhivar_30'
+  | 'colector_60'
+  | 'supravietuitor_14'
+  | 'legenda_30';
 
 export interface AchievementDef {
   id: AchievementId;
@@ -182,6 +203,174 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     rewardRo: 'Titlu de Supravietuitor: Pasager de Peron',
     icon: '19',
     target: 1,
+  },
+  {
+    id: 'muma_padurii_codex',
+    titleRo: 'Umbra din Pustnicu',
+    descRo: 'Fotografiaza sau alunga Muma Padurii in Padurea Pustnicu.',
+    rewardRo: 'Codex Folclor: Fisa Muma Padurii + 50 XP',
+    icon: '20',
+    target: 1,
+  },
+  {
+    id: 'corbi_risipiti',
+    titleRo: 'Stol Risipit',
+    descRo: 'Imprastie stolul de Corbi cu blitul DSLR sau un foc de arma.',
+    rewardRo: 'Codex Folclor: Fisa Corbii + 50 XP',
+    icon: '21',
+    target: 1,
+  },
+  {
+    id: 'dublura_demascata',
+    titleRo: 'Fara Chip',
+    descRo: 'Demasca o Dublura folosind modul IR al camerei DSLR.',
+    rewardRo: 'Codex Folclor: Fisa Dublura + 60 XP',
+    icon: '22',
+    target: 1,
+  },
+  {
+    id: 'doamna_alba_pod',
+    titleRo: 'Spectrul Podului',
+    descRo: 'Documenteaza Doamna Alba langa Podul si Lacul Pustnicu.',
+    rewardRo: 'Codex Folclor: Fisa Doamna Alba + 60 XP',
+    icon: '23',
+    target: 1,
+  },
+  {
+    id: 'sobolanii_canal',
+    titleRo: 'Curatire Subterana',
+    descRo: 'Respinge un roi de Sobolani in reteaua de canalizare.',
+    rewardRo: 'Codex Folclor: Fisa Sobolanii + 50 XP',
+    icon: '24',
+    target: 1,
+  },
+  {
+    id: 'capcaun_cordon',
+    titleRo: 'Colosul Noptii',
+    descRo: 'Infrunta sau fotografiaza Capcaunul pe strazile Branestiului.',
+    rewardRo: 'Codex Folclor: Fisa Capcaunul + 75 XP',
+    icon: '25',
+    target: 1,
+  },
+  {
+    id: 'bestiar_complet',
+    titleRo: 'Enciclopedia Groazei',
+    descRo: 'Descoperire completa: toate cele 11 entitati din Bestiarul Branesti.',
+    rewardRo: 'Titlu de Supravietuitor: Cronicar de Eclipsa',
+    icon: '26',
+    target: 11,
+  },
+  {
+    id: 'misiuni_10',
+    titleRo: 'Om de Baza in Comuna',
+    descRo: 'Finalizeaza 10 misiuni secundare pentru locuitorii din Branesti.',
+    rewardRo: 'Bonus Reputatie Localnici +15 & +100 XP',
+    icon: '27',
+    target: 10,
+  },
+  {
+    id: 'misiuni_30',
+    titleRo: 'Stalpul Branestiului',
+    descRo: 'Finalizeaza toate cele 30 de misiuni secundare din comuna.',
+    rewardRo: 'Titlu de Supravietuitor: Erou al Ilfovului',
+    icon: '28',
+    target: 30,
+  },
+  {
+    id: 'fotojurnalist_elite',
+    titleRo: 'Obiectiv de Teren',
+    descRo: 'Indeplineste 6 contracte foto DSLR pentru presa independenta.',
+    rewardRo: 'Bonus Reputatie Presa +20 & +120 XP',
+    icon: '29',
+    target: 6,
+  },
+  {
+    id: 'contracte_complete',
+    titleRo: 'Premiul Pulitzer de Ilfov',
+    descRo: 'Indeplineste toate cele 12 contracte foto DSLR din Branesti.',
+    rewardRo: 'Titlu de Supravietuitor: Maestru Fotojurnalist',
+    icon: '30',
+    target: 12,
+  },
+  {
+    id: 'vanator_anomalii_10',
+    titleRo: 'Spectru Infrarosu',
+    descRo: 'Captureaza 10 anomalii invizibile cu filtrul IR sau blitul Xenon.',
+    rewardRo: 'Bonus +150 XP & +15 Credibilitate Presa',
+    icon: '31',
+    target: 10,
+  },
+  {
+    id: 'anomalii_complete',
+    titleRo: 'Toate Semnele Eclipsei',
+    descRo: 'Captureaza toate cele 20 de anomalii ascunse din cartierele Branestiului.',
+    rewardRo: 'Titlu de Supravietuitor: Cartograf al Umbrelor',
+    icon: '32',
+    target: 20,
+  },
+  {
+    id: 'cetate_branesti',
+    titleRo: 'Baza Fortificata',
+    descRo: 'Instaleaza 6 imbunatatiri in Casa ta ACASA (Home Base).',
+    rewardRo: 'Bonus +100 XP & Rezistenta Asediu',
+    icon: '33',
+    target: 6,
+  },
+  {
+    id: 'fortareata_suprema',
+    titleRo: 'Fortareata din Ilfov',
+    descRo: 'Finalizeaza toate cele 12 imbunatatiri ale Casei ACASA.',
+    rewardRo: 'Titlu de Supravietuitor: Arhitect de Carantina',
+    icon: '34',
+    target: 12,
+  },
+  {
+    id: 'aparator_asediu',
+    titleRo: 'Nicio Brese in Zid',
+    descRo: 'Supravietuieste la 3 Nopti de Asediu in casa ta ACASA.',
+    rewardRo: 'Bonus +180 XP & +200 Lei',
+    icon: '35',
+    target: 3,
+  },
+  {
+    id: 'maestru_atelier',
+    titleRo: 'Meserias Complet',
+    descRo: 'Fabrica 15 obiecte in Atelier, Bucatarie sau Statia Medicala.',
+    rewardRo: 'Bonus +120 XP & Eficieta Crafting',
+    icon: '36',
+    target: 15,
+  },
+  {
+    id: 'arhivar_30',
+    titleRo: 'Memoria Comunei',
+    descRo: 'Gaseste 30 din cele 60 de obiecte de colectie (ziare, casete, relicve).',
+    rewardRo: 'Bonus +150 XP & Arhiva Extinsa',
+    icon: '37',
+    target: 30,
+  },
+  {
+    id: 'colector_60',
+    titleRo: 'Arhiva Completa Pustnicu',
+    descRo: 'Colecteaza toate cele 60 de piese ale arhivei din Branesti.',
+    rewardRo: 'Titlu de Supravietuitor: Pastratorul Adevarului',
+    icon: '38',
+    target: 60,
+  },
+  {
+    id: 'supravietuitor_14',
+    titleRo: 'Doua Saptamani de Eclipsa',
+    descRo: 'Rezista 14 zile complete in comuna Branesti.',
+    rewardRo: 'Titlu de Supravietuitor: Veteran de Carantina',
+    icon: '39',
+    target: 14,
+  },
+  {
+    id: 'legenda_30',
+    titleRo: 'Legenda din Branesti',
+    descRo: 'Supravietuieste 30 de zile sau atinge Nivelul 10 de Supravietuitor.',
+    rewardRo: 'Insigna Suprema: Legenda Dosarului Pustnicu',
+    icon: '40',
+    target: 30,
   },
 ];
 

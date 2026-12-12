@@ -1,6 +1,7 @@
 import type { DifficultyId, GameModeId } from '../config/Constants';
 import type { ClueId } from '../gameplay/DossierData';
 import type { SerializedHomeBase } from '../gameplay/HomeBaseSystem';
+import type { SerializedProgression } from '../gameplay/ProgressionSystem';
 import type { UpgradeLevels } from '../gameplay/UpgradeSystem';
 import type { WardStateSerialized } from '../items/WardSystem';
 import type { SerializedInventory } from '../player/InventorySystem';
@@ -55,6 +56,7 @@ export interface SaveFileV2 {
   npcChoices?: Record<string, string>;
   isBlackoutNight?: boolean;
   lei?: number;
+  progression?: SerializedProgression;
 }
 
 export interface SaveSlotSummary {

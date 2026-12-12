@@ -22,6 +22,7 @@ import { UpgradeSystem } from '../gameplay/UpgradeSystem';
 import { WorldEventSystem, type SpecialEventKind } from '../gameplay/WorldEventSystem';
 import { Perception } from '../gameplay/Perception';
 import { PHOTO_CONTRACTS, PhotoContractSystem } from '../gameplay/PhotoContracts';
+import { ProgressionSystem, type PerkId } from '../gameplay/ProgressionSystem';
 import { QuestSystem } from '../gameplay/QuestSystem';
 import { TrainEvent } from '../gameplay/TrainEvent';
 import { ZoneDetector } from '../gameplay/ZoneDetector';
@@ -144,6 +145,7 @@ export class Engine {
   private missions!: MissionDirector;
   private quests!: QuestSystem;
   private photoContracts!: PhotoContractSystem;
+  private progression!: ProgressionSystem;
   private anomalies!: AnomalySystem;
   private landmarks!: LandmarksBuilder;
   private cordon!: CordonBuilder;
@@ -431,6 +433,7 @@ export class Engine {
     this.bloodFX = new BloodSplatterFX();
     this.exteriorWorld.add(this.bloodFX.group);
     this.achievements = new AchievementManager(this.bus);
+    this.progression = new ProgressionSystem(this.bus);
     this.upgrades = new UpgradeSystem(this.bus);
     this.homeBase = new HomeBaseSystem(this.bus);
     this.weapons = new WeaponSystem(this.camera, this.inventory, this.upgrades, this.bus);
@@ -468,12 +471,30 @@ export class Engine {
     this.missions = new MissionDirector(this.gis, this.interactables, this.bus);
     this.quests = new QuestSystem(this.bus, (q) => {
       this.lei += q.rewardLei;
+      this.progression.stats.leiEarned += q.rewardLei;
+      this.progression.stats.questsCompleted = this.quests.getCompletedCount();
+      this.progression.addXp(q.rewardXp, q.titleRo);
+      this.progression.addReputation(q.faction, q.factionRep);
       if (q.rewardItem) this.inventory.addItem(q.rewardItem, 1);
       if (q.faction === 'politie') this.npcs.addTrust('police', Math.round(q.factionRep * 0.5));
       else if (q.faction === 'localnici') this.npcs.addTrust('friends', Math.round(q.factionRep * 0.5));
+      this.achievements.recordProgress('misiuni_10', this.quests.getCompletedCount(), true);
+      this.achievements.recordProgress('misiuni_30', this.quests.getCompletedCount(), true);
+      const col = this.progression.collectNextInCategoryOrDistrict(this.zoneDetector.current.nameRo);
+      if (col) {
+        this.achievements.recordProgress('arhivar_30', this.progression.collectibles.size, true);
+        this.achievements.recordProgress('colector_60', this.progression.collectibles.size, true);
+      }
     });
     this.photoContracts = new PhotoContractSystem(this.bus, (c) => {
-      this.lei += c.rewardLei;
+      const payout = Math.round(c.rewardLei * this.progression.getPhotoPayoutMultiplier());
+      this.lei += payout;
+      this.progression.stats.leiEarned += payout;
+      this.progression.stats.contractsCompleted = this.photoContracts.completed.size;
+      this.progression.addXp(70, c.titleRo);
+      this.progression.addReputation('presa', 8);
+      this.achievements.recordProgress('fotojurnalist_elite', this.photoContracts.completed.size, true);
+      this.achievements.recordProgress('contracte_complete', this.photoContracts.completed.size, true);
     });
     this.anomalies = new AnomalySystem(this.gis);
     this.exteriorWorld.add(this.anomalies.group);
@@ -643,11 +664,19 @@ export class Engine {
       getLei: () => this.lei,
       addLei: (delta) => {
         this.lei = Math.max(0, Math.round(this.lei + delta));
+        if (delta > 0) this.progression.stats.leiEarned += delta;
+        else if (delta < 0) this.progression.stats.leiSpent += Math.abs(delta);
       },
+      getBuyMultiplier: (vendor) => this.progression.getBuyPriceMultiplier(vendor, this.clock.day),
+      getSellMultiplier: () => this.progression.getSellPriceMultiplier(),
       onTradeComplete: (vendor) => {
         if (vendor === 'mircea') {
           this.achievements.unlock('client_fidel');
+          this.progression.addReputation('localnici', 2);
+        } else {
+          this.progression.addReputation('contrabandisti', 3);
         }
+        this.progression.addXp(10);
         this.saveCurrentGame();
       },
       onTalkVendor: (vendor) => {
@@ -823,15 +852,41 @@ export class Engine {
     });
 
     this.bus.on('photoCaptured', (photo) => {
+      this.progression.stats.photosTaken++;
+      this.progression.addXp(15);
       if (!photo.nightVision && this.player.layer === 'exterior') {
         this.npcs.reactToFlash(this.player.position, 14);
       }
+      if (photo.detectedEntity) {
+        const eid = photo.detectedEntity.toLowerCase();
+        if (this.progression.discoverCreature(eid)) {
+          this.achievements.recordProgress('bestiar_complet', this.progression.discoveredCreatures.size, true);
+        }
+        if (eid === 'muma_padurii') this.achievements.unlock('muma_padurii_codex');
+        else if (eid === 'corbii') this.achievements.unlock('corbi_risipiti');
+        else if (eid === 'dublura' && photo.nightVision) this.achievements.unlock('dublura_demascata');
+        else if (eid === 'doamna_alba') this.achievements.unlock('doamna_alba_pod');
+        else if (eid === 'sobolanii') this.achievements.unlock('sobolanii_canal');
+        else if (eid === 'capcaunul') this.achievements.unlock('capcaun_cordon');
+      }
       if (photo.detectedClueId && photo.detectedClueId.startsWith('anomaly_')) {
         if (this.anomalies.markCaptured(photo.detectedClueId)) {
-          this.lei += 35;
-          this.photoContracts.addCredibility(25);
+          const anomLei = Math.round(35 * this.progression.getPhotoPayoutMultiplier());
+          this.lei += anomLei;
+          this.progression.stats.leiEarned += anomLei;
+          this.progression.stats.anomaliesCaptured = this.anomalies.getCapturedCount();
+          this.progression.addXp(45, 'Anomalie IR');
+          this.progression.addReputation('presa', 4);
+          this.photoContracts.addCredibility(this.progression.hasPerk('fotojurnalist_pro') ? 32 : 25);
+          this.achievements.recordProgress('vanator_anomalii_10', this.anomalies.getCapturedCount(), true);
+          this.achievements.recordProgress('anomalii_complete', this.anomalies.getCapturedCount(), true);
+          const col = this.progression.collectNextInCategoryOrDistrict(photo.zoneName, 'ziar');
+          if (col) {
+            this.achievements.recordProgress('arhivar_30', this.progression.collectibles.size, true);
+            this.achievements.recordProgress('colector_60', this.progression.collectibles.size, true);
+          }
           this.bus.emit('toast', {
-            text: `Anomalie IR documentata (${this.anomalies.getCapturedCount()}/20)! +35 Lei · +25 Credibilitate Presa`,
+            text: `Anomalie IR documentata (${this.anomalies.getCapturedCount()}/20)! +${anomLei} Lei · +25 Credibilitate Presa`,
             kind: 'success',
           });
         }
@@ -869,19 +924,30 @@ export class Engine {
 
     this.bus.on('morning', ({ nightsSurvived }) => {
       this.quests.recordProgress('survive_eclipse', this.clock.day, undefined, true);
+      this.progression.stats.daysSurvived = Math.max(this.progression.stats.daysSurvived, this.clock.day);
+      this.progression.stats.nightsSurvived = Math.max(this.progression.stats.nightsSurvived, nightsSurvived);
+      this.progression.addXp(55, 'Zorii Zilei');
+      this.achievements.recordProgress('supravietuitor_14', this.clock.day, true);
+      this.achievements.recordProgress('legenda_30', Math.max(this.clock.day, this.progression.level >= 10 ? 30 : 0), true);
       if (this.homeBase.hasUpgrade('filtru_ploaie')) {
         this.inventory.addItem('apa_minerala', 1);
       }
       if (this.homeBase.isSiegeNight(Math.max(1, this.clock.day - 1))) {
         this.homeBase.siegesSurvived++;
+        this.progression.stats.siegesSurvived = this.homeBase.siegesSurvived;
+        this.progression.addXp(110, 'Noapte de Asediu');
+        this.achievements.recordProgress('aparator_asediu', this.homeBase.siegesSurvived, true);
         this.lei += 120;
+        this.progression.stats.leiEarned += 120;
         this.inventory.addItem('piese_upgrade', 2);
         this.bus.emit('toast', {
           text: 'Ai supravietuit Noptii de Asediu ACASA! Bonus: +120 Lei & +2 Piese Upgrade!',
           kind: 'success',
         });
       }
-      this.lei += 60;
+      const dawnBonus = this.progression.getMorningLeiBonus(60);
+      this.lei += dawnBonus;
+      this.progression.stats.leiEarned += dawnBonus;
       if (this.isBlackoutNight) {
         this.isBlackoutNight = false;
         this.lightPool.setGlobalBlackout(false);
@@ -1025,6 +1091,7 @@ export class Engine {
     this.blackoutCheckedDay = 0;
     this.policeCallCooldown = 0;
     this.lei = 120;
+    this.progression.reset();
     this.highTimer = 0;
     this.drunkTimer = 0;
     this.consumableFX.stow();
@@ -1125,6 +1192,7 @@ export class Engine {
     this.police.wantedUntilDay = save.wantedUntilDay ?? 0;
     this.isBlackoutNight = Boolean(save.isBlackoutNight);
     this.lei = typeof save.lei === 'number' ? Math.max(0, Math.round(save.lei)) : 120;
+    this.progression.deserialize(save.progression);
     this.highTimer = 0;
     this.drunkTimer = 0;
     this.consumableFX.stow();
@@ -1330,6 +1398,7 @@ export class Engine {
       npcChoices: this.npcs.serializeChoices(),
       isBlackoutNight: this.isBlackoutNight,
       lei: this.lei,
+      progression: this.progression.serialize(),
     };
     this.saveManager.save(data, this.saveManager.activeSlot);
   }
@@ -1397,8 +1466,12 @@ export class Engine {
 
   private applyUpgradeStats(): void {
     this.flashlight.setUpgradeLevel(this.upgrades.levels.flashlight);
-    const targetSlots = this.upgrades.getBackpackCapacity(this.militaryBackpackBonus);
+    const perkSlots = this.progression?.hasPerk('buzunar_adanc') ? 4 : 0;
+    const targetSlots = this.upgrades.getBackpackCapacity(this.militaryBackpackBonus + perkSlots);
     this.inventory.setMaxSlots(targetSlots);
+    if (this.progression) {
+      this.vitals.sanityDrainMult = this.progression.getSanityDrainMultiplier();
+    }
   }
 
   private openCarTrunk(): void {
@@ -1462,6 +1535,11 @@ export class Engine {
       label = '8x Cartuse 9mm + 45 Lei';
     }
     this.quests.recordProgress('scavenge_trunks', 1);
+    const trunkCol = this.progression.collectNextInCategoryOrDistrict(this.zoneDetector.current.nameRo, 'relicva');
+    if (trunkCol) {
+      this.achievements.recordProgress('arhivar_30', this.progression.collectibles.size, true);
+      this.achievements.recordProgress('colector_60', this.progression.collectibles.size, true);
+    }
     this.bus.emit('toast', { text: `Portbagaj ${car.plate}: ai gasit ${label}!`, kind: 'success' });
   }
 
@@ -1489,6 +1567,11 @@ export class Engine {
           return false;
         }
         this.lei -= res.leiSpent;
+        this.progression.stats.leiSpent += res.leiSpent;
+        this.progression.addXp(50, 'Upgrade ACASA');
+        const upgCount = this.homeBase.installedUpgrades.size;
+        this.achievements.recordProgress('cetate_branesti', upgCount, true);
+        this.achievements.recordProgress('fortareata_suprema', upgCount, true);
         this.quests.recordProgress('ward_safehouse', 1);
         this.saveCurrentGame();
         return true;
@@ -1640,6 +1723,8 @@ export class Engine {
 
       if (hit.killed) {
         this.quests.recordProgress('hunt_entity', 1);
+        this.progression.stats.monstersDefeated++;
+        this.progression.addXp(hit.isBoss ? 120 : 40, hit.targetName);
         this.bus.emit('sfxTrigger', { id: 'monster_die', volume: 0.85 });
         this.achievements.unlock('vanator_noptii');
         if (hit.isBoss) {
@@ -1752,6 +1837,7 @@ export class Engine {
       outcome === 'ending_friends'
     ) {
       this.achievements.unlock('evadare_branesti');
+      this.progression.recordEnding(outcome);
     }
     this.uiState.setState('end_screen');
     this.endScreens.show(outcome, {
@@ -2416,7 +2502,7 @@ export class Engine {
     this.fullMapUI.open(this.getPhoneData(), () => this.uiState.setState('playing'));
   }
 
-  private openPhone(tab: 'map' | 'calls' | 'dossier' | 'gallery'): void {
+  private openPhone(tab: 'map' | 'calls' | 'quests' | 'codex' | 'dossier' | 'gallery'): void {
     if (this.uiState.state !== 'playing' && this.uiState.state !== 'paused') return;
     this.pauseMenu.hide();
     this.uiState.setState('phone');
@@ -2527,6 +2613,27 @@ export class Engine {
       pressCredibility: this.photoContracts.credibility,
       anomaliesCaptured: this.anomalies.getCapturedCount(),
       anomaliesTotal: this.anomalies.spots.length,
+      progression: {
+        level: this.progression.level,
+        xp: this.progression.xp,
+        perkPoints: this.progression.perkPoints,
+        unlockedPerks: Array.from(this.progression.unlockedPerks),
+        reputations: { ...this.progression.reputations },
+        discoveredCreatures: Array.from(this.progression.discoveredCreatures),
+        collectibles: Array.from(this.progression.collectibles),
+        stats: this.progression.stats,
+        achievementsUnlocked: this.achievements.getUnlockedCount(),
+        achievementsTotal: this.achievements.getTotalCount(),
+        onUnlockPerk: (id: PerkId) => {
+          const res = this.progression.unlockPerk(id);
+          if (res.ok) {
+            this.applyUpgradeStats();
+            this.saveCurrentGame();
+          } else if (res.reasonRo) {
+            this.bus.emit('toast', { text: res.reasonRo, kind: 'warn' });
+          }
+        },
+      },
     };
   }
 

@@ -4,6 +4,17 @@ import type { PhotoCapturedEvent } from '../core/EventBus';
 import { DOSSIER_CLUES } from '../gameplay/DossierData';
 import type { DossierManager } from '../gameplay/DossierManager';
 import type { PhotoContractDef } from '../gameplay/PhotoContracts';
+import {
+  BESTIARY_CODEX,
+  COLLECTIBLES_60,
+  FACTIONS,
+  getFactionTierRo,
+  XP_PERKS,
+  xpNeededForLevel,
+  type LifetimeStats,
+  type PerkId,
+  type FactionId,
+} from '../gameplay/ProgressionSystem';
 import type { SideQuestDef } from '../gameplay/QuestSystem';
 import type { BranestiGIS } from '../gis/BranestiGIS';
 import type { EnterableHouseSpot } from '../world/BranestiArchitecture';
@@ -41,6 +52,19 @@ export interface SmartphoneRenderData {
   pressCredibility?: number;
   anomaliesCaptured?: number;
   anomaliesTotal?: number;
+  progression?: {
+    level: number;
+    xp: number;
+    perkPoints: number;
+    unlockedPerks: PerkId[];
+    reputations: Record<FactionId, number>;
+    discoveredCreatures: string[];
+    collectibles: string[];
+    stats: LifetimeStats;
+    achievementsUnlocked: number;
+    achievementsTotal: number;
+    onUnlockPerk: (id: PerkId) => void;
+  };
 }
 
 /**
@@ -54,7 +78,7 @@ export class SmartphoneUI {
   private root: HTMLDivElement;
   private bodyEl: HTMLDivElement;
   private tabBtns: NodeListOf<HTMLButtonElement>;
-  private activeTab: 'map' | 'calls' | 'quests' | 'dossier' | 'gallery' = 'map';
+  private activeTab: 'map' | 'calls' | 'quests' | 'codex' | 'dossier' | 'gallery' = 'map';
   private lastData: SmartphoneRenderData | null = null;
   private onCloseCb: (() => void) | null = null;
   private onOpenPhotoCb: ((photo: PhotoCapturedEvent) => void) | null = null;
@@ -81,6 +105,7 @@ export class SmartphoneUI {
           <button class="btn settings-tab-btn active" data-ptab="map">${RO.SMARTPHONE.TAB_MAP}</button>
           <button class="btn settings-tab-btn" data-ptab="calls">Apeluri &amp; 112</button>
           <button class="btn settings-tab-btn" data-ptab="quests">Misiuni &amp; Foto</button>
+          <button class="btn settings-tab-btn" data-ptab="codex">Progres &amp; Codex</button>
           <button class="btn settings-tab-btn" data-ptab="dossier">${RO.SMARTPHONE.TAB_DOSSIER}</button>
           <button class="btn settings-tab-btn" data-ptab="gallery">${RO.SMARTPHONE.TAB_GALLERY}</button>
         </div>
@@ -99,7 +124,7 @@ export class SmartphoneUI {
 
     this.tabBtns.forEach((b) => {
       b.addEventListener('click', () => {
-        this.activeTab = b.dataset.ptab as 'map' | 'calls' | 'quests' | 'dossier' | 'gallery';
+        this.activeTab = b.dataset.ptab as 'map' | 'calls' | 'quests' | 'codex' | 'dossier' | 'gallery';
         this.tabBtns.forEach((x) => x.classList.toggle('active', x === b));
         this.render();
       });
@@ -247,7 +272,7 @@ export class SmartphoneUI {
   }
 
   public open(
-    tab: 'map' | 'calls' | 'quests' | 'dossier' | 'gallery',
+    tab: 'map' | 'calls' | 'quests' | 'codex' | 'dossier' | 'gallery',
     data: SmartphoneRenderData,
     onClose: () => void,
     onOpenPhoto: (p: PhotoCapturedEvent) => void
@@ -294,6 +319,116 @@ export class SmartphoneUI {
         sigEl.textContent = '▂▄▆█ 4G BRANESTI · SEMNAL ACTIV';
         sigEl.style.color = '#6ad49a';
       }
+    }
+
+    if (this.activeTab === 'codex' && data.progression) {
+      const p = data.progression;
+      const nextXp = xpNeededForLevel(p.level);
+      const xpPct = Math.min(100, Math.round((p.xp / Math.max(1, nextXp)) * 100));
+
+      const perksHtml = XP_PERKS.map((pk) => {
+        const owned = p.unlockedPerks.includes(pk.id);
+        const canBuy = !owned && p.perkPoints > 0 && p.level >= pk.minLevel;
+        return `
+          <div style="padding:8px 10px;border-radius:4px;background:rgba(15,22,34,0.82);border-left:3px solid ${owned ? '#52ff9a' : canBuy ? '#f5c842' : '#4a5a70'};margin-bottom:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-size:12.5px;font-weight:700;color:${owned ? '#7dffb0' : '#eef4fa'};">${pk.nameRo} <span style="font-size:10px;color:#8ea4bc;">(Nv.${pk.minLevel})</span></div>
+                <div style="font-size:11px;color:#9eb5cc;">${pk.descRo}</div>
+              </div>
+              ${
+                owned
+                  ? '<span style="font-family:var(--font-mono);font-size:10.5px;color:#52ff9a;font-weight:800;">ACTIV</span>'
+                  : `<button class="btn ${canBuy ? 'btn-primary' : ''}" data-unlock-perk="${pk.id}" ${canBuy ? '' : 'disabled'} style="font-size:11px;padding:4px 8px;">Deblocheaza</button>`
+              }
+            </div>
+          </div>`;
+      }).join('');
+
+      const factionsHtml = FACTIONS.map((f) => {
+        const rep = p.reputations[f.id] ?? 0;
+        const tier = getFactionTierRo(rep);
+        return `
+          <div style="padding:8px 10px;border-radius:4px;background:rgba(15,22,34,0.78);border-left:3px solid ${f.color};margin-bottom:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#eef4fa;">
+              <span>${f.nameRo}</span>
+              <span style="font-family:var(--font-mono);color:${f.color};">${rep}/100 · ${tier}</span>
+            </div>
+            <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:2px;margin:4px 0;">
+              <div style="height:100%;width:${rep}%;background:${f.color};border-radius:2px;"></div>
+            </div>
+            <div style="font-size:10.5px;color:#93a9c0;">${f.benefitRo}</div>
+          </div>`;
+      }).join('');
+
+      const bestiaryHtml = BESTIARY_CODEX.map((b) => {
+        const known = p.discoveredCreatures.includes(b.id);
+        return `
+          <div style="padding:7px 9px;border-radius:4px;background:rgba(14,20,30,0.78);border-left:3px solid ${known ? '#f97316' : '#334155'};margin-bottom:5px;">
+            <div style="font-size:12px;font-weight:700;color:${known ? '#fed7aa' : '#64748b'};">${known ? b.nameRo : 'Entitate Necunoscuta (Fotografiaza sau infrunta)'}</div>
+            <div style="font-size:10.5px;color:#94a3b8;">${known ? `${b.habitatRo} — ${b.counterplayRo}` : 'Documenteaza cu DSLR pentru fisa completa.'}</div>
+          </div>`;
+      }).join('');
+
+      const foundCollectibles = COLLECTIBLES_60.filter((c) => p.collectibles.includes(c.id));
+      const collHtml = foundCollectibles.length
+        ? foundCollectibles
+            .slice(-8)
+            .reverse()
+            .map(
+              (c) =>
+                `<div style="font-size:11px;color:#cbd5e1;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06);"><strong>[${c.category.toUpperCase()}] ${c.titleRo}</strong> — ${c.snippetRo}</div>`
+            )
+            .join('')
+        : '<div style="font-size:11px;color:#94a3b8;">Exploreaza Case Sigure, portbagaje abandonate, anomalii si misiuni pentru a completa Arhiva (60 piese).</div>';
+
+      this.bodyEl.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
+          <div style="padding:9px;border-radius:4px;background:rgba(20,28,42,0.85);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:10px;color:#9eb5cc;">NIVEL SUPRAVIETUITOR</div>
+            <div style="font-size:16px;font-weight:800;color:#f5c842;">Nv. ${p.level} (${p.perkPoints} pct)</div>
+            <div style="font-family:var(--font-mono);font-size:10.5px;color:#7dd3fc;">XP ${p.xp}/${nextXp} (${xpPct}%)</div>
+          </div>
+          <div style="padding:9px;border-radius:4px;background:rgba(20,28,42,0.85);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:10px;color:#9eb5cc;">REALIZARI</div>
+            <div style="font-size:16px;font-weight:800;color:#52ff9a;">${p.achievementsUnlocked} / ${p.achievementsTotal}</div>
+            <div style="font-size:10.5px;color:#9eb5cc;">Finaluri: ${p.stats.endingsUnlocked.length}/5</div>
+          </div>
+          <div style="padding:9px;border-radius:4px;background:rgba(20,28,42,0.85);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:10px;color:#9eb5cc;">ARHIVA BRANESTI</div>
+            <div style="font-size:16px;font-weight:800;color:#7dd3fc;">${p.collectibles.length} / 60</div>
+            <div style="font-size:10.5px;color:#9eb5cc;">Bestiar: ${p.discoveredCreatures.length}/11</div>
+          </div>
+          <div style="padding:9px;border-radius:4px;background:rgba(20,28,42,0.85);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:10px;color:#9eb5cc;">STATISTICI RUN</div>
+            <div style="font-size:12px;font-weight:700;color:#eef4fa;">Zile: ${p.stats.daysSurvived} · Poze: ${p.stats.photosTaken}</div>
+            <div style="font-size:10.5px;color:#9eb5cc;">Eliminari: ${p.stats.monstersDefeated} · Asedii: ${p.stats.siegesSurvived}</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#f5c842;margin-bottom:6px;">ABILITATI XP (${p.unlockedPerks.length}/12 · ${p.perkPoints} pct disponibile)</div>
+            ${perksHtml}
+          </div>
+          <div>
+            <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#4ce8ff;margin-bottom:6px;">REPUTATIE FACTIUNI (4)</div>
+            ${factionsHtml}
+            <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#f97316;margin:10px 0 6px;">CODEX BESTIAR (${p.discoveredCreatures.length}/11)</div>
+            ${bestiaryHtml}
+            <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#7dd3fc;margin:10px 0 6px;">ARHIVA COLLECTIBLES (${p.collectibles.length}/60)</div>
+            ${collHtml}
+          </div>
+        </div>
+      `;
+
+      this.bodyEl.querySelectorAll('[data-unlock-perk]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = (btn as HTMLElement).dataset.unlockPerk as PerkId;
+          p.onUnlockPerk(id);
+          this.render();
+        });
+      });
+      return;
     }
 
     if (this.activeTab === 'quests') {
