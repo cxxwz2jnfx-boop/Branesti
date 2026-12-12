@@ -7,11 +7,17 @@ import type { BranestiGIS } from '../gis/BranestiGIS';
  * - Inside warded Safe Houses or Sewer Network
  */
 export class HidingSystem {
+  public inWardrobe = false;
   private busShelterPos: { x: number; z: number };
 
   constructor(gis: BranestiGIS) {
     const mag = gis.getLandmark('magazin');
     this.busShelterPos = { x: mag.x + 9.2, z: mag.z + 2.6 };
+  }
+
+  public toggleWardrobe(): boolean {
+    this.inWardrobe = !this.inWardrobe;
+    return this.inWardrobe;
   }
 
   public computeStealthState(ctx: {
@@ -25,8 +31,13 @@ export class HidingSystem {
     seenEnteringCar: boolean;
   }): { hiddenFromCreatures: boolean; hiddenFromPolice: boolean; visibilityScale: number } {
     if (ctx.layer === 'interior') {
-      return { hiddenFromCreatures: true, hiddenFromPolice: ctx.alertTier < 4, visibilityScale: 0 };
+      return {
+        hiddenFromCreatures: true,
+        hiddenFromPolice: this.inWardrobe || ctx.alertTier < 4,
+        visibilityScale: 0,
+      };
     }
+    this.inWardrobe = false;
     if (ctx.layer === 'sewer') {
       return { hiddenFromCreatures: true, hiddenFromPolice: ctx.alertTier < 4, visibilityScale: 0.1 };
     }

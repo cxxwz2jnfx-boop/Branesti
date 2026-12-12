@@ -2734,6 +2734,25 @@ export class Engine {
                 if (this.uiState.state === 'rest_modal') this.uiState.setState('playing');
               });
             },
+            onReadCustomNote: (title, body) => {
+              this.uiState.setState('rest_modal');
+              this.noteReaderUI.open(title, 'Casa Sigura · Branesti, Ilfov', body, () => {
+                if (this.uiState.state === 'rest_modal') this.uiState.setState('playing');
+              });
+            },
+            onToggleInteriorLamp: () => {
+              const on = this.interiors.toggleActiveLamp();
+              this.bus.emit('toast', { text: on ? 'Lumina aprinsa' : 'Lumina stinsa (stealth activ)', kind: 'info' });
+            },
+            isHiddenInWardrobe: this.hiding.inWardrobe,
+            onToggleWardrobeHide: () => {
+              const hidden = this.hiding.toggleWardrobe();
+              this.bus.emit('sfxTrigger', { id: 'door_open' });
+              this.bus.emit('toast', {
+                text: hidden ? 'Te-ai ascuns in dulap — stai nemiscat!' : 'Ai iesit din dulap.',
+                kind: 'info',
+              });
+            },
             onAskPoliceHelp: (officer) => {
               this.police.askOfficerForHelp(officer, this.player.position);
             },
@@ -2768,6 +2787,9 @@ export class Engine {
           }
         }
         this.interactables.update(dt, this.elapsedSec);
+        if (this.player.layer === 'exterior') {
+          this.interactables.updateProximityHighlight(this.player.position, this.elapsedSec);
+        }
         this.furniture.update(this.elapsedSec);
         this.atmosphere.update(
           dt,

@@ -55,6 +55,10 @@ export interface InteractionContext {
   onOpenSafe: (safe: SafeObject) => void;
   onFlipBreaker: (breaker: BreakerObject) => void;
   onReadNote: (note: LoreNoteObject) => void;
+  onReadCustomNote?: (title: string, body: string) => void;
+  onToggleInteriorLamp?: () => void;
+  onToggleWardrobeHide?: () => void;
+  isHiddenInWardrobe?: boolean;
   onAskPoliceHelp?: (officer: OfficerUnit) => void;
   watchTowerLadder?: { x: number; z: number; baseY: number; topY: number; exitX: number; exitZ: number } | null;
   onUseLadder?: (toTop: boolean) => void;
@@ -379,6 +383,48 @@ export class InteractionSystem {
         // Exit door back to Branesti
         const dExit = Math.hypot(cell.exitDoorPos.x - p.x, cell.exitDoorPos.z - p.z);
         consider('int_exit', RO.HUD.PROMPTS.EXIT_INTERIOR, 0, dExit, () => ctx.onExitInterior());
+
+        // Wall light switch beside entrance door (toggle stealth darkness)
+        if (cell.lightSwitchPos && ctx.onToggleInteriorLamp) {
+          const dSw = Math.hypot(cell.lightSwitchPos.x - p.x, cell.lightSwitchPos.z - p.z);
+          if (dSw <= maxD) {
+            consider(
+              'int_lamp',
+              cell.lampOn ? '[E] Stinge lumina din camera' : '[E] Aprinde lumina din camera',
+              0,
+              dSw,
+              () => ctx.onToggleInteriorLamp!()
+            );
+          }
+        }
+
+        // Safe House personal micro-story note on kitchen counter
+        if (cell.storyNote && ctx.onReadCustomNote) {
+          const dStory = Math.hypot(cell.storyNote.pos.x - p.x, cell.storyNote.pos.z - p.z);
+          if (dStory <= maxD) {
+            consider(
+              `int_story_${cell.id}`,
+              `[E] Citeste — ${cell.storyNote.story.title}`,
+              0,
+              Math.max(0.15, dStory - 0.25),
+              () => ctx.onReadCustomNote!(cell.storyNote!.story.title, cell.storyNote!.story.body)
+            );
+          }
+        }
+
+        // Functional interior Wardrobe hiding spot
+        if (cell.hideSpotPos && ctx.onToggleWardrobeHide) {
+          const dHide = Math.hypot(cell.hideSpotPos.x - p.x, cell.hideSpotPos.z - p.z);
+          if (dHide <= maxD + 0.5) {
+            consider(
+              'int_wardrobe',
+              ctx.isHiddenInWardrobe ? '[E] Iesi din dulap' : '[E] Ascunde-te in dulap',
+              0,
+              Math.max(0.15, dHide - 0.3),
+              () => ctx.onToggleWardrobeHide!()
+            );
+          }
+        }
 
         // Interior Clue (Clue 2 Canton, Clue 3 Magazin DVR, Clue 4 Politie, Clue 7 Licee)
         if (cell.cluePos && !ctx.isClueCollected(cell.cluePos.clueId)) {

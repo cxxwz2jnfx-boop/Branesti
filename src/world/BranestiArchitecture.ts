@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SeededRandom } from '../core/Random';
 import type { BranestiGIS, CleanedBuilding } from '../gis/BranestiGIS';
+import { BRANESTI_DISTRICTS } from '../gis/Districts';
 import { createSignTexture, type StylizedPalette } from '../materials/StylizedPalette';
 import type { CollisionSystem } from './CollisionSystem';
+import { YardPropDressing } from './YardPropDressing';
 
 export interface EnterableHouseSpot {
   id: string;
@@ -41,6 +43,7 @@ interface ChunkBuckets {
 export class BranestiArchitecture {
   public readonly group = new THREE.Group();
   public readonly enterableHouses: EnterableHouseSpot[] = [];
+  public yardDressing!: YardPropDressing;
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
   private textures: THREE.Texture[] = [];
@@ -131,50 +134,102 @@ export class BranestiArchitecture {
       };
 
       // 1. Dark weathered masonry foundation plinth (slightly wider than walls -> authentic shadow lip)
+      const distBias = BRANESTI_DISTRICTS[b.districtId]?.stuccoBias ?? [0, 1, 2, 3];
+      const archetype = bi % 10; // 10 distinct Romanian exterior house archetypes
+      const effectiveWallH =
+        archetype === 2
+          ? Math.max(wallH, 6.2) // Communist rural small block
+          : archetype === 8
+          ? Math.min(wallH, 3.2) // Low garage / workshop
+          : wallH;
+      const effectiveEaveY = groundY + plinthH + effectiveWallH;
+
       placeBox(b.obbW + 0.16, plinthH + 0.9, b.obbD + 0.16, 0, groundY + (plinthH - 0.9) * 0.5, 0, chunk.plinths, 3.2);
 
-      // 2. Main textured weathered stucco house body
-      const stuccoIdx = Math.floor(rng.next() * chunk.walls.length);
-      placeBox(b.obbW, wallH, b.obbD, 0, groundY + plinthH + wallH * 0.5, 0, chunk.walls[stuccoIdx], 4.2);
+      // 2. Main textured weathered stucco house body (district-biased palette)
+      const stuccoIdx = distBias[Math.floor(rng.next() * distBias.length)] % chunk.walls.length;
+      placeBox(b.obbW, effectiveWallH, b.obbD, 0, groundY + plinthH + effectiveWallH * 0.5, 0, chunk.walls[stuccoIdx], 4.2);
 
-      // 3. True Romanian Pitched Roof (Gable or Hip roof - never a flat ugly box)
-      const isGable = rng.chance(0.55);
-      const roofH = Math.min(3.4, Math.max(1.55, Math.min(b.obbW, b.obbD) * 0.34));
-      const useTile = rng.chance(0.56);
+      // 3. 10 Distinct Romanian Roof & Facade Silhouettes
+      const isFlatBlock = archetype === 2 || archetype === 8;
+      const isGable = archetype === 0 || archetype === 3 || archetype === 5 || archetype === 6 || archetype === 9;
+      const roofH = isFlatBlock ? 0.55 : Math.min(3.4, Math.max(1.55, Math.min(b.obbW, b.obbD) * 0.34));
+      const useTile = archetype === 0 || archetype === 1 || archetype === 3 || archetype === 7;
       const roofTarget = useTile ? chunk.roofTile : chunk.roofSlate;
 
-      if (isGable) {
-        // Authentic gabled roof with triangle gable walls in stucco + overhanging sloped roof panels
-        const gableWalls = createGableEndTriangles(b.obbW, b.obbD, roofH, b.cx, eaveY, b.cz, rotY);
+      if (isFlatBlock) {
+        // Parapet wall & tarred flat roof (rural bloc or garage workshop)
+        placeBox(b.obbW + 0.32, 0.55, b.obbD + 0.32, 0, effectiveEaveY + 0.25, 0, chunk.roofSlate, 3.5);
+        if (archetype === 2) {
+          placeBox(b.obbW * 0.35, 1.35, b.obbD * 0.35, 0, effectiveEaveY + 1.0, 0, chunk.plinths, 3.0);
+        }
+      } else if (isGable) {
+        const gableWalls = createGableEndTriangles(b.obbW, b.obbD, roofH, b.cx, effectiveEaveY, b.cz, rotY);
         chunk.walls[stuccoIdx].push(gableWalls);
-        const gableRoof = createGableRoofPlanes(b.obbW + 0.72, b.obbD + 0.86, roofH, b.cx, eaveY - 0.08, b.cz, rotY);
+        const gableRoof = createGableRoofPlanes(b.obbW + 0.72, b.obbD + 0.86, roofH, b.cx, effectiveEaveY - 0.08, b.cz, rotY);
         roofTarget.push(gableRoof);
+        // Archetype 5 (Casa Mansarda): centered attic dormer window
+        if (archetype === 5) {
+          placeBox(2.2, 1.4, 1.8, 0, effectiveEaveY + roofH * 0.45, b.obbD * 0.24, chunk.walls[stuccoIdx], 3.0);
+          placeBox(2.5, 0.22, 2.0, 0, effectiveEaveY + roofH * 0.45 + 0.76, b.obbD * 0.24, roofTarget, 2.5);
+        }
       } else {
-        const hipRoof = createHipRoof(b.obbW + 0.84, b.obbD + 0.84, roofH, b.cx, eaveY - 0.06, b.cz, rotY);
+        const hipRoof = createHipRoof(b.obbW + 0.84, b.obbD + 0.84, roofH, b.cx, effectiveEaveY - 0.06, b.cz, rotY);
         roofTarget.push(hipRoof);
       }
 
-      // Dark timber eaves fascia & roof ridge cap
-      placeBox(b.obbW + 0.24, 0.18, b.obbD + 0.24, 0, eaveY - 0.08, 0, chunk.trimWood, 3.5);
-      placeBox(isGable ? b.obbW + 0.78 : Math.max(1.2, b.obbW - b.obbD * 0.45), 0.16, 0.2, 0, eaveY + roofH, 0, chunk.trimWood, 3.0);
+      // Archetype-specific architectural silhouette additions:
+      // - Archetype 1 (Vila cu etaj): cantilevered front balcony slab & balustrade
+      if (archetype === 1 && effectiveWallH >= 4.5) {
+        placeBox(b.obbW * 0.52, 0.2, 1.25, 0, groundY + plinthH + 3.05, b.obbD * 0.5 + 0.62, chunk.plinths, 2.5);
+        placeBox(b.obbW * 0.52, 0.85, 0.12, 0, groundY + plinthH + 3.52, b.obbD * 0.5 + 1.2, chunk.trimWood, 2.5);
+      }
+      // - Archetype 3 (Casa cu pridvor): full-width columned timber veranda
+      if (archetype === 3) {
+        placeBox(b.obbW * 0.85, 0.22, 1.45, 0, groundY + plinthH + 0.1, b.obbD * 0.5 + 0.72, chunk.plinths, 2.5);
+        placeBox(b.obbW * 0.88, 0.16, 1.65, 0, groundY + plinthH + 2.55, b.obbD * 0.5 + 0.8, roofTarget, 2.5);
+        for (const px of [-b.obbW * 0.38, -b.obbW * 0.12, b.obbW * 0.12, b.obbW * 0.38]) {
+          placeBox(0.16, 2.45, 0.16, px, groundY + plinthH + 1.32, b.obbD * 0.5 + 1.32, chunk.trimWood, 2.0);
+        }
+      }
+      // - Archetype 4 (Magazin de cartier): storefront metal canopy
+      if (archetype === 4) {
+        placeBox(b.obbW * 0.88, 0.18, 1.5, 0, groundY + plinthH + 2.65, b.obbD * 0.5 + 0.72, chunk.roofSlate, 2.5);
+      }
+      // - Archetype 6 (Gospodarie cu anexa): lower attached wooden storage shed wing on side
+      if (archetype === 6) {
+        placeBox(2.4, 2.4, b.obbD * 0.62, b.obbW * 0.5 + 1.15, groundY + plinthH + 1.2, -b.obbD * 0.1, chunk.trimWood, 3.0);
+        placeBox(2.7, 0.2, b.obbD * 0.68, b.obbW * 0.5 + 1.15, groundY + plinthH + 2.46, -b.obbD * 0.1, chunk.roofSlate, 3.0);
+      }
+      // - Archetype 9 (Casa parasita): nailed wooden quarantine boarding planks across front facade
+      if (archetype === 9) {
+        placeBox(b.obbW * 0.72, 0.16, 0.1, 0, groundY + plinthH + 1.45, b.obbD * 0.5 + 0.08, chunk.trimWood, 2.0);
+        placeBox(b.obbW * 0.64, 0.16, 0.1, 0, groundY + plinthH + 1.85, b.obbD * 0.5 + 0.09, chunk.trimWood, 2.0);
+      }
 
-      // 4. Brick chimney on ~45% of houses
-      if (rng.chance(0.45) && chimneyTransforms.length < 340) {
+      // Dark timber eaves fascia & roof ridge cap
+      placeBox(b.obbW + 0.24, 0.18, b.obbD + 0.24, 0, effectiveEaveY - 0.08, 0, chunk.trimWood, 3.5);
+      if (!isFlatBlock) {
+        placeBox(isGable ? b.obbW + 0.78 : Math.max(1.2, b.obbW - b.obbD * 0.45), 0.16, 0.2, 0, effectiveEaveY + roofH, 0, chunk.trimWood, 3.0);
+      }
+
+      // 4. Brick chimney on ~45% of houses (twin chimneys on archetype 7)
+      if ((rng.chance(0.45) || archetype === 7) && chimneyTransforms.length < 520) {
         const clx = rng.range(-b.obbW * 0.22, b.obbW * 0.22);
         const clz = rng.range(-b.obbD * 0.18, b.obbD * 0.18);
         chimneyTransforms.push({
           x: b.cx + clx * cos - clz * sin,
-          y: eaveY + roofH * 0.65,
+          y: effectiveEaveY + roofH * 0.65,
           z: b.cz + clx * sin + clz * cos,
           rotY,
         });
       }
 
       // 5. Recessed framed windows + protruding sills + front door + porch awning
-      const inhabited = rng.chance(0.46); // Warm glowing curtained windows piercing the night fog
+      const inhabited = archetype !== 9 && archetype !== 8 && rng.chance(0.44);
       const hasTv = inhabited && rng.chance(0.28);
       const winTarget = hasTv ? chunk.tvWins : inhabited ? chunk.litWins : chunk.darkWins;
-      const floors = wallH >= 5.5 ? 2 : 1;
+      const floors = effectiveWallH >= 5.5 ? 2 : 1;
 
       // Front (+Z) & Back (-Z) facades
       const frontWinCount = Math.min(4, Math.max(2, Math.floor(b.obbW / 3.2)));
@@ -397,6 +452,10 @@ export class BranestiArchitecture {
       this.instancedMeshes.push(inst);
       this.geometries.push(geo);
     }
+
+    // Instanced yard & quarantine prop dressing around every Branesti residential lot
+    this.yardDressing = new YardPropDressing(gis, gis.buildings, palette);
+    this.group.add(this.yardDressing.group);
   }
 
   private addMerged(
@@ -418,6 +477,7 @@ export class BranestiArchitecture {
   }
 
   public dispose(): void {
+    this.yardDressing?.dispose();
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
     for (const t of this.textures) t.dispose();

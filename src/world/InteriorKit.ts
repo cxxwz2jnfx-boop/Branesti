@@ -3,6 +3,7 @@ import { PALETTE } from '../config/Palette';
 import { RO } from '../config/Strings_RO';
 import { createSignTexture, type StylizedPalette } from '../materials/StylizedPalette';
 import type { CollisionSystem } from './CollisionSystem';
+import { SAFE_HOUSE_STORIES, type SafeHouseStory } from './InteriorStories';
 
 export type InteriorArchetype =
   | 'casa_a'
@@ -37,6 +38,12 @@ export interface BuiltInteriorCell {
   wardOpenings: WardOpeningNode[];
   restSpotPos?: THREE.Vector3;
   vaultPos?: THREE.Vector3;
+  lightSwitchPos?: THREE.Vector3;
+  lampOn: boolean;
+  lampShadeMat?: THREE.MeshBasicMaterial;
+  lampOnColor: number;
+  hideSpotPos?: THREE.Vector3;
+  storyNote?: { pos: THREE.Vector3; story: SafeHouseStory };
   armoryPos?: THREE.Vector3;
   boardPos?: THREE.Vector3;
   cellarHatchPos?: THREE.Vector3;
@@ -176,17 +183,21 @@ export class InteriorKit {
     welcomeMat.position.set(0, 0.015, hd - 0.72);
     group.add(doorFrame, doorMesh, doorHandle, welcomeMat);
 
-    // Interior warm ceiling lamp shade (actual illumination comes from 1 shared permanent PointLight in InteriorManager -> no shader recompile)
+    // Interior warm ceiling lamp shade + wall light switch beside entrance door
     const mainLightColor =
       archetype === 'magazin' || archetype === 'licee' || archetype === 'politie'
         ? PALETTE.shopFluorescent
         : 0xffc680;
-    const lampShade = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(0.28, 0.36, 0.18, 8)),
-      track(new THREE.MeshBasicMaterial({ color: mainLightColor }))
-    );
+    const lampShadeMat = track(new THREE.MeshBasicMaterial({ color: mainLightColor }));
+    const lampShade = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.36, 0.18, 8)), lampShadeMat);
     lampShade.position.set(0, cfg.h - 0.12, 0);
-    group.add(lampShade);
+    const switchPlate = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.14, 0.2, 0.04)),
+      track(new THREE.MeshStandardMaterial({ color: 0xe6e4dc, roughness: 0.5 }))
+    );
+    switchPlate.position.set(-0.92, 1.32, hd - 0.16);
+    const lightSwitchPos = new THREE.Vector3(originX - 0.92, originY + 1.32, originZ + hd - 0.35);
+    group.add(lampShade, switchPlate);
 
     // Dark windows + wardable openings + exterior-synced silhouette billboards for Safe House sieges
     const wardOpenings: WardOpeningNode[] = [];
@@ -914,11 +925,73 @@ export class InteriorKit {
         addPottedPlant(0.45, -hd + 0.52);
       }
 
+      let hideSpotPos: THREE.Vector3 | undefined;
+      let storyNote: { pos: THREE.Vector3; story: SafeHouseStory } | undefined;
+
       if (isSafeHouse) {
         addDetailedBed(2.8, -1.8);
         restSpotPos = new THREE.Vector3(originX + 2.8, originY + 0.8, originZ - 1.8);
         addHomeVault(2.8, 0.85);
+
+        // Multi-room architectural divider walls with open walk-through doorways (Entry / Living / Bedroom / Kitchenette)
+        const partA = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, cfg.h, hd * 0.62)), wallMat);
+        partA.position.set(1.15, cfg.h * 0.5, -hd + hd * 0.32);
+        const partB = new THREE.Mesh(track(new THREE.BoxGeometry(hw * 0.44, cfg.h, 0.16)), wallMat);
+        partB.position.set(-hw + hw * 0.24, cfg.h * 0.5, 0.55);
+        group.add(partA, partB);
+
+        // Kitchenette counter, sink, compact fridge, cast-iron radiator, wall art & potted plant (>= 30 room objects)
+        const fridgeMat = track(new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.35, metalness: 0.25 }));
+        const fridge = new THREE.Mesh(track(new THREE.BoxGeometry(0.75, 1.75, 0.72)), fridgeMat);
+        fridge.position.set(-hw + 0.55, 0.88, hd - 1.55);
+        const counter = new THREE.Mesh(track(new THREE.BoxGeometry(1.45, 0.88, 0.65)), palette.woodMat);
+        counter.position.set(-hw + 1.72, 0.44, hd - 0.52);
+        const kettle = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 8)),
+          track(new THREE.MeshStandardMaterial({ color: 0xa63c30, roughness: 0.4, metalness: 0.5 }))
+        );
+        kettle.position.set(-hw + 1.55, 0.98, hd - 0.52);
+        const radiator = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.58, 0.14)), fridgeMat);
+        radiator.position.set(-2.2, 0.42, -hd + 0.22);
+        const frameA = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.68, 0.05)), palette.woodMat);
+        frameA.position.set(0.1, 1.85, -hd + 0.18);
+        const canvasA = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.8, 0.54, 0.06)),
+          track(new THREE.MeshStandardMaterial({ color: 0x3b4f52, roughness: 0.85 }))
+        );
+        canvasA.position.set(0.1, 1.85, -hd + 0.19);
+        const clockFace = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 12)), fridgeMat);
+        clockFace.rotation.x = Math.PI / 2;
+        clockFace.position.set(hw - 0.18, 2.05, 0.2);
+
+        // Functional wooden Hiding Wardrobe (Dulap) tucked in the east corner
+        const wardrobe = new THREE.Mesh(track(new THREE.BoxGeometry(1.25, 2.15, 0.72)), palette.woodMat);
+        wardrobe.position.set(hw - 0.78, 1.08, hd - 1.15);
+        const wardSeam = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.03, 1.98, 0.04)),
+          track(new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.9 }))
+        );
+        wardSeam.position.set(hw - 0.78, 1.08, hd - 1.52);
+        hideSpotPos = new THREE.Vector3(originX + hw - 0.85, originY + 0.05, originZ + hd - 1.95);
+
+        // Unique per-house Romanian Micro-Story sheet resting visibly on kitchen counter
+        const story = SAFE_HOUSE_STORIES[slotIndex % SAFE_HOUSE_STORIES.length];
+        const paper = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.32, 0.02, 0.42)),
+          track(new THREE.MeshStandardMaterial({ color: 0xefe5c8, roughness: 0.9, emissive: 0x3a3220, emissiveIntensity: 0.25 }))
+        );
+        paper.position.set(-hw + 1.98, 0.9, hd - 0.52);
+        paper.rotation.y = 0.22;
+        storyNote = {
+          pos: new THREE.Vector3(originX - hw + 1.98, originY + 0.92, originZ + hd - 0.52),
+          story,
+        };
+        group.add(fridge, counter, kettle, radiator, frameA, canvasA, clockFace, wardrobe, wardSeam, paper);
       }
+
+      // Attach hideSpotPos & storyNote onto cell via closure-scoped refs
+      void hideSpotPos;
+      void storyNote;
       // Strictly place every interior pickup flush on an actual table/desk or floor rug per theme (ZERO floating loot!)
       if (themeIdx === 0) {
         lootSpots.push(
@@ -977,6 +1050,17 @@ export class InteriorKit {
       wardOpenings,
       restSpotPos,
       vaultPos,
+      lightSwitchPos,
+      lampOn: true,
+      lampShadeMat,
+      lampOnColor: mainLightColor,
+      hideSpotPos: isSafeHouse ? new THREE.Vector3(originX + hw - 0.85, originY + 0.05, originZ + hd - 1.95) : undefined,
+      storyNote: isSafeHouse
+        ? {
+            pos: new THREE.Vector3(originX - hw + 1.98, originY + 0.92, originZ + hd - 0.52),
+            story: SAFE_HOUSE_STORIES[slotIndex % SAFE_HOUSE_STORIES.length],
+          }
+        : undefined,
       armoryPos,
       boardPos,
       cellarHatchPos,

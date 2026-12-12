@@ -227,10 +227,8 @@ export class InteriorManager {
       this.exteriorWorldGroup.visible = false;
       cell.group.visible = true;
       this.sharedLight.position.set(cell.originX, cell.originY + 2.85, cell.originZ);
-      this.sharedLight.color.setHex(
-        cell.archetype === 'magazin' || cell.archetype === 'licee' || cell.archetype === 'politie' ? 0xd8f0ff : 0xffcf8a
-      );
-      this.sharedLight.intensity = 28;
+      this.sharedLight.color.setHex(cell.lampOnColor);
+      this.sharedLight.intensity = cell.lampOn ? 28 : 1.5;
       onTeleport(cell.spawnPos.clone(), Math.PI);
       this.bus.emit('interiorChanged', {
         interiorId,
@@ -258,6 +256,18 @@ export class InteriorManager {
       this.bus.emit('interiorChanged', { interiorId: null, isSafeHouse: false, isSewer: false });
       this.bus.emit('sfxTrigger', { id: 'door_open' });
     });
+  }
+
+  public toggleActiveLamp(): boolean {
+    const cell = this.currentCell;
+    if (!cell) return false;
+    cell.lampOn = !cell.lampOn;
+    this.sharedLight.intensity = cell.lampOn ? 28 : 1.2;
+    if (cell.lampShadeMat) {
+      cell.lampShadeMat.color.setHex(cell.lampOn ? cell.lampOnColor : 0x2a2d33);
+    }
+    this.bus.emit('sfxTrigger', { id: 'flashlight_click' });
+    return cell.lampOn;
   }
 
   public forceHideActiveForSewer(): void {

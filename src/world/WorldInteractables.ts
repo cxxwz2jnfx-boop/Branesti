@@ -80,6 +80,8 @@ export class WorldInteractables {
   private materials: THREE.Material[] = [];
   private sparkLight: THREE.PointLight;
   private sparkTimer = 0;
+  private rimRingMesh: THREE.Mesh;
+  private rimRingMat: THREE.MeshBasicMaterial;
 
   constructor(
     gis: BranestiGIS,
@@ -91,6 +93,19 @@ export class WorldInteractables {
     this.group.name = 'WorldInteractables';
     this.sparkLight = new THREE.PointLight(0x88d4ff, 0, 18, 1.4);
     this.group.add(this.sparkLight);
+    this.rimRingMat = this.trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0xffc864,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.rimRingMesh = new THREE.Mesh(this.trackGeo(new THREE.RingGeometry(0.55, 0.72, 24)), this.rimRingMat);
+    this.rimRingMesh.rotation.x = -Math.PI / 2;
+    this.rimRingMesh.visible = false;
+    this.group.add(this.rimRingMesh);
     this.buildGenerators(gis, palette, collision);
     this.buildSafes(gis, collision);
     this.buildCrates(gis, palette, collision);
@@ -523,6 +538,40 @@ export class WorldInteractables {
         const blink = Math.sin(timeSec * 3.8) > 0;
         g.ledMat.color.setHex(blink ? 0xff3030 : 0x451212);
       }
+    }
+  }
+
+  /**
+   * Subtle amber proximity rim highlight around the nearest interactive prop within 3.2 m.
+   */
+  public updateProximityHighlight(playerPos: THREE.Vector3, timeSec: number): void {
+    let bestD2 = 3.2 * 3.2;
+    let bestPt: { x: number; y: number; z: number } | null = null;
+    const scan = (x: number, y: number, z: number) => {
+      const dx = x - playerPos.x;
+      const dz = z - playerPos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestPt = { x, y, z };
+      }
+    };
+    for (const g of this.generators) if (!g.running) scan(g.x, g.y, g.z);
+    for (const s of this.safes) if (!s.unlocked) scan(s.x, s.y, s.z);
+    for (const c of this.crates) if (!c.opened) scan(c.x, c.y, c.z);
+    for (const b of this.breakers) scan(b.x, b.y, b.z);
+    for (const n of this.notes) if (!n.read) scan(n.x, n.y, n.z);
+
+    if (bestPt !== null) {
+      const pt = bestPt as { x: number; y: number; z: number };
+      this.rimRingMesh.visible = true;
+      this.rimRingMesh.position.set(pt.x, pt.y + 0.06, pt.z);
+      const pulse = 0.34 + 0.14 * Math.sin(timeSec * 4.5);
+      this.rimRingMat.opacity = pulse;
+      const sc = 0.96 + 0.08 * Math.sin(timeSec * 4.5);
+      this.rimRingMesh.scale.setScalar(sc);
+    } else {
+      this.rimRingMesh.visible = false;
     }
   }
 
