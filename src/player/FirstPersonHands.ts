@@ -2,6 +2,22 @@ import * as THREE from 'three';
 import { PALETTE } from '../config/Palette';
 import type { ItemId } from '../items/ItemDatabase';
 
+export type FpActionKind =
+  | 'drink'
+  | 'eat'
+  | 'bandage'
+  | 'battery_swap'
+  | 'throw_item'
+  | 'crowbar_swing'
+  | 'door_open'
+  | 'pickup'
+  | 'phone_raise'
+  | 'lighter_flick'
+  | 'ladder_climb'
+  | 'wardrobe_peek'
+  | 'land_bounce'
+  | 'flashlight_click';
+
 /**
  * Refined First-Person 3D Hands, Tactical LED Flashlight & Natural Held-Item Viewmodel.
  * - Left gloved hand holds a detailed cylindrical machined-aluminum tactical LED flashlight
@@ -25,6 +41,11 @@ export class FirstPersonHands {
   private turnLag = 0;
   private equipAlpha = 1;
   private clickRecoil = 0;
+  private activeAction: FpActionKind | null = null;
+  private actionElapsed = 0;
+  private actionDuration = 0.45;
+  private wardrobePeek = false;
+  private landBounce = 0;
   private disposables: { dispose: () => void }[] = [];
   private heldDisposables: { dispose: () => void }[] = [];
 
@@ -178,6 +199,37 @@ export class FirstPersonHands {
 
   public pulseFlashlightClick(): void {
     this.clickRecoil = 1.0;
+    this.playAction('flashlight_click', 0.28);
+  }
+
+  public playAction(kind: FpActionKind, durationSec?: number): void {
+    const defaults: Record<FpActionKind, number> = {
+      drink: 0.95,
+      eat: 0.95,
+      bandage: 1.05,
+      battery_swap: 0.85,
+      throw_item: 0.55,
+      crowbar_swing: 0.48,
+      door_open: 0.44,
+      pickup: 0.36,
+      phone_raise: 0.52,
+      lighter_flick: 0.62,
+      ladder_climb: 0.9,
+      wardrobe_peek: 0.6,
+      land_bounce: 0.34,
+      flashlight_click: 0.28,
+    };
+    this.activeAction = kind;
+    this.actionElapsed = 0;
+    this.actionDuration = durationSec ?? defaults[kind];
+  }
+
+  public setWardrobePeek(active: boolean): void {
+    this.wardrobePeek = active;
+  }
+
+  public triggerLandBounce(strength = 1.0): void {
+    this.landBounce = Math.max(this.landBounce, Math.min(1.5, strength));
   }
 
   public applyCharacterColors(jacketHex: number, gloveHex: number): void {
@@ -335,6 +387,7 @@ export class FirstPersonHands {
       sprinting: boolean;
       yawDelta: number;
       hideRightHand?: boolean;
+      reduceMotion?: boolean;
     }
   ): void {
     const target = ctx.visible ? 1 : 0;
@@ -342,30 +395,173 @@ export class FirstPersonHands {
     this.root.visible = this.equipAlpha > 0.03;
     if (!this.root.visible) return;
 
+    const motionScale = ctx.reduceMotion ? 0.25 : 1.0;
     this.clickRecoil = Math.max(0, this.clickRecoil - dt * 6);
+    this.landBounce = Math.max(0, this.landBounce - dt * 4.5);
     this.flashLensMat.color.setHex(ctx.flashlightOn ? PALETTE.flashlightWarm : 0x262d36);
     this.flashButtonMat.color.setHex(ctx.flashlightOn ? 0x52ff9a : 0xc93535);
 
     this.swayPhase += dt * (1.7 + ctx.playerSpeed * 1.45);
     this.turnLag += (Math.max(-0.04, Math.min(0.04, ctx.yawDelta * 0.5)) - this.turnLag) * Math.min(1, dt * 10);
 
-    const walkAmp = 0.0035 + ctx.playerSpeed * (ctx.sprinting ? 0.0038 : 0.0024);
+    const walkAmp = (0.0035 + ctx.playerSpeed * (ctx.sprinting ? 0.0038 : 0.0024)) * motionScale;
     const bobX = Math.cos(this.swayPhase * 0.5) * walkAmp;
     const bobY = Math.sin(this.swayPhase) * walkAmp;
     const lowerOffset = (1 - this.equipAlpha) * 0.24;
+    const landDip = Math.sin(Math.min(1, this.landBounce) * Math.PI) * 0.055 * motionScale;
 
-    // Left-hand flashlight remains hidden (headlamp/shoulder clip beam via [F]); right hand only shows when holding an item
-    this.leftArmGroup.visible = false;
-    this.rightArmGroup.visible = !ctx.hideRightHand && this.currentHeldId !== null;
+    // Advance blended one-shot action animation if active
+    let rOffX = 0;
+    let rOffY = -landDip;
+    let rOffZ = 0;
+    let rRotX = 0;
+    let rRotY = 0;
+    let rRotZ = 0;
+    let showLeftForAction = false;
+    let lOffX = 0;
+    let lOffY = -landDip;
+    let lOffZ = 0;
+    let lRotX = 0;
+    let lRotY = 0;
+    let lRotZ = 0;
+
+    if (this.activeAction) {
+      this.actionElapsed += dt;
+      const p = Math.min(1, this.actionElapsed / Math.max(0.05, this.actionDuration));
+      const bell = Math.sin(p * Math.PI);
+      const m = motionScale;
+
+      switch (this.activeAction) {
+        case 'drink':
+          rOffX = -0.14 * bell * m;
+          rOffY += 0.11 * bell * m;
+          rOffZ = 0.08 * bell * m;
+          rRotX = 0.65 * bell * m;
+          rRotZ = 0.32 * bell * m;
+          break;
+        case 'eat': {
+          const chew = Math.abs(Math.sin(p * Math.PI * 2));
+          rOffX = -0.13 * bell * m;
+          rOffY += (0.09 * bell + 0.025 * chew) * m;
+          rOffZ = 0.06 * bell * m;
+          rRotX = 0.42 * bell * m;
+          break;
+        }
+        case 'bandage': {
+          showLeftForAction = true;
+          const wrap = Math.sin(p * Math.PI * 3);
+          lOffX = 0.14 * bell * m;
+          lOffY += 0.06 * bell * m;
+          lRotZ = -0.55 * bell * m;
+          rOffX = (-0.16 + wrap * 0.05) * bell * m;
+          rOffY += (0.05 + Math.abs(wrap) * 0.04) * bell * m;
+          rRotZ = (0.45 + wrap * 0.35) * bell * m;
+          break;
+        }
+        case 'battery_swap':
+          showLeftForAction = true;
+          lOffX = 0.06 * bell * m;
+          lOffY += 0.05 * bell * m;
+          lRotX = 0.25 * bell * m;
+          rOffX = -0.18 * bell * m;
+          rOffY += 0.06 * bell * m;
+          rOffZ = 0.04 * bell * m;
+          rRotY = 0.5 * bell * m;
+          break;
+        case 'throw_item': {
+          const wind = p < 0.35 ? -p / 0.35 : Math.sin(((p - 0.35) / 0.65) * Math.PI);
+          rOffY += (p < 0.35 ? 0.08 * -wind : 0.05 * wind) * m;
+          rOffZ = (p < 0.35 ? 0.1 * -wind : -0.16 * wind) * m;
+          rRotX = (p < 0.35 ? 0.65 * -wind : -0.85 * wind) * m;
+          break;
+        }
+        case 'crowbar_swing': {
+          const swing = p < 0.28 ? -p / 0.28 : Math.sin(((p - 0.28) / 0.72) * Math.PI);
+          rOffX = (p < 0.28 ? 0.08 * -swing : -0.22 * swing) * m;
+          rOffY += (p < 0.28 ? 0.1 * -swing : -0.04 * swing) * m;
+          rOffZ = -0.14 * Math.max(0, swing) * m;
+          rRotX = -0.95 * Math.max(0, swing) * m;
+          rRotZ = 0.65 * Math.max(0, swing) * m;
+          break;
+        }
+        case 'door_open':
+          rOffX = -0.08 * bell * m;
+          rOffZ = -0.13 * bell * m;
+          rRotZ = -0.58 * bell * m;
+          break;
+        case 'pickup':
+          rOffX = -0.09 * bell * m;
+          rOffY += -0.1 * bell * m;
+          rOffZ = -0.11 * bell * m;
+          rRotX = -0.45 * bell * m;
+          break;
+        case 'phone_raise':
+          rOffX = -0.14 * bell * m;
+          rOffY += 0.1 * bell * m;
+          rOffZ = 0.05 * bell * m;
+          rRotX = 0.28 * bell * m;
+          rRotY = 0.36 * bell * m;
+          break;
+        case 'lighter_flick':
+          rOffX = -0.11 * bell * m;
+          rOffY += 0.09 * bell * m;
+          rRotX = 0.32 * bell * m;
+          break;
+        case 'ladder_climb': {
+          showLeftForAction = true;
+          const rung = Math.sin(p * Math.PI * 4);
+          lOffY += (0.08 + rung * 0.07) * m;
+          lOffZ = -0.09 * m;
+          rOffY += (0.08 - rung * 0.07) * m;
+          rOffZ = -0.09 * m;
+          break;
+        }
+        case 'flashlight_click':
+          showLeftForAction = true;
+          lOffY += 0.03 * bell * m;
+          lRotX = 0.14 * bell * m;
+          break;
+        default:
+          break;
+      }
+
+      if (p >= 1) {
+        this.activeAction = null;
+      }
+    }
+
+    if (this.wardrobePeek) {
+      showLeftForAction = true;
+      lOffX += 0.05 * motionScale;
+      lOffY += 0.07 * motionScale;
+      lOffZ -= 0.08 * motionScale;
+      rOffX -= 0.05 * motionScale;
+      rOffY += 0.07 * motionScale;
+      rOffZ -= 0.08 * motionScale;
+    }
+
+    this.leftArmGroup.visible = showLeftForAction;
+    if (showLeftForAction) {
+      this.leftArmGroup.position.set(
+        -0.24 + bobX + this.turnLag + lOffX,
+        -0.22 - bobY * 0.85 - lowerOffset + lOffY,
+        -0.27 + lOffZ
+      );
+      this.leftArmGroup.rotation.set(0.05 + lRotX, 0.2 + lRotY, -0.06 + lRotZ);
+    }
+
+    const showRight =
+      !ctx.hideRightHand && (this.currentHeldId !== null || this.activeAction !== null || this.wardrobePeek);
+    this.rightArmGroup.visible = showRight;
     this.rightArmGroup.position.set(
-      0.24 - bobX + this.turnLag,
-      -0.22 - bobY * 0.85 - lowerOffset,
-      -0.31
+      0.24 - bobX + this.turnLag + rOffX,
+      -0.22 - bobY * 0.85 - lowerOffset + rOffY,
+      -0.31 + rOffZ
     );
     this.rightArmGroup.rotation.set(
-      0.08 - Math.sin(this.swayPhase * 0.5) * 0.02,
-      -0.18 - this.turnLag * 1.6,
-      0.05 - (ctx.sprinting ? 0.12 : 0)
+      0.08 - Math.sin(this.swayPhase * 0.5) * 0.02 * motionScale + rRotX,
+      -0.18 - this.turnLag * 1.6 + rRotY,
+      0.05 - (ctx.sprinting ? 0.12 * motionScale : 0) + rRotZ
     );
   }
 

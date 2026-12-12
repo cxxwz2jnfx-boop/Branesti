@@ -425,6 +425,19 @@ export class SfxSynth {
         this.tone(ctx, master, 'triangle', 260, 175, now, 0.14, 0.14);
         break;
       }
+      case 'smoke_cough': {
+        // Brief realistic double smoker cough
+        this.noiseBurst(ctx, master, now, 0.09, 760, 0.22);
+        this.tone(ctx, master, 'sawtooth', 145, 88, now, 0.08, 0.12);
+        this.noiseBurst(ctx, master, now + 0.15, 0.11, 690, 0.18);
+        this.tone(ctx, master, 'sawtooth', 132, 78, now + 0.15, 0.09, 0.1);
+        break;
+      }
+      case 'car_skid': {
+        this.noiseBurst(ctx, master, now, 0.34, 2400, 0.18);
+        this.tone(ctx, master, 'sawtooth', 1120, 740, now, 0.32, 0.08);
+        break;
+      }
       default: {
         this.tone(ctx, master, 'sine', 440, 440, now, 0.06, 0.1);
       }

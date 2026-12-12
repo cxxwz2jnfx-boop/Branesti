@@ -218,7 +218,8 @@ export class ConsumableHandFX {
     timeSec: number,
     moveSpeed: number,
     canShow: boolean,
-    isHoldingUse: boolean
+    isHoldingUse: boolean,
+    reduceMotion = false
   ): void {
     this.updateSmokeParticles(dt);
 
@@ -228,9 +229,10 @@ export class ConsumableHandFX {
     }
 
     this.syncVisibility(true);
+    const motionScale = reduceMotion ? 0.25 : 1.0;
     this.bobPhase += dt * (moveSpeed > 0.25 ? 7.2 : 1.6);
-    const swayX = Math.sin(this.bobPhase * 0.5) * (moveSpeed > 0.25 ? 0.01 : 0.003);
-    const swayY = Math.abs(Math.cos(this.bobPhase)) * (moveSpeed > 0.25 ? 0.01 : 0.002);
+    const swayX = Math.sin(this.bobPhase * 0.5) * (moveSpeed > 0.25 ? 0.01 : 0.003) * motionScale;
+    const swayY = Math.abs(Math.cos(this.bobPhase)) * (moveSpeed > 0.25 ? 0.01 : 0.002) * motionScale;
 
     if (this.isSmoking) {
       // Lighter ignition intro animation
@@ -262,12 +264,16 @@ export class ConsumableHandFX {
           this.bus.emit('sfxTrigger', { id: 'smoke_inhale', volume: 0.65 });
         }
       } else if (this.wasHoldingInhale && this.inhaleHoldSec >= 0.16) {
-        // Release after taking a drag -> exhale realistic smoke cloud
+        // Release after taking a drag -> exhale realistic smoke cloud (+ occasional smoker cough)
+        const deepDrag = this.inhaleHoldSec >= 0.45;
         this.inhaleHoldSec = 0;
         this.inhaleAudioCooldown = 0;
         const smokedKind = this.activeKind === 'joint' ? 'joint' : 'cigarette';
         this.usesLeft = Math.max(0, this.usesLeft - 1);
         this.bus.emit('sfxTrigger', { id: 'smoke_exhale', volume: 0.72 });
+        if (deepDrag && Math.random() < 0.22) {
+          setTimeout(() => this.bus.emit('sfxTrigger', { id: 'smoke_cough', volume: 0.55 }), 240);
+        }
         this.spawnExhaleCloud(smokedKind === 'joint' ? 9 : 7);
         this.callbacks.onPuffCompleted(smokedKind);
 

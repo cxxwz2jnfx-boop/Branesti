@@ -59,6 +59,7 @@ export interface GameSettings {
   pauseInQuickMenus: boolean;
   mouseSensitivity: number; // 0.2 - 3.0
   invertY: boolean;
+  reduceMotion: boolean;
   keybinds: Record<ActionName, string>;
 }
 
@@ -118,6 +119,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   pauseInQuickMenus: false,
   mouseSensitivity: 1.0,
   invertY: false,
+  reduceMotion: false,
   keybinds: { ...DEFAULT_KEYBINDS },
 };
 

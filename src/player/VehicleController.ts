@@ -45,7 +45,13 @@ export class VehicleController {
   private wheels: THREE.Mesh[] = [];
   private driverDoorPivot!: THREE.Group;
   private doorOpenAlpha = 0;
+  private enterAnimTimer = 0;
+  private enterCamFrom = new THREE.Vector3();
   private steeringWheel: THREE.Group;
+  private driverHandsGroup: THREE.Group;
+  private driverJacketMat!: THREE.MeshStandardMaterial;
+  private driverGloveMat!: THREE.MeshStandardMaterial;
+  private skidSfxCooldown = 0;
   private wiperLeft!: THREE.Group;
   private wiperRight!: THREE.Group;
   private dashLight: THREE.PointLight;
@@ -328,6 +334,25 @@ export class VehicleController {
     const wheelEmblem = new THREE.Mesh(track(new THREE.BoxGeometry(0.046, 0.036, 0.01)), chromeMat);
     wheelEmblem.position.set(0, 0, -0.024);
     this.steeringWheel.add(wheelRing, spokeH, spokeV, wheelHub, wheelEmblem);
+
+    // Visible gloved driver hands gripping the 9-and-3 positions of the Dacia steering wheel
+    this.driverJacketMat = track(new THREE.MeshStandardMaterial({ color: 0x354836, roughness: 0.9 }));
+    this.driverGloveMat = track(new THREE.MeshStandardMaterial({ color: 0x1f2228, roughness: 0.78 }));
+    this.driverHandsGroup = new THREE.Group();
+    const dArmGeo = track(new THREE.CylinderGeometry(0.034, 0.044, 0.3, 8));
+    dArmGeo.rotateX(Math.PI / 2);
+    const dGloveGeo = track(new THREE.BoxGeometry(0.068, 0.056, 0.082));
+    for (const side of [-1, 1]) {
+      const glove = new THREE.Mesh(dGloveGeo, this.driverGloveMat);
+      glove.position.set(side * 0.172, 0.015, -0.016);
+      glove.rotation.z = side * -0.18;
+      const forearm = new THREE.Mesh(dArmGeo, this.driverJacketMat);
+      forearm.position.set(side * 0.21, -0.08, -0.16);
+      forearm.rotation.set(0.32, side * -0.22, 0);
+      this.driverHandsGroup.add(glove, forearm);
+    }
+    this.driverHandsGroup.visible = false;
+    this.steeringWheel.add(this.driverHandsGroup);
     this.bodyRig.add(this.steeringWheel);
 
     this.dashLight = new THREE.PointLight(0xffb464, 0, 2.4, 1.6);
@@ -531,9 +556,23 @@ export class VehicleController {
     return this.isPlayerInside && this.doorsLocked && !this.engineRunning && !this.headlightsOn;
   }
 
-  public enter(autoHeadlights = false): void {
+  public applyCharacterColors(jacketHex: number, gloveHex: number): void {
+    this.driverJacketMat.color.setHex(jacketHex);
+    this.driverGloveMat.color.setHex(gloveHex);
+  }
+
+  public enter(autoHeadlights = false, fromCamPos?: THREE.Vector3): void {
     this.isPlayerInside = true;
     this.doorsLocked = true;
+    this.doorOpenAlpha = 1.0;
+    this.enterAnimTimer = 0.8;
+    if (fromCamPos) {
+      this.enterCamFrom.copy(fromCamPos);
+    } else {
+      const leftX = Math.cos(this.rotY);
+      const leftZ = -Math.sin(this.rotY);
+      this.enterCamFrom.set(this.position.x + leftX * 1.75, this.position.y + 1.58, this.position.z + leftZ * 1.75);
+    }
     this.engineRunning = !this.stalled && this.fuel > 0;
     if (autoHeadlights && !this.stalled) {
       this.headlightsOn = true;
@@ -604,10 +643,12 @@ export class VehicleController {
     this.bus.emit('toast', { text: 'Dacia Logan IF 07 BRN a fost reparata! Motorul poate porni.', kind: 'success' });
   }
 
-  public update(dt: number, camera: THREE.PerspectiveCamera, isRaining: boolean): void {
+  public update(dt: number, camera: THREE.PerspectiveCamera, isRaining: boolean, reduceMotion = false): void {
     this.elapsedSec += dt;
+    this.skidSfxCooldown = Math.max(0, this.skidSfxCooldown - dt);
     let targetPitch = 0;
     let targetRoll = 0;
+    this.driverHandsGroup.visible = this.isPlayerInside && this.cameraMode === 'cockpit';
 
     if (this.isPlayerInside) {
       if (this.input.wasActionPressed('headlights')) {
@@ -659,6 +700,10 @@ export class VehicleController {
             this.engineRunning = false;
           }
           if (Math.abs(this.speed) > 1) targetPitch = 0.032;
+          if (Math.abs(this.speed) > 6.5 && this.skidSfxCooldown <= 0) {
+            this.skidSfxCooldown = 0.85;
+            this.bus.emit('sfxTrigger', { id: 'car_skid', volume: 0.65 });
+          }
         } else if (throttle > 0) {
           this.speed = Math.min(CONSTANTS.VEHICLE.MAX_SPEED, this.speed + CONSTANTS.VEHICLE.ACCEL * dt);
           targetPitch = -0.022;
@@ -753,7 +798,10 @@ export class VehicleController {
       this.pitchTilt += (targetPitch - this.pitchTilt) * Math.min(1, dt * 8);
       this.rollTilt += (targetRoll - this.rollTilt) * Math.min(1, dt * 8);
       this.syncTransform();
-      this.updateCamera(camera);
+      if (this.enterAnimTimer > 0) {
+        this.enterAnimTimer = Math.max(0, this.enterAnimTimer - dt);
+      }
+      this.updateCamera(camera, reduceMotion);
     } else {
       this.speed = 0;
       this.dashLight.intensity = 0;
@@ -786,7 +834,7 @@ export class VehicleController {
     this.bodyRig.rotation.set(this.pitchTilt, 0, this.rollTilt);
   }
 
-  private updateCamera(camera: THREE.PerspectiveCamera): void {
+  private updateCamera(camera: THREE.PerspectiveCamera, reduceMotion = false): void {
     const fwdX = Math.sin(this.rotY);
     const fwdZ = Math.cos(this.rotY);
     const leftX = Math.cos(this.rotY);
@@ -794,9 +842,19 @@ export class VehicleController {
 
     if (this.cameraMode === 'cockpit') {
       const eyeX = this.position.x + leftX * 0.36 - fwdX * 0.12;
-      const eyeY = this.position.y + 1.41 + this.bodyRig.position.y;
+      const eyeY = this.position.y + 1.41 + (reduceMotion ? 0 : this.bodyRig.position.y);
       const eyeZ = this.position.z + leftZ * 0.36 - fwdZ * 0.12;
-      camera.position.set(eyeX, eyeY, eyeZ);
+      if (this.enterAnimTimer > 0 && !reduceMotion) {
+        const a = 1 - this.enterAnimTimer / 0.8;
+        const ease = 1 - Math.pow(1 - a, 3);
+        camera.position.set(
+          THREE.MathUtils.lerp(this.enterCamFrom.x, eyeX, ease),
+          THREE.MathUtils.lerp(this.enterCamFrom.y, eyeY, ease),
+          THREE.MathUtils.lerp(this.enterCamFrom.z, eyeZ, ease)
+        );
+      } else {
+        camera.position.set(eyeX, eyeY, eyeZ);
+      }
       camera.lookAt(eyeX + fwdX * 24, eyeY - 0.15, eyeZ + fwdZ * 24);
     } else {
       camera.position.set(

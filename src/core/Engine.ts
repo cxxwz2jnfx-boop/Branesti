@@ -787,6 +787,13 @@ export class Engine {
       });
     });
 
+    this.bus.on('sfxTrigger', ({ id }) => {
+      if (id === 'footstep_land') this.hands?.triggerLandBounce(0.95);
+      else if (id === 'battery_swap') this.hands?.playAction('battery_swap');
+      else if (id === 'pickup') this.hands?.playAction('pickup');
+      else if (id === 'phone_ring') this.hands?.playAction('phone_raise');
+    });
+
     this.bus.on('midnight', ({ day }) => {
       this.wards.applyNightlyDecay(this.clock.cordonLevel);
       if (this.uiState.state === 'playing') {
@@ -1265,6 +1272,7 @@ export class Engine {
         this.hands.applyCharacterColors(profile.jacketColor, profile.gloveColor);
         this.weapons.applyCharacterColors(profile.jacketColor, profile.gloveColor);
         this.consumableFX.applyCharacterColors(profile.jacketColor, profile.gloveColor);
+        this.vehicle?.applyCharacterColors(profile.jacketColor, profile.gloveColor);
         this.mainMenu.show();
         this.bus.emit('toast', {
           text: `Personajul principal "${profile.name}" a fost salvat pentru toate lumile tale!`,
@@ -1284,6 +1292,7 @@ export class Engine {
     this.hands.applyCharacterColors(p.jacketColor, p.gloveColor);
     this.weapons.applyCharacterColors(p.jacketColor, p.gloveColor);
     this.consumableFX.applyCharacterColors(p.jacketColor, p.gloveColor);
+    this.vehicle?.applyCharacterColors(p.jacketColor, p.gloveColor);
     this.vitals.healMult = p.perk === 'survivor' ? 1.2 : 1.0;
     this.vitals.staminaRegenMult = p.perk === 'scout' ? 1.18 : 1.0;
     this.player.perkSpeedMult = p.perk === 'scout' ? 1.08 : 1.0;
@@ -1822,6 +1831,7 @@ export class Engine {
       if (this.inventory.consumeItem(itemId, 1)) {
         this.incenseAuraUntil = this.elapsedSec + 45;
         this.vitals.adjustSanity(20);
+        this.hands.playAction('lighter_flick');
         this.bus.emit('sfxTrigger', { id: 'ward_apply', volume: 0.75 });
         this.bus.emit('toast', {
           text: '✨ Ai aprins Tamaie! Aura protectoare & camuflaj anti-fantome timp de 45 s (+20 Luciditate)!',
@@ -1835,6 +1845,7 @@ export class Engine {
       if (this.inventory.consumeItem(itemId, 1)) {
         this.flashlight.battery = Math.min(100, this.flashlight.battery + 45);
         this.vitals.adjustSanity(25);
+        this.hands.playAction('lighter_flick');
         this.bus.emit('sfxTrigger', { id: 'ward_apply', volume: 0.7 });
         this.bus.emit('toast', { text: '🔥 Torta Improvizata: +45% Baterie Lanterna si +25 Luciditate!', kind: 'success' });
       }
@@ -1846,7 +1857,22 @@ export class Engine {
       return;
     }
 
+    if (itemId === 'ranga') {
+      this.hands.playAction('crowbar_swing');
+      this.bus.emit('sfxTrigger', { id: 'door_open', volume: 0.65 });
+      return;
+    }
+
     if (this.inventory.consumeItem(itemId, 1)) {
+      if (itemId === 'apa_minerala' || itemId === 'apa_sfintita') {
+        this.hands.playAction('drink');
+      } else if (itemId === 'bandaj' || itemId === 'trusa_prim_ajutor' || itemId === 'calmante') {
+        this.hands.playAction('bandage');
+      } else if (def.hungerGain) {
+        this.hands.playAction('eat');
+      } else {
+        this.hands.playAction('pickup');
+      }
       if (def.hungerGain) {
         this.vitals.restoreHunger(def.hungerGain);
         this.vitals.addStamina(28);
@@ -1861,6 +1887,7 @@ export class Engine {
 
   private throwDefenseItem(itemId: ItemId): void {
     if (!this.inventory.consumeItem(itemId, 1)) return;
+    this.hands.playAction('throw_item');
     const fwd = this.player.getForwardDirection();
     const tx = this.player.position.x + fwd.x * 10;
     const tz = this.player.position.z + fwd.z * 10;
@@ -2502,7 +2529,7 @@ export class Engine {
         // Player or Vehicle movement + Vehicle Ramming against Ghosts, Police & Street NPCs
         const zoomFov = this.dslr.getZoomFovOverride(this.settings.get().fov);
         if (this.vehicle.isPlayerInside) {
-          this.vehicle.update(dt, this.camera, this.weather.isRaining);
+          this.vehicle.update(dt, this.camera, this.weather.isRaining, this.settings.get().reduceMotion);
           this.player.position.copy(this.vehicle.position);
 
           const carSpd = this.vehicle.speed;
@@ -2548,17 +2575,20 @@ export class Engine {
             }
           }
         } else if (gameplayActive) {
+          const reduceMotion = this.settings.get().reduceMotion;
           this.player.update(dt, this.weather.isRaining, zoomFov);
-          this.vehicle.update(dt, this.camera, this.weather.isRaining);
+          this.vehicle.update(dt, this.camera, this.weather.isRaining, reduceMotion);
           if (this.vehicleExitAnimTimer > 0) {
             this.vehicleExitAnimTimer = Math.max(0, this.vehicleExitAnimTimer - dt);
-            const alpha = 1 - this.vehicleExitAnimTimer / 0.34;
-            const eased = alpha * alpha * (3 - 2 * alpha);
-            const targetEye = this.camera.position.clone();
-            this.camera.position.lerpVectors(this.vehicleExitCamFrom, targetEye, eased);
+            if (!reduceMotion) {
+              const alpha = 1 - this.vehicleExitAnimTimer / 0.8;
+              const eased = 1 - Math.pow(1 - alpha, 3);
+              const targetEye = this.camera.position.clone();
+              this.camera.position.lerpVectors(this.vehicleExitCamFrom, targetEye, eased);
+            }
           }
         } else {
-          this.vehicle.update(dt, this.camera, this.weather.isRaining);
+          this.vehicle.update(dt, this.camera, this.weather.isRaining, this.settings.get().reduceMotion);
         }
         this.bloodFX.update(dt);
 
@@ -2582,12 +2612,15 @@ export class Engine {
           this.consumableFX.isSmoking &&
           (this.input.isMouseDown(0) || this.input.isMouseDown(2));
         const isAdsGun = gameplayActive && weaponVisible && this.weapons.equipped !== 'none' && this.input.isMouseDown(2);
-        this.consumableFX.update(dt, this.elapsedSec, this.player.speedScalar, weaponVisible, holdingSmoke);
+        const reduceMotion = this.settings.get().reduceMotion;
+        this.consumableFX.update(dt, this.elapsedSec, this.player.speedScalar, weaponVisible, holdingSmoke, reduceMotion);
         this.weapons.update(dt, this.player.speedScalar, weaponVisible && !this.consumableFX.isActive, isAdsGun);
         if (this.weapons.pendingCameraPitchKick > 0) {
-          this.player.pitch = Math.min(1.42, this.player.pitch + this.weapons.pendingCameraPitchKick);
+          const kickScale = reduceMotion ? 0.3 : 1.0;
+          this.player.pitch = Math.min(1.42, this.player.pitch + this.weapons.pendingCameraPitchKick * kickScale);
           this.weapons.pendingCameraPitchKick = 0;
         }
+        this.hands.setWardrobePeek(this.hiding.inWardrobe);
         this.hands.update(dt, {
           visible: weaponVisible,
           flashlightOn: this.flashlight.isEffectivelyLit,
@@ -2595,6 +2628,7 @@ export class Engine {
           sprinting: this.player.isSprinting,
           yawDelta: this.player.lastYawDelta,
           hideRightHand: this.weapons.equipped !== 'none' || this.consumableFX.isActive,
+          reduceMotion,
         });
 
         // 3D DSLR Camera system
@@ -2629,26 +2663,29 @@ export class Engine {
               this.dossier.collect(id as never);
               this.achievements.recordProgress('anchetator_pustnicu', this.dossier.collected.size, true);
             },
-            onEnterVehicle: () => this.vehicle.enter(this.weather.nightFactor > 0.25),
+            onEnterVehicle: () => this.vehicle.enter(this.weather.nightFactor > 0.25, this.camera.position.clone()),
             onExitVehicle: () => {
               const res = this.vehicle.exit();
               this.vehicleExitCamFrom.copy(res.startCamPos);
-              this.vehicleExitAnimTimer = 0.34;
+              this.vehicleExitAnimTimer = 0.8;
               this.player.teleport(res.pos.x, res.pos.y, res.pos.z, res.yaw);
             },
             onEnterInterior: (intId) => {
+              this.hands.playAction('door_open');
               this.interiors.enterInterior(intId, (pos, yaw) => {
                 this.player.setLayer('interior', intId, pos.y - 0.05);
                 this.player.teleport(pos.x, pos.y, pos.z, yaw);
               });
             },
             onExitInterior: () => {
+              this.hands.playAction('door_open');
               this.interiors.exitToExterior((pos, yaw) => {
                 this.player.setLayer('exterior');
                 this.player.teleport(pos.x, pos.y, pos.z, yaw);
               });
             },
             onEnterSewer: (mhId) => {
+              this.hands.playAction('ladder_climb');
               const mh = this.sewer.manholes.find((m) => m.id === mhId) || this.sewer.manholes[0];
               this.interiors.forceHideActiveForSewer();
               this.sewer.enterSewer(mh, (pos) => {
@@ -2658,6 +2695,7 @@ export class Engine {
               });
             },
             onExitSewer: (mhId) => {
+              this.hands.playAction('ladder_climb');
               const mh = this.sewer.manholes.find((m) => m.id === mhId) || this.sewer.manholes[0];
               this.sewer.exitSewer(mh, (pos) => {
                 this.player.setLayer('exterior');
@@ -2673,6 +2711,7 @@ export class Engine {
             onUseLadder: (toTop) => {
               const lad = this.landmarks.watchTowerLadder;
               if (!lad) return;
+              this.hands.playAction('ladder_climb');
               this.bus.emit('sfxTrigger', { id: 'manhole_open' });
               if (toTop) {
                 this.player.teleport(lad.exitX, lad.topY + 0.1, lad.exitZ, this.player.yaw);
