@@ -30,6 +30,7 @@ export class TimeWeatherSystem {
   private rainDummy = new THREE.Object3D();
   private bus: EventBus;
   private fogQualityScale = 1.0;
+  private drawDistanceFogScale = 1.0;
 
   private topCol = new THREE.Color();
   private horCol = new THREE.Color();
@@ -105,6 +106,10 @@ export class TimeWeatherSystem {
 
   public setVolumetricFogQuality(q: 'low' | 'medium' | 'high'): void {
     this.fogQualityScale = q === 'low' ? 0.82 : q === 'high' ? 1.12 : 1.0;
+  }
+
+  public setDrawDistance(dist: number): void {
+    this.drawDistanceFogScale = dist <= 350 ? 1.48 : dist <= 650 ? 1.08 : dist <= 1100 ? 0.86 : 0.68;
   }
 
   public reseed(seed: number): void {
@@ -208,7 +213,7 @@ export class TimeWeatherSystem {
     else if (this.weather === 'ploaie') targetFog = 0.0074;
     else if (this.weather === 'furtuna') targetFog = 0.0082;
     if (this.blackoutActive) targetFog = Math.max(targetFog, 0.013);
-    targetFog *= this.fogQualityScale;
+    targetFog *= this.fogQualityScale * this.drawDistanceFogScale;
 
     this.fogDensity = isInteriorOrSewer ? 0.016 : targetFog;
     this.fogCol.copy(isInteriorOrSewer ? new THREE.Color(0x0c0e14) : this.horCol);

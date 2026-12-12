@@ -1,13 +1,16 @@
 import {
+  BlendFunction,
   BloomEffect,
   Effect,
   EffectComposer,
   EffectPass,
   FXAAEffect,
   KernelSize,
+  NormalPass,
   RenderPass,
   SMAAEffect,
   SMAAPreset,
+  SSAOEffect,
   ToneMappingEffect,
   ToneMappingMode,
 } from 'postprocessing';
@@ -66,8 +69,27 @@ export class PostProcessing {
     };
     this.composer.addPass(renderPass);
 
-    // Pass 2: HDR scene effects before lens distortion/grading
+    // Pass 2: Real screen-space AO (NormalPass + SSAOEffect) and HDR Bloom before lens grading
     const hdrEffects: Effect[] = [];
+    if (settings.ssao) {
+      const normalPass = new NormalPass(this.scene, this.camera, { resolutionScale: 0.5 });
+      this.composer.addPass(normalPass);
+      const ssao = new SSAOEffect(this.camera, normalPass.texture, {
+        blendFunction: BlendFunction.MULTIPLY,
+        samples: 11,
+        rings: 4,
+        worldDistanceThreshold: 48,
+        worldDistanceFalloff: 14,
+        worldProximityThreshold: 0.45,
+        worldProximityFalloff: 0.18,
+        luminanceInfluence: 0.65,
+        radius: 0.16,
+        intensity: 1.45,
+        bias: 0.03,
+        resolutionScale: 0.5,
+      });
+      hdrEffects.push(ssao);
+    }
     if (settings.bloom !== 'off') {
       const bloom = new BloomEffect({
         mipmapBlur: true,

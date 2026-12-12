@@ -5,13 +5,12 @@ import type { LensProfileId } from '../config/Constants';
 const LENS_FILTERS_FRAGMENT = /* glsl */ `
   uniform int uProfile;       // 0 = Standard, 1 = DSLR 35mm, 2 = Bodycam, 3 = VHS
   uniform float uTime;
-  uniform float uDof;         // 0 or 1
+  uniform float uDof;         // 0 or 1 (DSLR viewfinder shallow-depth optical bokeh only)
   uniform float uGrain;       // 0..1
   uniform float uChromatic;   // 0..1
   uniform float uVignette;    // 0..1
   uniform float uHallucinate; // 0..1 (sanity < 30 lens warp)
   uniform float uDread;       // 0..1
-  uniform float uSsao;        // 0 or 1 subtle shadow depth contrast
   uniform float uHighEffect;  // 0..1 psychedelic Amsterdam high effect
   uniform float uDrunkEffect; // 0..1 warm double-vision drunk sway effect
 
@@ -65,15 +64,19 @@ const LENS_FILTERS_FRAGMENT = /* glsl */ `
     float b = texture2D(inputBuffer, clamp(p - caDir, 0.001, 0.999)).b;
     vec3 col = vec3(r, g, b);
 
-    // Subtle edge depth-of-field bokeh
+    // DSLR viewfinder-only shallow-aperture optical bokeh around focus center
     if (uDof > 0.5) {
-      float blurR = smoothstep(0.24, 0.72, edgeDist) * 0.0032;
+      float blurR = smoothstep(0.18, 0.65, edgeDist) * 0.0055;
       if (blurR > 0.0002) {
-        vec3 acc = col * 0.4;
-        acc += texture2D(inputBuffer, clamp(p + vec2(blurR, blurR), 0.001, 0.999)).rgb * 0.15;
-        acc += texture2D(inputBuffer, clamp(p + vec2(-blurR, blurR), 0.001, 0.999)).rgb * 0.15;
-        acc += texture2D(inputBuffer, clamp(p + vec2(blurR, -blurR), 0.001, 0.999)).rgb * 0.15;
-        acc += texture2D(inputBuffer, clamp(p + vec2(-blurR, -blurR), 0.001, 0.999)).rgb * 0.15;
+        vec3 acc = col * 0.28;
+        acc += texture2D(inputBuffer, clamp(p + vec2(blurR, 0.0), 0.001, 0.999)).rgb * 0.12;
+        acc += texture2D(inputBuffer, clamp(p + vec2(-blurR, 0.0), 0.001, 0.999)).rgb * 0.12;
+        acc += texture2D(inputBuffer, clamp(p + vec2(0.0, blurR), 0.001, 0.999)).rgb * 0.12;
+        acc += texture2D(inputBuffer, clamp(p + vec2(0.0, -blurR), 0.001, 0.999)).rgb * 0.12;
+        acc += texture2D(inputBuffer, clamp(p + vec2(blurR * 0.72, blurR * 0.72), 0.001, 0.999)).rgb * 0.06;
+        acc += texture2D(inputBuffer, clamp(p + vec2(-blurR * 0.72, blurR * 0.72), 0.001, 0.999)).rgb * 0.06;
+        acc += texture2D(inputBuffer, clamp(p + vec2(blurR * 0.72, -blurR * 0.72), 0.001, 0.999)).rgb * 0.06;
+        acc += texture2D(inputBuffer, clamp(p + vec2(-blurR * 0.72, -blurR * 0.72), 0.001, 0.999)).rgb * 0.06;
         col = acc;
       }
     }
@@ -95,13 +98,6 @@ const LENS_FILTERS_FRAGMENT = /* glsl */ `
       col *= scan;
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(col, vec3(luma * 1.03, luma * 0.98, luma * 0.92), 0.22);
-    }
-
-    // Optional shadow depth contrast boost when SSAO setting is enabled
-    if (uSsao > 0.5) {
-      vec3 safeCol = clamp(col, 0.0, 1.0);
-      vec3 deep = pow(safeCol, vec3(1.08));
-      col = mix(col, deep + max(col - 1.0, 0.0), 0.35);
     }
 
     // Warm vibrant psychedelic color pulse while high
@@ -152,7 +148,6 @@ export class LensFiltersEffect extends Effect {
         ['uVignette', new Uniform(0.22)],
         ['uHallucinate', new Uniform(0)],
         ['uDread', new Uniform(0.1)],
-        ['uSsao', new Uniform(0)],
         ['uHighEffect', new Uniform(0)],
         ['uDrunkEffect', new Uniform(0)],
       ]),
@@ -168,7 +163,6 @@ export class LensFiltersEffect extends Effect {
     vignette: number;
     hallucinate: number;
     dread: number;
-    ssao?: boolean;
     highEffect?: number;
     drunkEffect?: number;
   }): void {
@@ -188,7 +182,6 @@ export class LensFiltersEffect extends Effect {
     this.uniforms.get('uVignette')!.value = params.vignette / 100;
     this.uniforms.get('uHallucinate')!.value = params.hallucinate;
     this.uniforms.get('uDread')!.value = params.dread;
-    this.uniforms.get('uSsao')!.value = params.ssao ? 1 : 0;
     this.uniforms.get('uHighEffect')!.value = Math.max(0, Math.min(1, params.highEffect ?? 0));
     this.uniforms.get('uDrunkEffect')!.value = Math.max(0, Math.min(1, params.drunkEffect ?? 0));
   }

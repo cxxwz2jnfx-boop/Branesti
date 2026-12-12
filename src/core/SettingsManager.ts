@@ -16,6 +16,7 @@ export type ActionName =
   | 'reloadBattery'
   | 'throwItem'
   | 'phone'
+  | 'phoneCalls'
   | 'map'
   | 'dossier'
   | 'inventory'
@@ -76,6 +77,7 @@ export const DEFAULT_KEYBINDS: Record<ActionName, string> = {
   reloadBattery: 'KeyR',
   throwItem: 'KeyG',
   phone: 'Tab',
+  phoneCalls: 'KeyU',
   map: 'KeyM',
   dossier: 'KeyJ',
   inventory: 'KeyI',
@@ -96,7 +98,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   drawDistance: 650,
   vegetationDensity: 'high',
   volumetricFog: 'medium',
-  ssao: false,
+  ssao: true,
   bloom: 'subtle',
   fov: 75,
   showFps: false,
@@ -120,84 +122,164 @@ export const DEFAULT_SETTINGS: GameSettings = {
 };
 
 const STORAGE_KEY = 'branesti_settings_v3';
+const CUSTOM_SNAPSHOT_KEY = 'branesti_settings_custom_v1';
+
+type QualityOverlay = Pick<
+  GameSettings,
+  'renderScale' | 'antiAliasing' | 'shadowQuality' | 'drawDistance' | 'vegetationDensity' | 'volumetricFog' | 'ssao' | 'bloom'
+>;
+
+const QUALITY_OVERLAY_KEYS: (keyof QualityOverlay)[] = [
+  'renderScale',
+  'antiAliasing',
+  'shadowQuality',
+  'drawDistance',
+  'vegetationDensity',
+  'volumetricFog',
+  'ssao',
+  'bloom',
+];
+
+const QUALITY_PRESETS: Record<Exclude<QualityPresetId, 'custom'>, QualityOverlay> = {
+  low: {
+    renderScale: 75,
+    antiAliasing: 'off',
+    shadowQuality: 512,
+    drawDistance: 350,
+    vegetationDensity: 'low',
+    volumetricFog: 'low',
+    ssao: false,
+    bloom: 'off',
+  },
+  medium: {
+    renderScale: 100,
+    antiAliasing: 'smaa',
+    shadowQuality: 1024,
+    drawDistance: 650,
+    vegetationDensity: 'medium',
+    volumetricFog: 'medium',
+    ssao: false,
+    bloom: 'subtle',
+  },
+  high: {
+    renderScale: 100,
+    antiAliasing: 'smaa',
+    shadowQuality: 2048,
+    drawDistance: 1100,
+    vegetationDensity: 'high',
+    volumetricFog: 'medium',
+    ssao: true,
+    bloom: 'subtle',
+  },
+  ultra: {
+    renderScale: 125,
+    antiAliasing: 'msaa',
+    shadowQuality: 4096,
+    drawDistance: 1800,
+    vegetationDensity: 'high',
+    volumetricFog: 'high',
+    ssao: true,
+    bloom: 'intense',
+  },
+};
 
 export class SettingsManager {
   private settings: GameSettings;
+  private customQuality: QualityOverlay;
   private bus: EventBus;
 
   constructor(bus: EventBus) {
     this.bus = bus;
     this.settings = this.load();
+    this.customQuality = this.loadCustomQuality();
   }
 
   public get(): GameSettings {
     return this.settings;
   }
 
+  public getCustomSnapshot(): QualityOverlay {
+    return { ...this.customQuality };
+  }
+
   public update(patch: Partial<GameSettings>): void {
+    const touchedQuality = QUALITY_OVERLAY_KEYS.some((k) => patch[k] !== undefined);
+    const nextPreset: QualityPresetId =
+      patch.qualityPreset !== undefined
+        ? patch.qualityPreset
+        : touchedQuality
+        ? 'custom'
+        : this.settings.qualityPreset;
+
     this.settings = {
       ...this.settings,
       ...patch,
+      qualityPreset: nextPreset,
       keybinds: patch.keybinds
         ? { ...this.settings.keybinds, ...patch.keybinds }
         : this.settings.keybinds,
     };
+
+    if (touchedQuality && nextPreset === 'custom') {
+      this.customQuality = this.extractQuality(this.settings);
+      this.saveCustomQuality();
+    }
+
     this.save();
     this.bus.emit('settingsChanged', {});
   }
 
   public applyQualityPreset(preset: QualityPresetId): void {
     if (preset === 'custom') {
-      this.update({ qualityPreset: 'custom' });
+      this.settings = {
+        ...this.settings,
+        ...this.customQuality,
+        qualityPreset: 'custom',
+      };
+      this.save();
+      this.bus.emit('settingsChanged', {});
       return;
     }
-    const table: Record<Exclude<QualityPresetId, 'custom'>, Partial<GameSettings>> = {
-      low: {
-        qualityPreset: 'low',
-        renderScale: 75,
-        antiAliasing: 'off',
-        shadowQuality: 512,
-        drawDistance: 350,
-        vegetationDensity: 'low',
-        volumetricFog: 'low',
-        ssao: false,
-        bloom: 'off',
-      },
-      medium: {
-        qualityPreset: 'medium',
-        renderScale: 100,
-        antiAliasing: 'smaa',
-        shadowQuality: 1024,
-        drawDistance: 650,
-        vegetationDensity: 'medium',
-        volumetricFog: 'medium',
-        ssao: false,
-        bloom: 'subtle',
-      },
-      high: {
-        qualityPreset: 'high',
-        renderScale: 100,
-        antiAliasing: 'smaa',
-        shadowQuality: 2048,
-        drawDistance: 1100,
-        vegetationDensity: 'high',
-        volumetricFog: 'medium',
-        ssao: false,
-        bloom: 'subtle',
-      },
-      ultra: {
-        qualityPreset: 'ultra',
-        renderScale: 125,
-        antiAliasing: 'msaa',
-        shadowQuality: 4096,
-        drawDistance: 1800,
-        vegetationDensity: 'high',
-        volumetricFog: 'high',
-        ssao: true,
-        bloom: 'intense',
-      },
+    this.settings = {
+      ...this.settings,
+      ...QUALITY_PRESETS[preset],
+      qualityPreset: preset,
     };
-    this.update(table[preset]);
+    this.save();
+    this.bus.emit('settingsChanged', {});
+  }
+
+  private extractQuality(s: GameSettings): QualityOverlay {
+    return {
+      renderScale: s.renderScale,
+      antiAliasing: s.antiAliasing,
+      shadowQuality: s.shadowQuality,
+      drawDistance: s.drawDistance,
+      vegetationDensity: s.vegetationDensity,
+      volumetricFog: s.volumetricFog,
+      ssao: s.ssao,
+      bloom: s.bloom,
+    };
+  }
+
+  private loadCustomQuality(): QualityOverlay {
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_SNAPSHOT_KEY);
+      if (raw) {
+        return { ...QUALITY_PRESETS.high, ...(JSON.parse(raw) as Partial<QualityOverlay>) };
+      }
+    } catch {
+      // Ignore
+    }
+    return this.extractQuality(this.settings);
+  }
+
+  private saveCustomQuality(): void {
+    try {
+      window.localStorage.setItem(CUSTOM_SNAPSHOT_KEY, JSON.stringify(this.customQuality));
+    } catch {
+      // Ignore
+    }
   }
 
   public applyLensProfile(profile: LensProfileId): void {

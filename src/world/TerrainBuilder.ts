@@ -145,6 +145,18 @@ export class TerrainBuilder {
     void palette;
   }
 
+  public updateCulling(playerPos: THREE.Vector3, drawDistance: number): void {
+    const maxDist = Math.max(240, drawDistance);
+    for (let i = 0; i < this.chunkMeshes.length; i++) {
+      const m = this.chunkMeshes[i];
+      const sphere = m.geometry.boundingSphere;
+      const radius = sphere ? sphere.radius : 180;
+      const dx = m.position.x - playerPos.x;
+      const dz = m.position.z - playerPos.z;
+      m.visible = dx * dx + dz * dz <= (maxDist + radius) * (maxDist + radius);
+    }
+  }
+
   public dispose(): void {
     for (const g of this.geometries) g.dispose();
     this.skirtMat?.dispose();

@@ -21,6 +21,7 @@ export class SkyAndFog {
   private domeMat: THREE.ShaderMaterial;
   private moonGeo: THREE.SphereGeometry;
   private moonMat: THREE.MeshBasicMaterial;
+  private moonOrbitRadius = 1900;
 
   constructor() {
     this.group.name = 'SkyAndFog';
@@ -120,6 +121,14 @@ export class SkyAndFog {
     this.group.add(this.moonMesh);
   }
 
+  public setFarRadius(cameraFar: number): void {
+    const safeDomeRadius = Math.max(220, cameraFar * 0.88);
+    const s = safeDomeRadius / 2400;
+    this.domeMesh.scale.setScalar(s);
+    this.moonOrbitRadius = safeDomeRadius * 0.84;
+    this.moonMesh.scale.setScalar(Math.max(0.14, s));
+  }
+
   public update(
     timeSec: number,
     playerPos: THREE.Vector3,
@@ -137,7 +146,7 @@ export class SkyAndFog {
     this.uniforms.uCloudDensity.value = cloudDensity;
     this.uniforms.uMoonDir.value.copy(moonDir).normalize();
 
-    this.moonMesh.position.copy(moonDir).multiplyScalar(1900);
+    this.moonMesh.position.copy(moonDir).multiplyScalar(this.moonOrbitRadius);
     this.moonMesh.visible = moonDir.y > -0.05 && starIntensity > 0.05;
   }
 

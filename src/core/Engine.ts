@@ -861,14 +861,22 @@ export class Engine {
     this.post.setSize(window.innerWidth, window.innerHeight, s.renderScale);
     this.weather.setShadowQuality(s.shadowQuality);
     this.weather.setVolumetricFogQuality(s.volumetricFog);
+    this.weather.setDrawDistance(s.drawDistance);
     this.forest.setVegetationDensity(s.vegetationDensity);
+    this.forest.setDrawDistance(s.drawDistance);
     this.lightPool.setPoolSize(this.settings.getStreetlightPoolCount());
     this.clock.dayLengthMinutes = s.dayLengthMin;
     this.uiState.setPauseInQuickMenus(s.pauseInQuickMenus);
-    this.camera.far = Math.max(s.drawDistance + 600, 2600);
+    this.camera.far = Math.max(260, s.drawDistance);
+    this.sky.setFarRadius(this.camera.far);
+    this.terrain.updateCulling(this.player.position, s.drawDistance);
     this.camera.fov = s.fov;
     this.camera.updateProjectionMatrix();
     this.furniture.setVolumetricOpacity(s.volumetricFog === 'low' ? 0.05 : s.volumetricFog === 'high' ? 0.14 : 0.1);
+    const desktopApi = getDesktopAPI();
+    if (desktopApi?.isDesktop && desktopApi.setFullscreen) {
+      desktopApi.setFullscreen(s.fullscreen);
+    }
   }
 
   private applyRules(rules: GameRulesConfig): void {
@@ -2067,7 +2075,10 @@ export class Engine {
     if (this.input.wasCodePressed('KeyH') && !this.vehicle.isPlayerInside) {
       this.openGuide();
     }
-    if (this.input.wasCodePressed('KeyT')) {
+    if (this.input.wasActionPressed('rest') && !this.vehicle.isPlayerInside && this.npcs.activeDialogue === null) {
+      this.openRestModal();
+    }
+    if (this.input.wasActionPressed('phoneCalls')) {
       this.openPhone('calls');
     }
     if (this.input.wasActionPressed('gallery')) {
@@ -3011,16 +3022,16 @@ export class Engine {
     const hallucinating = this.vitals.isHallucinating() ? Math.min(1, (30 - this.vitals.sanity) / 30) : 0;
     const highStrength = this.highTimer > 0 ? Math.min(1, this.highTimer / 4.0) : 0;
     const drunkStrength = this.drunkTimer > 0 ? Math.min(1, this.drunkTimer / 45.0) : 0;
+    this.terrain.updateCulling(this.player.position, sCfg.drawDistance);
     this.post.lensEffect.setParams({
       profile: sCfg.lensProfile,
       time: this.elapsedSec,
-      dof: sCfg.depthOfField,
+      dof: sCfg.depthOfField && this.dslr.isEquipped && this.dslr.isAiming,
       grain: sCfg.filmGrain,
       chromatic: Math.min(100, sCfg.chromaticAberration + this.jumpscares.getChromaticBoost()),
       vignette: sCfg.vignette,
       hallucinate: hallucinating,
       dread: this.clock.dread,
-      ssao: sCfg.ssao,
       highEffect: highStrength,
       drunkEffect: drunkStrength,
     });

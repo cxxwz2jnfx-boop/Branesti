@@ -4,6 +4,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { computeCordonLevel, computeDread, isCordonEscalationDay } from '../src/config/Constants';
 import { EventBus } from '../src/core/EventBus';
 import { SaveManager, migrateSaveFile, sanitizePhotoFilename, type SaveFileV2 } from '../src/core/SaveManager';
+import { DEFAULT_KEYBINDS, DEFAULT_SETTINGS, SettingsManager } from '../src/core/SettingsManager';
 import { DossierManager } from '../src/gameplay/DossierManager';
 import { AlertSystem } from '../src/gameplay/law/AlertSystem';
 import { StrikeSystem } from '../src/gameplay/law/StrikeSystem';
@@ -313,5 +314,67 @@ describe('Phase 0.3 anti-leftover check (zero Ruptura / Day 8 / Campaign referen
     };
     walk(srcRoot);
     expect(violations).toEqual([]);
+  });
+});
+
+describe('Phase 0.4b settings reality check (zero dead settings, zero dead keybinds, non-destructive presets)', () => {
+  it('ensures every setting in DEFAULT_SETTINGS has at least one consumer outside SettingsUI/SettingsManager', () => {
+    const srcRoot = path.resolve(__dirname, '../src');
+    const allContents: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.ts') && entry.name !== 'SettingsManager.ts' && entry.name !== 'SettingsUI.ts') {
+          allContents.push(fs.readFileSync(full, 'utf8'));
+        }
+      }
+    };
+    walk(srcRoot);
+    const corpus = allContents.join('\n');
+
+    const deadSettings: string[] = [];
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (key === 'qualityPreset') continue; // Overlay selector consumed by SettingsManager.getStreetlightPoolCount()
+      const re = new RegExp(`\\.${key}\\b|\\['${key}'\\]|\\b${key}\\b`);
+      if (!re.test(corpus)) deadSettings.push(key);
+    }
+    expect(deadSettings).toEqual([]);
+
+    const deadKeybinds: string[] = [];
+    for (const action of Object.keys(DEFAULT_KEYBINDS)) {
+      const re = new RegExp(`(wasActionPressed|isActionDown)\\(\\s*['"]${action}['"]\\s*\\)`);
+      if (!re.test(corpus)) deadKeybinds.push(action);
+    }
+    expect(deadKeybinds).toEqual([]);
+  });
+
+  it('applies quality presets non-destructively and restores custom snapshot on Personalizat', () => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => store.set(k, v),
+          removeItem: (k: string) => store.delete(k),
+        },
+      },
+    });
+    const mgr = new SettingsManager(new EventBus());
+    mgr.update({ fov: 92, drawDistance: 1100, ssao: false });
+    expect(mgr.get().qualityPreset).toBe('custom');
+    expect(mgr.get().fov).toBe(92);
+
+    mgr.applyQualityPreset('low');
+    expect(mgr.get().qualityPreset).toBe('low');
+    expect(mgr.get().drawDistance).toBe(350);
+    expect(mgr.get().fov).toBe(92); // non-preset setting preserved!
+
+    mgr.applyQualityPreset('custom');
+    expect(mgr.get().qualityPreset).toBe('custom');
+    expect(mgr.get().drawDistance).toBe(1100);
+    expect(mgr.get().ssao).toBe(false);
+    expect(mgr.get().fov).toBe(92);
   });
 });

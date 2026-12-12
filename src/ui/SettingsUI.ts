@@ -19,6 +19,7 @@ const ACTION_LABELS_RO: Record<ActionName, string> = {
   reloadBattery: 'Schimba Bateria (AA)',
   throwItem: 'Arunca obiect (Momeala / Fumigena)',
   phone: 'Telefon (Harta GPS & Dosar)',
+  phoneCalls: 'Apeluri 112 & Contacte',
   map: 'Harta GPS Branesti',
   dossier: 'Dosarul Pustnicu',
   inventory: 'Rucsac & Atelier',

@@ -61,7 +61,7 @@ export const RO = {
       'Esti un fotograf independent intrat in comuna Branesti cu cateva minute inainte ca mesajul RO-ALERT sa inchida localitatea sub carantina. O noapte nefireasca s-a lasat peste sat, luminata doar de stalpii de sodiu de pe DN3 si de felinare. Fotografiaza dovezile, interactioneaza cu localnicii, porneste generatoarele, deschide seifurile si supravietuieste pana gasesti iesirea.',
     GUIDE_TITLE: 'GHID RAPID · CARANTINA BRANESTI',
     GUIDE_RULES: [
-      'Urmareste steaua aurie ★ si suna la 112 [T] daca vrei Politia Romana sa te apere de monstri!',
+      'Urmareste steaua aurie ★ si suna la 112 [U] daca vrei Politia Romana sa te apere de monstri!',
       'Seteaza o Casa Sigura ca ACASA (HOME) pentru Seiful de 40 sloturi si upgradeaza Lanterna, Pistolul, Pusca AR si Rucsacul din [I]!',
       'Atentie la Noptile cu Pana de Curent: stalpii mor, semnalul 112 pica si nu poti dormi pana la 06:00!',
     ],
@@ -69,7 +69,8 @@ export const RO = {
       { key: 'WASD / Shift', label: 'Deplasare & Sprint' },
       { key: 'Q / Click / R', label: 'Pistol 9 mm & Pusca AR / Trage / Incarca' },
       { key: 'F / E', label: 'Lanterna 3D / Interactiune, Pat & Seif ACASA' },
-      { key: 'T / Tab', label: 'Telefon 112 & Contacte / Harta GPS' },
+      { key: 'U / Tab', label: 'Telefon 112 & Contacte / Harta GPS' },
+      { key: 'T', label: 'Odihna / Asteptare in Adapost Sigur' },
       { key: 'I / B', label: 'Rucsac & Upgrade-uri / Camera DSLR' },
       { key: 'H / Esc', label: 'Ghid Supravietuire / Meniu Pauza & Salvare' },
     ],
@@ -102,7 +103,7 @@ export const RO = {
     ITEMS_ROWS: [
       { icon: '🔫', name: 'Pistol 9 mm & Pusca Automata AR [Q]', desc: 'Gasite rar prin Branesti, in Evenimentele Speciale sau in Rastelul din Postul de Politie (atentie: furtul din Post te face CAUTAT 3 zile!).' },
       { icon: '⚙️', name: 'Piese de Upgrade & Rucsac Militar', desc: 'Cad de la monstrii eliminati si din seifuri. Upgradeaza Lanterna, Pistolul, Pusca AR si Rucsacul (pana la 32 sloturi) in fila "Upgrade-uri" din [I]!' },
-      { icon: '📞', name: 'Telefon 112 & 3 Finaluri [T / Tab]', desc: 'Politia (Alexandru Gogoasa & Pitea Ariana) e prietena ta! Suna 112 sa vina la tine si fa alegeri [1]/[2] la NPC-uri pentru 3 Finaluri!' },
+      { icon: '📞', name: 'Telefon 112 & Finaluri [U / Tab]', desc: 'Politia (Alexandru Gogoasa & Pitea Ariana) e prietena ta! Suna 112 sa vina la tine si fa alegeri [1]/[2] la NPC-uri pentru Finaluri multiple!' },
       { icon: '🔋', name: 'Baterie AA', desc: 'Reincarca Lanterna [F] sau Camera DSLR [R] la 100%.' },
       { icon: '🩹', name: 'Bandaj / Trusa Medicala', desc: 'Reface Sanatatea (+35 / +75) imediat din Rucsac [I] sau bara 1–6.' },
       { icon: '🧂', name: 'Sare / Tamaie', desc: 'In Case Sigure [Tine E] la ferestre; afara poti plasa un CERC DE SARE sau arde Tamaie de protectie!' },

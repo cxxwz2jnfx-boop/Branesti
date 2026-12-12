@@ -22,6 +22,7 @@ export class ForestBuilder {
   private instancedMeshes: THREE.InstancedMesh[] = [];
   private grassMesh: THREE.InstancedMesh | null = null;
   private densityScale = 1.0;
+  private drawDistScale = 1.0;
   private totalTrees = 0;
   private totalGrass = 0;
 
@@ -350,11 +351,21 @@ export class ForestBuilder {
 
   public setVegetationDensity(level: 'low' | 'medium' | 'high'): void {
     this.densityScale = level === 'low' ? 0.5 : level === 'medium' ? 0.78 : 1.0;
+    this.applyInstanceCounts();
+  }
+
+  public setDrawDistance(dist: number): void {
+    this.drawDistScale = dist <= 350 ? 0.62 : dist <= 650 ? 0.82 : dist <= 1100 ? 0.94 : 1.0;
+    this.applyInstanceCounts();
+  }
+
+  private applyInstanceCounts(): void {
+    const eff = this.densityScale * this.drawDistScale;
     for (let i = 0; i < Math.min(3, this.instancedMeshes.length); i++) {
-      this.instancedMeshes[i].count = Math.max(80, Math.floor(this.totalTrees * this.densityScale));
+      this.instancedMeshes[i].count = Math.max(60, Math.floor(this.totalTrees * eff));
     }
     if (this.grassMesh) {
-      this.grassMesh.count = Math.floor(this.totalGrass * this.densityScale);
+      this.grassMesh.count = Math.floor(this.totalGrass * eff);
     }
   }
 
