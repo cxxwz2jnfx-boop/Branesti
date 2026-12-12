@@ -45,6 +45,7 @@ export class LandmarksBuilder {
   public readonly shopNeonMat: THREE.MeshBasicMaterial;
   public readonly busTimetableMat: THREE.MeshStandardMaterial;
   public readonly landmarkTargets: { id: LandmarkId; nameRo: string; pos: THREE.Vector3 }[] = [];
+  public watchTowerLadder: { x: number; z: number; baseY: number; topY: number; exitX: number; exitZ: number } | null = null;
 
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
@@ -291,11 +292,17 @@ export class LandmarksBuilder {
         g.add(bin);
       }
 
+      const poleBase = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 0.45, 8)), palette.metalGateMat);
+      poleBase.position.set(ox, 0.24, oz);
       const pole = new THREE.Mesh(lampPoleGeo, palette.metalGateMat);
-      pole.position.set(ox, 1.9, oz);
+      pole.position.set(ox, 2.05, oz);
+      const crossArm = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.56, 0.06, 0.06)), palette.metalGateMat);
+      crossArm.position.set(ox, 3.62, oz);
+      const lanternCap = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.32, 0.28, 6)), palette.metalGateMat);
+      lanternCap.position.set(ox, 4.24, oz);
       const globe = new THREE.Mesh(lampGlobeGeo, palette.sodiumBulbMat);
-      globe.position.set(ox, 3.88, oz);
-      g.add(pole, globe);
+      globe.position.set(ox, 3.96, oz);
+      g.add(poleBase, pole, crossArm, lanternCap, globe);
 
       lightPool.registerLamp({
         x: lm.x + ox,
@@ -309,11 +316,10 @@ export class LandmarksBuilder {
       });
     });
 
-    // Park ornamental trees & low perimeter hedges so spawn immediately feels rich and grounded
+    // Park ornamental trees & low stone-bordered perimeter hedges
     const treeRing: [number, number, number][] = [
       [-13.5, -10.5, 1.15],
       [-14.5, -3.5, 0.95],
-      [-13.0, 10.0, 1.05],
       [13.5, -10.0, 1.1],
       [14.2, -2.5, 0.92],
       [5.5, -13.2, 1.2],
@@ -323,13 +329,16 @@ export class LandmarksBuilder {
       const wx = lm.x + tx;
       const wz = lm.z + tz;
       if (gis.isRoadOrRail(wx, wz, 2.2)) continue;
-      const trunk = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.18 * sc, 0.28 * sc, 3.2 * sc, 7)), trunkMat);
-      trunk.position.set(tx, 1.6 * sc, tz);
-      const crownA = new THREE.Mesh(this.trackGeo(new THREE.DodecahedronGeometry(1.75 * sc, 1)), canopyMat);
-      crownA.position.set(tx, 3.8 * sc, tz);
-      const crownB = new THREE.Mesh(this.trackGeo(new THREE.DodecahedronGeometry(1.25 * sc, 1)), canopyMat);
-      crownB.position.set(tx + 0.55 * sc, 4.7 * sc, tz - 0.35 * sc);
-      g.add(trunk, crownA, crownB);
+      const trunk = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.16 * sc, 0.28 * sc, 3.4 * sc, 7)), trunkMat);
+      trunk.position.set(tx, 1.7 * sc, tz);
+      const crownA = new THREE.Mesh(this.trackGeo(new THREE.DodecahedronGeometry(1.65 * sc, 1)), canopyMat);
+      crownA.position.set(tx, 3.75 * sc, tz);
+      crownA.scale.set(1.15, 0.85, 1.08);
+      const crownB = new THREE.Mesh(this.trackGeo(new THREE.DodecahedronGeometry(1.18 * sc, 1)), canopyMat);
+      crownB.position.set(tx + 0.65 * sc, 4.55 * sc, tz - 0.35 * sc);
+      const crownC = new THREE.Mesh(this.trackGeo(new THREE.DodecahedronGeometry(1.05 * sc, 1)), canopyMat);
+      crownC.position.set(tx - 0.62 * sc, 4.15 * sc, tz + 0.4 * sc);
+      g.add(trunk, crownA, crownB, crownC);
     }
     const hedgeSpots: [number, number, number, number][] = [
       [-6.5, -11.4, 5.2, 0.85],
@@ -376,32 +385,59 @@ export class LandmarksBuilder {
     this.group.add(g);
     this.landmarkTargets.push({ id: 'licee', nameRo: lm.nameRo, pos: new THREE.Vector3(lm.x, gy + 5, lm.z) });
 
-    // Multi-story main school building (Colegiul Silvic)
+    // Campus Volume 1: Multi-story main school wing (Colegiul Silvic "Theodor Pietraru")
     const main = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(28, 10.5, 13)), palette.stuccoMats[0]);
     main.position.set(0, 5.25, -4);
     main.castShadow = true;
     main.receiveShadow = true;
     g.add(main);
 
-    const roof = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(29.2, 0.9, 14.2)), palette.roofSlateMat);
+    const roof = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(29.2, 0.95, 14.2)), palette.roofTileMat);
     roof.position.set(0, 10.95, -4);
-    g.add(roof);
+    const roofCap = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(24.0, 1.1, 10.0)), palette.roofTileMat);
+    roofCap.position.set(0, 11.85, -4);
+    g.add(roof, roofCap);
 
-    // Entrance awning, recessed double doors & steps
+    // Campus Volume 2: Perpendicular Dormitory / Science Wing (Liceul "Cezar Nicolau") + Breezeway
+    const annex = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(10.5, 7.6, 17.5)), palette.stuccoMats[2]);
+    annex.position.set(-15.8, 3.8, 7.8);
+    annex.castShadow = true;
+    annex.receiveShadow = true;
+    const annexRoof = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(11.4, 0.85, 18.4)), palette.roofSlateMat);
+    annexRoof.position.set(-15.8, 8.05, 7.8);
+    const breezeway = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(5.6, 3.6, 4.2)), palette.stuccoMats[1]);
+    breezeway.position.set(-11.8, 1.8, 0.8);
+    g.add(annex, annexRoof, breezeway);
+    const annexWinGeo = this.trackGeo(new THREE.BoxGeometry(0.14, 1.65, 1.6));
+    for (const flY of [2.2, 5.2]) {
+      for (const wz of [2.0, 5.8, 9.6, 13.4]) {
+        const aw = new THREE.Mesh(annexWinGeo, flY > 4 && wz === 5.8 ? palette.windowLitMat : palette.windowDarkMat);
+        aw.position.set(-10.52, flY, wz);
+        g.add(aw);
+      }
+    }
+
+    // Entrance portico, pillars, double doors & steps
     const awning = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(7.2, 0.35, 3.2)), palette.metalGateMat);
     awning.position.set(0, 3.6, 3.9);
+    for (const px of [-3.1, 3.1]) {
+      const col = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.16, 0.18, 3.5, 8)), palette.policeWhiteMat);
+      col.position.set(px, 1.75, 5.1);
+      g.add(col);
+    }
     const schoolDoorFrame = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(2.4, 2.55, 0.18)), palette.metalGateMat);
     schoolDoorFrame.position.set(0, 1.32, 2.55);
     const schoolDoorGlass = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(2.1, 2.35, 0.22)), palette.windowDarkMat);
     schoolDoorGlass.position.set(0, 1.32, 2.56);
     g.add(awning, schoolDoorFrame, schoolDoorGlass);
 
-    // Window grid (dark - evacuated school)
+    // Window grid (evacuated school with 2 faint lit office rooms)
     const winGeo = this.trackGeo(new THREE.BoxGeometry(1.7, 1.8, 0.12));
     for (let floor = 0; floor < 3; floor++) {
       for (let col = -5; col <= 5; col++) {
         if (floor === 0 && Math.abs(col) <= 1) continue;
-        const w = new THREE.Mesh(winGeo, palette.windowDarkMat);
+        const lit = floor === 1 && (col === 3 || col === -4);
+        const w = new THREE.Mesh(winGeo, lit ? palette.windowLitMat : palette.windowDarkMat);
         w.position.set(col * 2.3, 2.3 + floor * 3.0, 2.58);
         g.add(w);
       }
@@ -413,17 +449,67 @@ export class LandmarksBuilder {
     g.add(mainSign);
 
     const gateSign = this.makeSignBoard(RO.SIGNS.LICEUL_CEZAR, 'CAMPUS EVACUAT', '#24303e', '#e8ecf1', 5.2, 1.1);
-    gateSign.position.set(-10, 2.6, 13);
-    g.add(gateSign);
+    gateSign.position.set(-7.5, 2.6, 17.5);
+    const gatePostGeo = this.trackGeo(new THREE.CylinderGeometry(0.08, 0.09, 2.6, 6));
+    const gPostL = new THREE.Mesh(gatePostGeo, palette.metalGateMat);
+    gPostL.position.set(-9.6, 1.3, 17.5);
+    const gPostR = new THREE.Mesh(gatePostGeo, palette.metalGateMat);
+    gPostR.position.set(-5.4, 1.3, 17.5);
+    g.add(gateSign, gPostL, gPostR);
 
-    // Painted outdoor sports court in yard
+    // Fully marked outdoor basketball / sports court with hoops & bleachers
+    const courtTex = createSignTexture(512, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#2f524a';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#8b3e2f';
+      ctx.fillRect(14, h * 0.28, 76, h * 0.44);
+      ctx.fillRect(w - 90, h * 0.28, 76, h * 0.44);
+      ctx.strokeStyle = '#e5ece8';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 14);
+      ctx.lineTo(w / 2, h - 14);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(24, h / 2, 74, -Math.PI * 0.46, Math.PI * 0.46);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w - 24, h / 2, 74, Math.PI * 0.54, Math.PI * 1.46);
+      ctx.stroke();
+    });
+    this.textures.push(courtTex);
     const courtMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x385e54, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 })
+      new THREE.MeshStandardMaterial({ map: courtTex, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 })
     );
-    const court = new THREE.Mesh(this.trackGeo(new THREE.PlaneGeometry(18, 10)), courtMat);
+    const court = new THREE.Mesh(this.trackGeo(new THREE.PlaneGeometry(18, 10.5)), courtMat);
     court.rotation.x = -Math.PI / 2;
-    court.position.set(4, 0.14, 12.5);
+    court.position.set(4.5, 0.14, 12.2);
     g.add(court);
+
+    // Twin basketball stanchions, backboards & orange rims
+    const rimMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd94826, roughness: 0.45 }));
+    for (const side of [-1, 1]) {
+      const hx = 4.5 + side * 8.9;
+      const hPole = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.08, 0.1, 3.4, 6)), palette.metalGateMat);
+      hPole.position.set(hx, 1.7, 12.2);
+      const board = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.1, 1.05, 1.65)), palette.policeWhiteMat);
+      board.position.set(hx - side * 0.45, 3.25, 12.2);
+      const rim = new THREE.Mesh(this.trackGeo(new THREE.TorusGeometry(0.24, 0.025, 6, 14)), rimMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(hx - side * 0.72, 2.95, 12.2);
+      g.add(hPole, board, rim);
+    }
+
+    // Wooden bleachers along north edge of court
+    for (let step = 0; step < 3; step++) {
+      const plank = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(8.5, 0.16, 0.55)), palette.woodMat);
+      plank.position.set(4.5, 0.45 + step * 0.42, 6.2 - step * 0.52);
+      g.add(plank);
+    }
 
     // Entrance lamp
     lightPool.registerLamp({
@@ -534,18 +620,42 @@ export class LandmarksBuilder {
       this.flags.push(flag);
     }
 
-    // Illuminated glass notice board: AVIZIER Primaria (Clue 1)
+    // Illuminated glass notice kiosk: AVIZIER Primaria (Clue 1) mounted on twin steel posts
     const avizier = this.makeSignBoard(
       RO.SIGNS.AVIZIER,
-      'ORDIN CARANTINA NR. 14 · CICLU 7 ZILE',
+      'ORDIN CARANTINA NR. 14 · ESCALADARE 7 ZILE',
       '#1e2633',
       '#ffe5a3',
       2.6,
       1.65,
       true
     );
-    avizier.position.set(5.4, 2.0, 4.4);
-    g.add(avizier);
+    avizier.position.set(5.4, 2.1, 4.6);
+    const avPostGeo = this.trackGeo(new THREE.CylinderGeometry(0.06, 0.07, 2.4, 6));
+    const avPostL = new THREE.Mesh(avPostGeo, palette.metalGateMat);
+    avPostL.position.set(4.3, 1.2, 4.6);
+    const avPostR = new THREE.Mesh(avPostGeo, palette.metalGateMat);
+    avPostR.position.set(6.5, 1.2, 4.6);
+    g.add(avizier, avPostL, avPostR);
+
+    // Civic plaza dressing: paved forecourt, twin stone flower planters & entrance lamps
+    const plazaPad = new THREE.Mesh(
+      this.trackGeo(new THREE.BoxGeometry(20, 0.14, 7.6)),
+      this.trackMat(new THREE.MeshStandardMaterial({ color: 0x676d75, roughness: 0.92 }))
+    );
+    plazaPad.position.set(0, 0.07, 6.2);
+    plazaPad.receiveShadow = true;
+    g.add(plazaPad);
+    for (const px of [-4.6, 4.6]) {
+      const planter = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(2.1, 0.65, 1.1)), palette.plinthMat);
+      planter.position.set(px, 0.36, 4.8);
+      const shrub = new THREE.Mesh(
+        this.trackGeo(new THREE.BoxGeometry(1.75, 0.45, 0.78)),
+        this.trackMat(new THREE.MeshStandardMaterial({ color: 0x26412a, roughness: 0.95 }))
+      );
+      shrub.position.set(px, 0.78, 4.8);
+      g.add(planter, shrub);
+    }
 
     const avizierWorld = new THREE.Vector3(5.4, 1.6, 4.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), lm.rotY);
     this.clueSpots.push({
@@ -744,10 +854,25 @@ export class LandmarksBuilder {
     awning.rotation.x = 0.22;
     g.add(awning);
 
-    // Glowing roof sign: MAGAZIN MIXT - NON-STOP
+    // Glowing roof sign mounted cleanly on raised steel brackets above roof cornice (zero clipping)
     const neon = this.makeSignBoard(RO.SIGNS.MAGAZIN_NEON, 'ALIMENTE · BATERII · BERE · TIGARI', '#15202e', '#ffe08a', 8.6, 1.15, true);
-    neon.position.set(0, 4.78, 4.94);
+    neon.position.set(0, 5.75, 4.78);
+    for (const sx of [-3.4, 0, 3.4]) {
+      const strut = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.14, 0.75, 0.16)), palette.metalGateMat);
+      strut.position.set(sx, 5.2, 4.72);
+      g.add(strut);
+    }
     g.add(neon);
+
+    // Outdoor delivery crates & metal bicycle rack beside storefront
+    for (let c = 0; c < 3; c++) {
+      const crate = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.7, 0.48, 0.52)), palette.woodMat);
+      crate.position.set(-6.4 + (c % 2) * 0.75, 0.26 + Math.floor(c / 2) * 0.48, 5.35);
+      g.add(crate);
+    }
+    const bikeBar = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(2.2, 0.08, 0.65)), palette.metalGateMat);
+    bikeBar.position.set(-4.2, 0.45, 6.2);
+    g.add(bikeBar);
 
     // Textured glass-door beverage cooler tucked on the right corner (never a plain white box)
     const coolerTex = createSignTexture(128, 256, (ctx, w, h) => {
@@ -847,30 +972,59 @@ export class LandmarksBuilder {
     this.group.add(g);
     this.landmarkTargets.push({ id: 'halta', nameRo: lm.nameRo, pos: new THREE.Vector3(lm.x, gy + 2.8, lm.z) });
 
-    // Concrete halt platform alongside tracks (registered walkable so Connect-R & player never sink into concrete)
-    const platform = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(34, 0.65, 4.4)), palette.concreteFenceMat);
-    platform.position.set(0, 0.32, -5.2);
+    // Concrete halt platform alongside tracks with yellow safety tactile line
+    const platform = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(36, 0.68, 4.8)), palette.concreteFenceMat);
+    platform.position.set(0, 0.34, -5.2);
     platform.receiveShadow = true;
-    g.add(platform);
+    const yellowLine = new THREE.Mesh(
+      this.trackGeo(new THREE.BoxGeometry(35.6, 0.04, 0.24)),
+      this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd9a82e, roughness: 0.7 }))
+    );
+    yellowLine.position.set(0, 0.69, -3.15);
+    g.add(platform, yellowLine);
     const platCenterW = new THREE.Vector3(0, 0, -5.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), lm.rotY);
     gis.elevation.registerBridge({
       x: lm.x + platCenterW.x,
       z: lm.z + platCenterW.z,
-      halfW: 17.0,
-      halfL: 2.2,
+      halfW: 18.0,
+      halfL: 2.4,
       rotY: lm.rotY,
-      deckY: gy + 0.65,
+      deckY: gy + 0.68,
     });
 
-    // Blue-and-white Branesti-SAT passenger shelter
-    const backWall = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(8.5, 3.0, 0.25)), palette.policeWhiteMat);
-    backWall.position.set(0, 2.0, -7.2);
+    // Authentic CFR Branesti-Sat passenger canopy, side windbreaks, bench, timetable & gantry sign
+    const backWall = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(10.5, 3.1, 0.24)), palette.policeWhiteMat);
+    backWall.position.set(0, 2.2, -7.4);
     backWall.castShadow = true;
-    const roof = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(9.0, 0.25, 3.2)), palette.policeNavyMat);
-    roof.position.set(0, 3.6, -5.9);
-    const sign = this.makeSignBoard(RO.SIGNS.HALTA_BRANESTI, 'CFR · LINIA 800 BUCURESTI–CONSTANTA', '#0d3f85', '#ffffff', 6.8, 1.05);
-    sign.position.set(0, 3.65, -4.25);
-    g.add(backWall, roof, sign);
+    const sideWallL = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.18, 2.9, 2.8)), palette.windowDarkMat);
+    sideWallL.position.set(-5.15, 2.15, -6.05);
+    const sideWallR = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.18, 2.9, 2.8)), palette.windowDarkMat);
+    sideWallR.position.set(5.15, 2.15, -6.05);
+    const roof = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(11.4, 0.26, 3.8)), palette.policeNavyMat);
+    roof.position.set(0, 3.85, -5.8);
+    for (const px of [-4.8, 0, 4.8]) {
+      const pillar = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.08, 0.09, 3.15, 6)), palette.metalGateMat);
+      pillar.position.set(px, 2.25, -4.35);
+      g.add(pillar);
+    }
+    const waitBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(4.4, 0.42, 0.56)), palette.woodMat);
+    waitBench.position.set(-2.1, 0.9, -6.7);
+    const cfrTimetable = this.makeSignBoard('ORAR TRENURI CFR', 'R 8011 05:40 · R 8015 08:15 · 00:00 ???', '#101d30', '#ffe399', 2.2, 1.35, true);
+    cfrTimetable.position.set(-2.1, 2.35, -7.2);
+    const sign = this.makeSignBoard(RO.SIGNS.HALTA_BRANESTI, 'CFR · LINIA 800 BUCURESTI–CONSTANTA', '#0d3f85', '#ffffff', 7.4, 1.1);
+    sign.position.set(0, 4.15, -3.9);
+    // Concrete CFR relay cabinet & signal mast
+    const relayBox = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.4, 1.65, 0.95)), palette.plinthMat);
+    relayBox.position.set(11.5, 1.5, -6.6);
+    const sigMast = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.09, 0.12, 6.2, 6)), palette.metalGateMat);
+    sigMast.position.set(14.5, 3.1, -6.2);
+    const sigHead = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.55, 1.35, 0.35)), palette.metalGateMat);
+    sigHead.position.set(14.5, 5.6, -6.05);
+    const sigGreen = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.14, 8, 6)), this.trackMat(new THREE.MeshBasicMaterial({ color: 0x35e87a })));
+    sigGreen.position.set(14.5, 5.3, -5.85);
+    const sigRed = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.14, 8, 6)), this.trackMat(new THREE.MeshBasicMaterial({ color: 0xe63535 })));
+    sigRed.position.set(14.5, 5.9, -5.85);
+    g.add(backWall, sideWallL, sideWallR, roof, waitBench, cfrTimetable, sign, relayBox, sigMast, sigHead, sigGreen, sigRed);
 
     // Station logbook stand (Clue 5)
     const stand = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.9, 1.05, 0.65)), palette.woodMat);
@@ -961,29 +1115,65 @@ export class LandmarksBuilder {
     this.group.add(g);
     this.landmarkTargets.push({ id: 'pod', nameRo: lm.nameRo, pos: new THREE.Vector3(lm.x, deckY + 2, lm.z) });
 
-    // Wooden-plank deck
-    const deck = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(bridgeWidth, 0.24, bridgeLength)), palette.woodMat);
+    // Iconic rusted-steel truss footbridge + concrete shore abutments + fishing pontoon & rowboat
+    const deck = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(bridgeWidth, 0.26, bridgeLength)), palette.woodMat);
     deck.position.y = -0.12;
     deck.receiveShadow = true;
     deck.castShadow = true;
     g.add(deck);
 
-    // Rusted-steel railings & support piers
-    const railGeo = this.trackGeo(new THREE.BoxGeometry(0.12, 0.12, bridgeLength));
-    const pierGeo = this.trackGeo(new THREE.CylinderGeometry(0.28, 0.34, 4.8, 6));
-    for (const sx of [-1.78, 1.78]) {
+    // Concrete stone abutments anchoring both bridge shores cleanly into the embankments
+    for (const endZ of [-bridgeLength / 2 - 1.2, bridgeLength / 2 + 1.2]) {
+      const abut = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(bridgeWidth + 1.6, 3.2, 3.4)), palette.plinthMat);
+      abut.position.set(0, -1.55, endZ);
+      abut.receiveShadow = true;
+      g.add(abut);
+    }
+
+    // Rusted-steel truss rails, diagonal struts, overhead portal arches & support piers
+    const railGeo = this.trackGeo(new THREE.BoxGeometry(0.13, 0.13, bridgeLength));
+    const verticalGeo = this.trackGeo(new THREE.BoxGeometry(0.12, 1.45, 0.12));
+    const pierGeo = this.trackGeo(new THREE.CylinderGeometry(0.32, 0.38, 4.8, 8));
+    for (const sx of [-1.82, 1.82]) {
       const topRail = new THREE.Mesh(railGeo, palette.rustSteelMat);
-      topRail.position.set(sx, 1.05, 0);
+      topRail.position.set(sx, 1.25, 0);
       const midRail = new THREE.Mesh(railGeo, palette.rustSteelMat);
-      midRail.position.set(sx, 0.55, 0);
+      midRail.position.set(sx, 0.62, 0);
       g.add(topRail, midRail);
 
+      for (let z = -bridgeLength / 2 + 2; z <= bridgeLength / 2 - 2; z += 4) {
+        const post = new THREE.Mesh(verticalGeo, palette.rustSteelMat);
+        post.position.set(sx, 0.65, z);
+        g.add(post);
+      }
       for (let z = -bridgeLength / 2 + 4; z <= bridgeLength / 2 - 4; z += 12) {
         const pier = new THREE.Mesh(pierGeo, palette.rustSteelMat);
         pier.position.set(sx, -2.3, z);
         g.add(pier);
       }
     }
+    // Overhead steel gantry arches framing the bridge silhouette across the mist
+    for (const az of [-18, 0, 18]) {
+      const archL = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.16, 3.6, 0.18)), palette.rustSteelMat);
+      archL.position.set(-1.82, 1.8, az);
+      const archR = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.16, 3.6, 0.18)), palette.rustSteelMat);
+      archR.position.set(1.82, 1.8, az);
+      const archTop = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(3.85, 0.2, 0.2)), palette.rustSteelMat);
+      archTop.position.set(0, 3.55, az);
+      g.add(archL, archR, archTop);
+    }
+
+    // Lakeside wooden fishing pontoon & moored rowboat beside the bridge
+    const pontoon = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(7.2, 0.22, 2.4)), palette.woodMat);
+    pontoon.position.set(5.4, -1.65, 14);
+    const boatHull = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.45, 0.48, 3.4)), palette.woodMat);
+    boatHull.position.set(8.2, -1.88, 12.2);
+    boatHull.rotation.y = 0.35;
+    boatHull.rotation.z = 0.08;
+    const boatBench = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.25, 0.1, 0.36)), palette.rustSteelMat);
+    boatBench.position.set(8.2, -1.64, 12.2);
+    boatBench.rotation.y = 0.35;
+    g.add(pontoon, boatHull, boatBench);
 
     // Swaying bridge lamps
     for (const z of [-16, 0, 16]) {
@@ -1075,38 +1265,141 @@ export class LandmarksBuilder {
     this.group.add(g);
     this.landmarkTargets.push({ id: 'canton', nameRo: lm.nameRo, pos: new THREE.Vector3(lm.x, gy + 3, lm.z) });
 
-    // Timber forestry cabin
-    const cabin = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(9.6, 3.8, 7.2)), palette.woodMat);
-    cabin.position.set(0, 2.2, 0);
+    // Authentic Carpathian forestry ranger cabin + stone chimney + shuttered windows + veranda
+    const cabin = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(9.8, 3.9, 7.4)), palette.woodMat);
+    cabin.position.set(0, 2.35, 0);
     cabin.castShadow = true;
     cabin.receiveShadow = true;
     g.add(cabin);
 
-    const plinth = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(10.0, 0.6, 7.6)), palette.plinthMat);
-    plinth.position.set(0, 0.3, 0);
+    const plinth = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(10.3, 0.72, 7.9)), palette.plinthMat);
+    plinth.position.set(0, 0.36, 0);
     g.add(plinth);
 
-    const roof = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(7.2, 2.8, 4)), palette.roofSlateMat);
-    roof.position.set(0, 5.5, 0);
+    const roof = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(7.6, 3.0, 4)), palette.roofTileMat);
+    roof.position.set(0, 5.75, 0);
     roof.rotation.y = Math.PI / 4;
-    roof.scale.set(1.15, 1, 0.9);
-    g.add(roof);
+    roof.scale.set(1.18, 1, 0.94);
+    const chimney = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.1, 4.8, 1.1)), palette.plinthMat);
+    chimney.position.set(-3.4, 4.8, -1.8);
+    g.add(roof, chimney);
 
-    // Porch, flush timber entrance door & warm creaking lantern
-    const porch = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(5.5, 0.3, 2.4)), palette.woodMat);
-    porch.position.set(0, 0.45, 4.7);
-    const cabinDoor = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.22, 2.24, 0.14)), palette.roofSlateMat);
-    cabinDoor.position.set(0, 1.65, 3.62);
-    g.add(porch, cabinDoor);
+    // Warm glowing cabin windows & shutters
+    for (const wx of [-3.1, 3.1]) {
+      const win = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.35, 1.3, 0.14)), palette.windowLitMat);
+      win.position.set(wx, 2.3, 3.74);
+      g.add(win);
+    }
 
-    const lantern = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.28, 0.4, 0.28)), palette.sodiumBulbMat);
-    lantern.position.set(1.8, 2.9, 4.9);
-    g.add(lantern);
+    // Covered timber veranda with posts, railings, steps & lantern
+    const porch = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(6.4, 0.36, 2.6)), palette.woodMat);
+    porch.position.set(0, 0.52, 4.9);
+    const porchRoof = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(6.8, 0.18, 2.8)), palette.roofSlateMat);
+    porchRoof.position.set(0, 3.55, 4.9);
+    porchRoof.rotation.x = 0.14;
+    for (const px of [-2.9, 2.9]) {
+      const col = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.1, 0.12, 2.9, 6)), palette.woodMat);
+      col.position.set(px, 2.05, 5.95);
+      g.add(col);
+    }
+    const cabinDoor = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.24, 2.28, 0.16)), palette.roofSlateMat);
+    cabinDoor.position.set(0, 1.78, 3.74);
+    const lantern = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.28, 0.42, 0.28)), palette.sodiumBulbMat);
+    lantern.position.set(2.0, 3.05, 5.4);
+    g.add(porch, porchRoof, cabinDoor, lantern);
 
-    // Warning sign plank: ACCESUL INTERZIS - Padurea PUSTNICU
-    const warn = this.makeSignBoard(RO.SIGNS.CANTON_WARNING, 'CANTONUL SILVIC NR. 4', '#4d1f18', '#f2e4c9', 4.6, 1.05);
-    warn.position.set(0, 2.4, 8.8);
-    g.add(warn);
+    // Stacked firewood pile under lean-to + split-rail perimeter yard fence
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 4; col++) {
+        const log = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 1.15, 6)), palette.barkMat);
+        log.rotation.x = Math.PI / 2;
+        log.position.set(5.4 + col * 0.28, 0.18 + row * 0.24, -1.6);
+        g.add(log);
+      }
+    }
+
+    // Warning signboard cleanly anchored on TWO sturdy timber posts (never floating sideways off wall)
+    const warn = this.makeSignBoard(RO.SIGNS.CANTON_WARNING, 'CANTONUL SILVIC NR. 4 · PADUREA PUSTNICU', '#4d1f18', '#f2e4c9', 4.4, 1.05);
+    warn.position.set(-4.6, 2.15, 8.6);
+    const warnPostGeo = this.trackGeo(new THREE.CylinderGeometry(0.08, 0.1, 2.4, 6));
+    const wpL = new THREE.Mesh(warnPostGeo, palette.barkMat);
+    wpL.position.set(-6.4, 1.2, 8.6);
+    const wpR = new THREE.Mesh(warnPostGeo, palette.barkMat);
+    wpR.position.set(-2.8, 1.2, 8.6);
+    g.add(warn, wpL, wpR);
+
+    // Climbable 11m Carpathian Timber Fire-Watch Tower (Foisor de Supraveghere Padurea Pustnicu)
+    const towerG = new THREE.Group();
+    const tLocalX = 11.5;
+    const tLocalZ = -7.5;
+    towerG.position.set(tLocalX, 0, tLocalZ);
+    const deckH = 8.4;
+    for (const [lx, lz] of [[-2.0, -2.0], [2.0, -2.0], [-2.0, 2.0], [2.0, 2.0]]) {
+      const leg = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.16, 0.22, deckH + 3.1, 6)), palette.woodMat);
+      leg.position.set(lx, (deckH + 3.1) * 0.5, lz);
+      leg.castShadow = true;
+      towerG.add(leg);
+    }
+    for (const cy of [2.6, 5.4, 8.2]) {
+      const braceA = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(4.2, 0.18, 0.18)), palette.woodMat);
+      braceA.position.set(0, cy, 2.0);
+      const braceB = braceA.clone();
+      braceB.position.set(0, cy, -2.0);
+      const braceC = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.18, 0.18, 4.2)), palette.woodMat);
+      braceC.position.set(2.0, cy, 0);
+      const braceD = braceC.clone();
+      braceD.position.set(-2.0, cy, 0);
+      towerG.add(braceA, braceB, braceC, braceD);
+    }
+    const lookDeck = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(4.8, 0.26, 4.8)), palette.woodMat);
+    lookDeck.position.set(0, deckH, 0);
+    lookDeck.receiveShadow = true;
+    const lookRoof = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(3.8, 2.0, 4)), palette.roofSlateMat);
+    lookRoof.position.set(0, deckH + 3.8, 0);
+    lookRoof.rotation.y = Math.PI / 4;
+    const towerBeacon = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.24, 8, 6)), palette.sodiumBulbMat);
+    towerBeacon.position.set(0, deckH + 2.6, 0);
+    // Steel climbing ladder up the front face (+Z)
+    for (const rx of [-0.32, 0.32]) {
+      const rail = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.06, deckH + 0.4, 0.06)), palette.rustSteelMat);
+      rail.position.set(rx, deckH * 0.5, 2.22);
+      towerG.add(rail);
+    }
+    for (let r = 0.6; r <= deckH; r += 0.55) {
+      const rung = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.64, 0.05, 0.05)), palette.rustSteelMat);
+      rung.position.set(0, r, 2.24);
+      towerG.add(rung);
+    }
+    towerG.add(lookDeck, lookRoof, towerBeacon);
+    g.add(towerG);
+
+    const towerWorld = new THREE.Vector3(tLocalX, 0, tLocalZ).applyAxisAngle(new THREE.Vector3(0, 1, 0), lm.rotY);
+    const ladderWorld = new THREE.Vector3(tLocalX, 0, tLocalZ + 2.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), lm.rotY);
+    gis.elevation.registerBridge({
+      x: lm.x + towerWorld.x,
+      z: lm.z + towerWorld.z,
+      halfW: 2.35,
+      halfL: 2.35,
+      rotY: lm.rotY,
+      deckY: gy + deckH + 0.14,
+    });
+    this.watchTowerLadder = {
+      x: lm.x + ladderWorld.x,
+      z: lm.z + ladderWorld.z,
+      baseY: gy,
+      topY: gy + deckH + 0.2,
+      exitX: lm.x + towerWorld.x,
+      exitZ: lm.z + towerWorld.z,
+    };
+    lightPool.registerLamp({
+      x: lm.x + towerWorld.x,
+      y: gy + deckH + 2.6,
+      z: lm.z + towerWorld.z,
+      baseIntensity: 26,
+      color: PALETTE.sodiumLamp,
+      distance: 32,
+      flickerPhase: 2.3,
+    });
 
     lightPool.registerLamp({
       x: lm.x,

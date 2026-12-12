@@ -56,6 +56,8 @@ export interface InteractionContext {
   onFlipBreaker: (breaker: BreakerObject) => void;
   onReadNote: (note: LoreNoteObject) => void;
   onAskPoliceHelp?: (officer: OfficerUnit) => void;
+  watchTowerLadder?: { x: number; z: number; baseY: number; topY: number; exitX: number; exitZ: number } | null;
+  onUseLadder?: (toTop: boolean) => void;
 }
 
 /**
@@ -207,6 +209,22 @@ export class InteractionSystem {
         const spPrompt = this.worldEvents.getInteractionPrompt(p.x, p.z);
         if (spPrompt) {
           consider(spPrompt.key, spPrompt.label, spPrompt.holdDuration, spPrompt.dist, spPrompt.action);
+        }
+      }
+
+      // 1a-2. Climbable Fire-Watch Tower Ladder at Cantonul Silvic
+      if (ctx.watchTowerLadder && ctx.onUseLadder) {
+        const lad = ctx.watchTowerLadder;
+        const distXZ = Math.hypot(lad.x - p.x, lad.z - p.z);
+        const onTop = p.y > lad.baseY + 4.5;
+        if (distXZ < 3.4) {
+          consider(
+            'canton_ladder',
+            onTop ? '[E] Coboara din Foisorul de Supraveghere' : '[E] Urca in Foisorul de Supraveghere (Cantonul Silvic)',
+            0,
+            distXZ,
+            () => ctx.onUseLadder!(!onTop)
+          );
         }
       }
 

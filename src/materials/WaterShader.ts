@@ -73,22 +73,36 @@ export class WaterShader {
 
         void main() {
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
-          // Stylized low-frequency ripple normal
-          float nx = cos(vWorldPos.x * 0.25 + uTime * 1.3) * 0.08 + sin(vWorldPos.z * 0.31 - uTime * 0.9) * 0.06;
-          float nz = sin(vWorldPos.z * 0.23 - uTime * 1.1) * 0.08 + cos(vWorldPos.x * 0.19 + uTime * 0.7) * 0.05;
+          // Multi-octave stylized Carpathian lake ripples
+          float w1 = cos(vWorldPos.x * 0.34 + uTime * 1.45) * 0.08 + sin(vWorldPos.z * 0.42 - uTime * 1.05) * 0.07;
+          float w2 = sin((vWorldPos.x + vWorldPos.z) * 0.85 + uTime * 2.1) * 0.045;
+          float nx = w1 + w2;
+          float nz = sin(vWorldPos.z * 0.31 - uTime * 1.25) * 0.08 + cos((vWorldPos.x - vWorldPos.z) * 0.72 - uTime * 1.7) * 0.045;
           vec3 N = normalize(vec3(nx, 1.0, nz));
 
-          float fresnel = pow(1.0 - max(dot(viewDir, N), 0.0), 3.2);
-          vec3 baseCol = mix(uDeepColor, uShallowColor, 0.25 + vWave * 3.0);
-          vec3 reflCol = mix(uSkyColor, vec3(0.75, 0.86, 0.95), uNightFactor * 0.22);
-          vec3 col = mix(baseCol, reflCol, clamp(fresnel * 0.85 + 0.08, 0.0, 0.92));
+          float ndv = max(dot(viewDir, N), 0.0);
+          float fresnel = pow(1.0 - ndv, 3.6);
+
+          // Rich dark teal-emerald deep water with subtle crest highlights (never milky grey-white)
+          vec3 deepTone = uDeepColor * mix(0.85, 0.42, uNightFactor);
+          vec3 shallowTone = uShallowColor * mix(0.95, 0.48, uNightFactor);
+          vec3 baseCol = mix(deepTone, shallowTone, clamp(0.32 + vWave * 4.5 + w2 * 3.0, 0.0, 1.0));
+
+          // Tinted sky reflection + animated moon/corona specular glints
+          vec3 reflCol = mix(uSkyColor * 0.58, vec3(0.35, 0.52, 0.62), 0.3);
+          vec3 col = mix(baseCol, reflCol, clamp(fresnel * 0.55 + 0.06, 0.0, 0.62));
+
+          vec3 lightDir = normalize(vec3(0.35, 0.62, 0.58));
+          vec3 halfVec = normalize(lightDir + viewDir);
+          float spec = pow(max(dot(N, halfVec), 0.0), 48.0);
+          col += mix(vec3(0.72, 0.84, 0.92), vec3(0.95, 0.65, 0.45), uNightFactor) * spec * 0.45;
 
           // Exponential squared fog matching Three.js FogExp2
           float dist = length(cameraPosition - vWorldPos);
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
-          gl_FragColor = vec4(col, 0.94);
+          gl_FragColor = vec4(col, 0.95);
         }
       `,
     });
@@ -128,12 +142,13 @@ export class WaterShader {
         cx += x;
         cz += z;
         if (Math.abs(x) > 640 || Math.abs(z) > 640) continue;
-        if (i % 2 === 0 && reedPositions.length < 900) {
-          for (let k = 0; k < 3; k++) {
-            const rx = x + rng.range(-4.5, 4.5);
-            const rz = z + rng.range(-4.5, 4.5);
+        if (i % 2 === 0 && reedPositions.length < 720) {
+          for (let k = 0; k < 4; k++) {
+            const rx = x + rng.range(-3.2, 3.2);
+            const rz = z + rng.range(-3.2, 3.2);
             const ry = gis.elevation.getHeight(rx, rz);
-            if (ry > CONSTANTS.WORLD.WATER_LEVEL - 0.65 && ry < CONSTANTS.WORLD.WATER_LEVEL + 0.9) {
+            // Strictly keep shoreline reeds along the wet mud bank, NEVER out in open deep water
+            if (ry > CONSTANTS.WORLD.WATER_LEVEL - 0.14 && ry < CONSTANTS.WORLD.WATER_LEVEL + 0.45) {
               reedPositions.push([rx, ry, rz]);
             }
           }
@@ -153,10 +168,10 @@ export class WaterShader {
       }
     }
 
-    // Build instanced reeds
+    // Build slender multi-stalk swaying shoreline reeds (no thick spiky cones)
     if (reedPositions.length > 0) {
-      const reedGeo = new THREE.ConeGeometry(0.14, 1.55, 4);
-      reedGeo.translate(0, 0.77, 0);
+      const reedGeo = new THREE.CylinderGeometry(0.015, 0.032, 1.15, 4);
+      reedGeo.translate(0, 0.56, 0);
       this.reedsMesh = new THREE.InstancedMesh(reedGeo, palette.reedMat, reedPositions.length);
       const dummy = new THREE.Object3D();
       for (let i = 0; i < reedPositions.length; i++) {

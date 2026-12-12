@@ -122,9 +122,9 @@ export class WorldInteractables {
     const ledGeo = this.trackGeo(new THREE.SphereGeometry(0.075, 6, 6));
 
     const spots = [
-      { id: 'generator_parc', x: parc.x - 5.5, z: parc.z + 6.5 },
-      { id: 'generator_primarie', x: prim.x - 9.5, z: prim.z + 7.5 },
-      { id: 'generator_canton', x: canton.x + 6.5, z: canton.z + 3.0 },
+      { id: 'generator_parc', x: parc.x - 9.2, z: parc.z + 2.6 },
+      { id: 'generator_primarie', x: prim.x - 10.5, z: prim.z + 6.5 },
+      { id: 'generator_canton', x: canton.x + 7.2, z: canton.z + 4.4 },
     ];
 
     for (const s of spots) {
@@ -173,13 +173,17 @@ export class WorldInteractables {
     const mag = gis.getLandmark('magazin');
     const prim = gis.getLandmark('primarie');
 
-    const safeMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x262d36, roughness: 0.45, metalness: 0.72 }));
-    const padMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.35 }));
-    const boxGeo = this.trackGeo(new THREE.BoxGeometry(0.95, 1.15, 0.82));
-    const doorGeo = this.trackGeo(new THREE.BoxGeometry(0.86, 1.04, 0.08));
-    doorGeo.translate(0.43, 0, 0);
-    const padGeo = this.trackGeo(new THREE.BoxGeometry(0.24, 0.32, 0.04));
-    const ledGeo = this.trackGeo(new THREE.SphereGeometry(0.045, 6, 6));
+    // Legible weathered olive-steel field lockbox (never an unreadable pitch-black cube)
+    const safeMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x4e5854, roughness: 0.62, metalness: 0.38 }));
+    const trimMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x8b959e, roughness: 0.42, metalness: 0.65 }));
+    const padMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1d2633, roughness: 0.4 }));
+    const boxGeo = this.trackGeo(new THREE.BoxGeometry(0.86, 1.02, 0.72));
+    const plinthGeo = this.trackGeo(new THREE.BoxGeometry(1.02, 0.14, 0.88));
+    const doorGeo = this.trackGeo(new THREE.BoxGeometry(0.76, 0.9, 0.06));
+    doorGeo.translate(0.38, 0, 0);
+    const handleGeo = this.trackGeo(new THREE.BoxGeometry(0.06, 0.22, 0.08));
+    const padGeo = this.trackGeo(new THREE.BoxGeometry(0.22, 0.28, 0.04));
+    const ledGeo = this.trackGeo(new THREE.SphereGeometry(0.04, 6, 6));
 
     const defs: {
       id: keyof typeof RO.INTERACTABLES.SAFES;
@@ -190,8 +194,8 @@ export class WorldInteractables {
     }[] = [
       {
         id: 'safe_parc',
-        x: parc.x + 6.5,
-        z: parc.z + 5.8,
+        x: parc.x + 9.0,
+        z: parc.z + 2.4,
         code: '1407',
         loot: [
           { itemId: 'trusa_prim_ajutor', count: 1 },
@@ -228,21 +232,25 @@ export class WorldInteractables {
       const g = new THREE.Group();
       g.position.set(d.x, y, d.z);
 
+      const plinth = new THREE.Mesh(plinthGeo, trimMat);
+      plinth.position.y = 0.07;
       const body = new THREE.Mesh(boxGeo, safeMat);
-      body.position.y = 0.58;
+      body.position.y = 0.64;
       body.castShadow = true;
 
       const doorPivot = new THREE.Group();
-      doorPivot.position.set(-0.43, 0.58, 0.42);
+      doorPivot.position.set(-0.38, 0.64, 0.37);
       const door = new THREE.Mesh(doorGeo, safeMat);
+      const handle = new THREE.Mesh(handleGeo, trimMat);
+      handle.position.set(0.68, -0.02, 0.05);
       const pad = new THREE.Mesh(padGeo, padMat);
-      pad.position.set(0.62, 0.08, 0.05);
-      const ledMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
+      pad.position.set(0.52, 0.12, 0.05);
+      const ledMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xff5a4a }));
       const led = new THREE.Mesh(ledGeo, ledMat);
-      led.position.set(0.62, 0.28, 0.06);
-      doorPivot.add(door, pad, led);
+      led.position.set(0.52, 0.3, 0.06);
+      doorPivot.add(door, handle, pad, led);
 
-      g.add(body, doorPivot);
+      g.add(plinth, body, doorPivot);
       this.group.add(g);
       collision.addBox(d.id, d.x - 0.55, d.x + 0.55, y, y + 1.3, d.z - 0.5, d.z + 0.5, 'exterior');
 

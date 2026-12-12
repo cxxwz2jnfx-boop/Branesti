@@ -55,10 +55,10 @@ export class HorrorEvents {
       }
     }
 
-    // 2. Wet footsteps behind player on Bridge Pustnicu at night
+    // 2. Wet footsteps behind player on Bridge Pustnicu at night (strictly ON the bridge deck)
     if (isNight && !this.firedToday.has('bridge_steps')) {
       const pod = this.gis.getLandmark('pod');
-      if (Math.hypot(playerPos.x - pod.x, playerPos.z - pod.z) < 34) {
+      if (Math.hypot(playerPos.x - pod.x, playerPos.z - pod.z) < 18) {
         this.firedToday.add('bridge_steps');
         this.bus.emit('sfxTrigger', { id: 'footstep_sewer' });
         this.bus.emit('subtitle', { text: RO.HORROR_BEATS.BRIDGE_STEPS, duration: 4.5 });

@@ -2654,6 +2654,18 @@ export class Engine {
               this.boardUI.open(this.dslr.photos, () => this.uiState.setState('playing'));
             },
             onOpenRest: () => this.openRestModal(),
+            watchTowerLadder: this.landmarks.watchTowerLadder,
+            onUseLadder: (toTop) => {
+              const lad = this.landmarks.watchTowerLadder;
+              if (!lad) return;
+              this.bus.emit('sfxTrigger', { id: 'manhole_open' });
+              if (toTop) {
+                this.player.teleport(lad.exitX, lad.topY + 0.1, lad.exitZ, this.player.yaw);
+                this.bus.emit('toast', { text: 'Ai urcat in Foisorul de Supraveghere (Padurea Pustnicu)', kind: 'info' });
+              } else {
+                this.player.teleport(lad.x, lad.baseY + 0.1, lad.z, this.player.yaw);
+              }
+            },
             onOpenVault: (cellId, cellTitle) => this.openVaultForCell(cellId, cellTitle),
             onRaidPoliceArmory: () => this.handlePoliceArmoryHeist(),
             isPoliceArmoryLooted: this.homeBase.armoryLooted,

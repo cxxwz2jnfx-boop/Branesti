@@ -100,8 +100,10 @@ export class StreetFurniture {
           const px = ax + tx * d + nx * offset;
           const pz = az + tz * d + nz * offset;
           if (Math.abs(px) > 395 || Math.abs(pz) > 395) continue;
-          // Reject any pole landing on a crossing road or railway at intersections
+          // Reject any pole landing on a crossing road, railway, or inside Parcul Branesti plaza
           if (gis.isRoadOrRail(px, pz, 0.7)) continue;
+          const parcLm = gis.getLandmark('parc');
+          if (Math.hypot(px - parcLm.x, pz - parcLm.z) < 16.5) continue;
           const key = `${Math.round(px / 14)}:${Math.round(pz / 14)}`;
           if (seenKeys.has(key)) continue;
           seenKeys.add(key);

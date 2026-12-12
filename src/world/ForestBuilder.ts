@@ -24,7 +24,12 @@ export class ForestBuilder {
   private densityScale = 1.0;
   private drawDistScale = 1.0;
   private totalTrees = 0;
+  private totalOaks = 0;
+  private totalPines = 0;
   private totalGrass = 0;
+  private trunkMeshes: THREE.InstancedMesh[] = [];
+  private oakCrownMeshes: THREE.InstancedMesh[] = [];
+  private pineCrownMeshes: THREE.InstancedMesh[] = [];
 
   constructor(gis: BranestiGIS, palette: StylizedPalette, collision: CollisionSystem) {
     this.group.name = 'PadureaPustnicu';
@@ -65,6 +70,26 @@ export class ForestBuilder {
     const bushes: { x: number; y: number; z: number; scale: number; rotY: number }[] = [];
     const logs: { x: number; y: number; z: number; rotY: number; len: number }[] = [];
     const grassPts: { x: number; y: number; z: number; scale: number; rotY: number }[] = [];
+
+    // 0. Priority dense Carpathian woodland enveloping Cantonul Silvic (>=165 trees within 60m radius)
+    // Placed first in instance buffer so density/drawDistance scaling NEVER removes Cantonul forest!
+    for (let ring = 0; ring < 190; ring++) {
+      const ang = rng.range(0, Math.PI * 2);
+      const rad = 12.5 + Math.sqrt(rng.next()) * 47.0;
+      const tx = canton.x + Math.cos(ang) * rad;
+      const tz = canton.z + Math.sin(ang) * rad;
+      if (gis.elevation.isPointInWater(tx, tz)) continue;
+      if (gis.isRoadOrRail(tx, tz, 1.8)) continue;
+      if (Math.hypot(tx - (canton.x + 12), tz - (canton.z - 8)) < 6.0) continue;
+      if (distToSegment(tx, tz, pod.x, pod.z, canton.x, canton.z) < 4.2) continue;
+      const ty = gis.elevation.getHeight(tx, tz);
+      if (ty < CONSTANTS.WORLD.WATER_LEVEL + 0.3) continue;
+      const sc = rng.range(0.88, 1.45);
+      trees.push({ x: tx, y: ty, z: tz, scale: sc, rotY: rng.range(0, Math.PI * 2), dead: rng.chance(0.1) });
+      if (ring % 2 === 0) {
+        collision.addCylinder(`canton_tree_${ring}`, tx, tz, 0.36 * sc, ty, ty + 4.5, 'exterior');
+      }
+    }
 
     // 1. Padurea Pustnicu, Padurea Branesti & dense perimeter treeline framing the compact 360 m horror core
     const step = 16;
@@ -162,6 +187,8 @@ export class ForestBuilder {
     const oakTrees = livingTrees.filter((_, idx) => idx % 3 !== 0);
     const pineTrees = livingTrees.filter((_, idx) => idx % 3 === 0);
     this.totalTrees = trees.length;
+    this.totalOaks = oakTrees.length;
+    this.totalPines = pineTrees.length;
     this.totalGrass = grassPts.length;
 
     // 1. Gnarled oak trunks + forked upper branches (all trees, including bare dead horror trees)
@@ -281,6 +308,9 @@ export class ForestBuilder {
       pineMidInst,
       pineTopInst
     );
+    this.trunkMeshes.push(trunkInst, branchLInst, branchRInst);
+    this.oakCrownMeshes.push(crownMainInst, crownLeftInst, crownRightInst);
+    this.pineCrownMeshes.push(pineLowInst, pineMidInst, pineTopInst);
     this.instancedMeshes.push(
       trunkInst,
       branchLInst,
@@ -361,11 +391,14 @@ export class ForestBuilder {
 
   private applyInstanceCounts(): void {
     const eff = this.densityScale * this.drawDistScale;
-    for (let i = 0; i < Math.min(3, this.instancedMeshes.length); i++) {
-      this.instancedMeshes[i].count = Math.max(60, Math.floor(this.totalTrees * eff));
-    }
+    const tCount = Math.max(80, Math.floor(this.totalTrees * eff));
+    const oCount = Math.max(40, Math.floor(this.totalOaks * eff));
+    const pCount = Math.max(25, Math.floor(this.totalPines * eff));
+    for (const m of this.trunkMeshes) m.count = Math.min(m.instanceMatrix.count, tCount);
+    for (const m of this.oakCrownMeshes) m.count = Math.min(m.instanceMatrix.count, oCount);
+    for (const m of this.pineCrownMeshes) m.count = Math.min(m.instanceMatrix.count, pCount);
     if (this.grassMesh) {
-      this.grassMesh.count = Math.floor(this.totalGrass * eff);
+      this.grassMesh.count = Math.min(this.grassMesh.instanceMatrix.count, Math.floor(this.totalGrass * eff));
     }
   }
 
