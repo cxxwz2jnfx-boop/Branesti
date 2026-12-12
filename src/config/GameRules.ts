@@ -4,7 +4,6 @@ export interface GameRulesConfig {
   mode: GameModeId;
   difficulty: DifficultyId;
   infiniteDays: boolean;
-  lethalRupturaAtDay8: boolean;
   creaturesEnabled: boolean;
   policeEnabled: boolean;
   unlimitedBatteries: boolean;
@@ -63,33 +62,11 @@ export function createGameRules(
 
   const d = diffMultipliers[difficulty];
 
-  if (mode === 'campaign') {
-    return {
-      mode,
-      difficulty,
-      infiniteDays: false,
-      lethalRupturaAtDay8: true,
-      creaturesEnabled: true,
-      policeEnabled: true,
-      unlimitedBatteries: false,
-      showAllLandmarksOnMap: false,
-      carStartsStalled: true,
-      allowTimeControlAnywhere: false,
-      pauseInQuickMenusDefault: d.pauseQuick,
-      spawnCountScale: d.spawn,
-      perceptionRangeScale: d.perception,
-      vitalsDrainScale: d.vitals,
-      alertGainScale: d.alert,
-      wardDecayScale: d.ward,
-    };
-  }
-
   if (mode === 'explore') {
     return {
       mode,
       difficulty,
       infiniteDays: true,
-      lethalRupturaAtDay8: false,
       creaturesEnabled: exploreOverrides?.creaturesEnabled ?? false,
       policeEnabled: exploreOverrides?.policeEnabled ?? false,
       unlimitedBatteries: true,
@@ -105,12 +82,11 @@ export function createGameRules(
     };
   }
 
-  // Default: Survival - endless days
+  // Default: Supravietuire (endless survival sandbox)
   return {
     mode: 'infinite',
     difficulty,
     infiniteDays: true,
-    lethalRupturaAtDay8: false,
     creaturesEnabled: true,
     policeEnabled: true,
     unlimitedBatteries: false,

@@ -33,7 +33,7 @@ export const CONSTANTS = {
     MORNING_SHIFT_HOUR: 6.5,
     MAX_DT: 1 / 20,
     MAX_CORDON_LEVEL: 6,
-    RUPTURA_INTERVAL_DAYS: 7,
+    ESCALATION_INTERVAL_DAYS: 7,
   },
 
   PLAYER: {
@@ -158,14 +158,6 @@ export const CONSTANTS = {
     STALK_SPEED: 4.9,
   },
 
-  RUPTURA: {
-    SHATTER_PHASE_SEC: 2.8,
-    SHATTER_BURST_SEC: 1.8,
-    HARDCORE_FINALE_TOTAL_SEC: 8.5,
-    INFINITE_STORM_SEC: 90,
-    SHARD_COUNT: 42,
-  },
-
   AUDIO: {
     INDOOR_LOWPASS_HZ: 850,
     OUTDOOR_LOWPASS_HZ: 18000,
@@ -182,7 +174,7 @@ export type WeatherState =
 
 export type DayPhase = 'ZI' | 'AMURG' | 'NOAPTE' | 'ZORI';
 
-export type GameModeId = 'infinite' | 'campaign' | 'explore';
+export type GameModeId = 'infinite' | 'explore';
 export type DifficultyId = 'story' | 'normal' | 'nightmare';
 export type LensProfileId = 'standard' | 'dslr35' | 'bodycam' | 'vhs';
 export type QualityPresetId = 'low' | 'medium' | 'high' | 'ultra' | 'custom';
@@ -192,9 +184,9 @@ export function computeCordonLevel(day: number): number {
   return Math.min(CONSTANTS.TIME.MAX_CORDON_LEVEL, 1 + Math.floor((safeDay - 1) / 7));
 }
 
-export function isRupturaDay(day: number): boolean {
+export function isCordonEscalationDay(day: number): boolean {
   const safeDay = Math.floor(day);
-  return safeDay >= 8 && (safeDay - 1) % 7 === 0;
+  return safeDay > 1 && (safeDay - 1) % CONSTANTS.TIME.ESCALATION_INTERVAL_DAYS === 0;
 }
 
 export function computeDread(cordonLevel: number, nightsSurvived: number): number {

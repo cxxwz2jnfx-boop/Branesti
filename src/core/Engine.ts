@@ -7,7 +7,7 @@ import { RO } from '../config/Strings_RO';
 import { AdaptiveMusic } from '../audio/AdaptiveMusic';
 import { SpatialAudioEngine } from '../audio/SpatialAudioEngine';
 import { BloodSplatterFX } from '../gameplay/BloodSplatterFX';
-import { CinematicDirector, type RupturaBranch } from '../gameplay/CinematicDirector';
+import { CinematicDirector } from '../gameplay/CinematicDirector';
 import { DossierManager } from '../gameplay/DossierManager';
 import { EndingManager } from '../gameplay/EndingManager';
 import { HidingSystem } from '../gameplay/HidingSystem';
@@ -20,7 +20,6 @@ import { NpcSystem } from '../gameplay/NpcSystem';
 import { UpgradeSystem } from '../gameplay/UpgradeSystem';
 import { WorldEventSystem, type SpecialEventKind } from '../gameplay/WorldEventSystem';
 import { Perception } from '../gameplay/Perception';
-import { RupturaSequence } from '../gameplay/RupturaSequence';
 import { TrainEvent } from '../gameplay/TrainEvent';
 import { ZoneDetector } from '../gameplay/ZoneDetector';
 import { IeleSystem } from '../gameplay/creatures/IeleSystem';
@@ -68,7 +67,6 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { PhotoFullscreenModal, getDesktopAPI } from '../ui/PhotoFullscreenModal';
 import { PhotoGalleryUI } from '../ui/PhotoGalleryUI';
 import { RoAlertModal } from '../ui/RoAlertModal';
-import { RupturaShatterOverlay } from '../ui/RupturaShatterOverlay';
 import { SettingsUI } from '../ui/SettingsUI';
 import { SmartphoneUI, type PhoneCallTarget } from '../ui/SmartphoneUI';
 import { SubtitleSystem } from '../ui/SubtitleSystem';
@@ -188,9 +186,7 @@ export class Engine {
 
   private dossier!: DossierManager;
   private endings!: EndingManager;
-  private shatterOverlay!: RupturaShatterOverlay;
   private cinematic!: CinematicDirector;
-  private ruptura!: RupturaSequence;
 
   private audio!: SpatialAudioEngine;
   private music!: AdaptiveMusic;
@@ -491,7 +487,7 @@ export class Engine {
       }
     );
 
-    // Creatures, Law, Threat Triangle, Dossier & Ruptura
+    // Creatures, Law, Threat Triangle & Dossier
     this.perception = new Perception(this.collision, this.bus);
     this.hiding = new HidingSystem(this.gis);
 
@@ -649,10 +645,8 @@ export class Engine {
     this.boardUI = new DossierBoardUI(this.uiRoot, this.dossier);
     this.roAlertModal = new RoAlertModal(this.uiRoot, this.bus);
     this.dayCards = new DayTransitionOverlay(this.uiRoot);
-    this.shatterOverlay = new RupturaShatterOverlay(this.uiRoot);
     this.cinematic = new CinematicDirector(this.cordon, this.palette, this.gis.elevation, this.pandar, this.bus, this.uiRoot);
     this.exteriorWorld.add(this.cinematic.group);
-    this.ruptura = new RupturaSequence(this.shatterOverlay, this.cinematic, this.weather, this.lightPool, this.bus);
 
     this.buildRestModal();
     this.buildWorldLoadingScreen();
@@ -790,9 +784,9 @@ export class Engine {
       });
     });
 
-    this.bus.on('midnight', ({ day, isRuptura }) => {
+    this.bus.on('midnight', ({ day }) => {
       this.wards.applyNightlyDecay(this.clock.cordonLevel);
-      if (!isRuptura && this.uiState.state === 'playing') {
+      if (this.uiState.state === 'playing') {
         this.uiState.setState('day_card');
         this.dayCards.showDayCard(day, () => this.uiState.setState('playing'));
       }
@@ -836,13 +830,15 @@ export class Engine {
       }
     });
 
-    this.bus.on('rupturaDue', ({ day, lethal }) => {
-      const branch: RupturaBranch = !lethal
-        ? 'infinite'
-        : this.zoneDetector.current.isForestOrLake
-        ? 'entity'
-        : 'police';
-      this.triggerRupturaNow(day, branch);
+    this.bus.on('cordonEscalated', ({ day, cordonLevel }) => {
+      this.bus.emit('toast', {
+        text: `Cordonul a crescut la Nivel CL${cordonLevel} (Ziua ${day}) — patrulele si entitatile sunt mai active!`,
+        kind: 'warn',
+      });
+      this.bus.emit('subtitle', {
+        text: RO.LAW.CORDON_ESCALATION_RADIO,
+        duration: 6.5,
+      });
     });
 
     this.bus.on('playerFainted', ({ hoursLost }) => {
@@ -856,41 +852,6 @@ export class Engine {
 
     this.bus.on('gameEnded', ({ outcome, rank }) => {
       this.showEndScreen(outcome, rank);
-    });
-  }
-
-  private triggerRupturaNow(day: number, branch: RupturaBranch): void {
-    this.pauseMenu.hide();
-    this.smartphoneUI.close();
-    this.inventoryUI.close();
-    this.settingsUI.close();
-    if (this.vehicle.isPlayerInside) {
-      const exitInfo = this.vehicle.exit();
-      this.player.teleport(exitInfo.pos.x, exitInfo.pos.y, exitInfo.pos.z, exitInfo.yaw);
-    }
-    if (this.player.layer !== 'exterior') {
-      if (this.player.layer === 'interior') {
-        this.interiors.exitToExterior((p, y) => {
-          this.player.setLayer('exterior');
-          this.player.teleport(p.x, p.y, p.z, y);
-        });
-      } else if (this.player.layer === 'sewer') {
-        this.sewer.exitSewer(this.sewer.manholes[0], (p) => {
-          this.player.setLayer('exterior');
-          this.player.teleport(p.x, p.y, p.z);
-        });
-      }
-    }
-    this.flashlight.forcedDimmed = branch === 'entity';
-
-    this.ruptura.trigger(day, branch, this.player.position, this.player.yaw, {
-      onEnterCinematic: () => {
-        this.uiState.setState('cinematic');
-      },
-      onFinishEndScreen: (outcome) => {
-        this.flashlight.forcedDimmed = false;
-        this.showEndScreen(outcome);
-      },
     });
   }
 
@@ -912,7 +873,6 @@ export class Engine {
 
   private applyRules(rules: GameRulesConfig): void {
     this.rules = rules;
-    this.clock.lethalRupturaAtDay8 = rules.lethalRupturaAtDay8;
     this.horrorDirector.creaturesEnabled = rules.creaturesEnabled;
     this.horrorDirector.spawnCountScale = rules.spawnCountScale;
     this.police.policeEnabled = rules.policeEnabled;
@@ -936,7 +896,7 @@ export class Engine {
     this.characterCreatorUI.close();
     this.mainMenu.hide();
     this.endScreens.hide();
-    this.ruptura.reset();
+    this.cinematic.stop();
     this.endings.reset();
     this.missions.reset();
     this.interactables.reset();
@@ -982,7 +942,7 @@ export class Engine {
     const rules = createGameRules(mode, difficulty, exploreOpts);
     this.applyRules(rules);
 
-    this.clock.reset(rules.lethalRupturaAtDay8);
+    this.clock.reset();
     this.vitals.reset();
     this.inventory.giveStarterLoadout();
     this.selectedQuickIndex = 0;
@@ -1049,7 +1009,7 @@ export class Engine {
     this.loot.reseed(this.runSeed);
     this.weather.reseed(this.runSeed);
     this.worldEvents.reset(this.runSeed);
-    this.ruptura.reset();
+    this.cinematic.stop();
     this.endings.reset();
     this.missions.deserialize(save.missions);
     this.interactables.deserialize(save.interactables);
@@ -1269,7 +1229,7 @@ export class Engine {
   }
 
   private returnToMainMenu(): void {
-    this.ruptura.reset();
+    this.cinematic.stop();
     this.horrorDirector.despawnAll();
     this.vehicle.isPlayerInside = false;
     this.interiors.forceHideActiveForSewer();
@@ -1648,14 +1608,12 @@ export class Engine {
       }
     }
 
-    const warnDawn = this.clock.wouldSkipTriggerRuptura(6.0);
     this.uiState.setState('rest_modal');
     this.restModalEl.innerHTML = `
       <div class="panel-card" style="width:min(500px,92vw);padding:22px;display:flex;flex-direction:column;gap:10px;">
         <div style="font-size:19px;font-weight:800;color:#ffd43b;">🛏️ PAT · ${cell ? cell.titleRo : RO.REST_MODAL.TITLE}${isMyHome ? ' · ⌂ ACASA (HOME)' : ''}</div>
         <div style="font-size:12.5px;color:#c9d6e6;line-height:1.45;">Consuma 8 Hrana · Reface Sanatatea${isMyHome ? ' (+20% Bonus ACASA!)' : ''} si Luciditatea · <strong>Salveaza automat lumea</strong> (Slot ${this.saveManager.activeSlot + 1}).</div>
         ${inSafeHouse && !hasWard ? `<div style="padding:7px 10px;border-radius:4px;background:rgba(255,155,61,0.12);border-left:3px solid #ff9b3d;color:#ffe0b8;font-size:12px;">Sfat: poti pune Sare/Tamaie [Tine E] pe ferestre pentru protectie maxima impotriva asediilor nocturne.</div>` : ''}
-        ${warnDawn ? `<div style="padding:8px 10px;border-radius:4px;background:rgba(190,26,34,0.35);border:1px solid #ff5252;color:#ffd0d0;font-size:13px;font-weight:700;">⚠ ${RO.REST_MODAL.RUPTURA_WARNING}</div>` : ''}
         <button class="btn btn-primary" data-rest="sleep4">Dormi 4 ore in pat (+45 Sanatate · +40 Luciditate · Salveaza)</button>
         <button class="btn" data-rest="dawn">${RO.REST_MODAL.REST_DAWN} (+Salveaza Lumea)</button>
         <button class="btn" data-rest="watch">${RO.REST_MODAL.WATCH_FAST}</button>
@@ -2508,12 +2466,7 @@ export class Engine {
 
       if (this.arrestSeq.isActive) {
         this.arrestSeq.update(dt, this.camera);
-      } else if (this.ruptura.phase === 'cinematic') {
-        this.ruptura.update(dt, this.camera, this.player.position);
       } else {
-        if (this.ruptura.phase !== 'idle') {
-          this.ruptura.update(dt, this.camera, this.player.position);
-        }
 
         // Player or Vehicle movement + Vehicle Ramming against Ghosts, Police & Street NPCs
         const zoomFov = this.dslr.getZoomFovOverride(this.settings.get().fov);
@@ -3852,9 +3805,6 @@ export class Engine {
       popAllBalloonsTest: () => {
         for (let i = 0; i < 6; i++) this.worldEvents.popBalloon(i);
       },
-      triggerRuptura: (branch: RupturaBranch) => {
-        this.triggerRupturaNow(8, branch);
-      },
       getMetrics: () => ({
         fps: Math.round(this.fpsSmoothed),
         frameMs: Number(this.frameMsSmoothed.toFixed(2)),
@@ -4170,7 +4120,6 @@ export class Engine {
     this.boardUI?.dispose();
     this.roAlertModal?.dispose();
     this.dayCards?.dispose();
-    this.shatterOverlay?.dispose();
     this.endScreens?.dispose();
     this.subtitles?.dispose();
     this.toasts?.dispose();

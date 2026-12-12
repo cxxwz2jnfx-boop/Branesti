@@ -35,12 +35,8 @@ export const RO = {
     EXPLORE_POLICE: 'Activeaza patrulele de politie',
     MODES: {
       infinite: {
-        name: 'Supravietuire Infinita — 100+ Zile (Recomandat)',
-        desc: 'Modul principal! 6 min/zi, escaladare lina pana la Ziua 100+, arme & upgrade-uri Lv. 5, baza ACASA cu seif de 40 sloturi, Politie aliata pe 112, nopti cu Pana de Curent si 3 Finaluri la alegere!',
-      },
-      campaign: {
-        name: 'Campanie — 7 Zile (Hardcore)',
-        desc: '7 zile pentru a strange toate cele 7 dovezi si a evada. La 00:00 in Ziua 8, Ruptura pune capat cursei.',
+        name: 'Supravietuire',
+        desc: 'Supravietuieste pe termen nelimitat in Branesti, cu escaladare saptamanala a cordonului, arme & upgrade-uri Lv. 5, baza ACASA cu seif de 40 sloturi, Politie aliata pe 112 si finaluri multiple.',
       },
       explore: {
         name: 'Explorare Libera',
@@ -259,7 +255,7 @@ export const RO = {
       'Luminile de pe DN3 au inceput sa palpaie.',
       'Radioul nu mai prinde decat paraziti dinspre Pustnicu.',
       'Oliver Varga Leonard cunoaste deja drumul spre centru.',
-      'Ultima noapte inainte de Ruptura.',
+      'Noptile devin tot mai lungi peste liziera.',
       'Cordonul s-a adancit. Noptile devin mai grele.',
     ],
   },
@@ -271,7 +267,6 @@ export const RO = {
     WATCH_FAST: 'Vegheaza (timp accelerat ×8, se opreste la orice eveniment)',
     REST_DAWN: 'Odihneste-te pana la Zori (06:00)',
     REST_EFFECT: 'Consuma 8 Hrana · Reface +25 Sanatate si +20 Luciditate · Salveaza jocul',
-    RUPTURA_WARNING: 'ATENTIE: O Ruptura va avea loc in timpul acestei asteptari!',
     BLOCKED_ALERT: 'Nu te poti odihni cat timp nivelul de Alerta este 2 sau mai mare.',
     BLOCKED_SIEGE: 'Nu te poti odihni in timpul unui asediu!',
     BLOCKED_UNSAFE: 'Nu esti intr-un loc sigur (masina incuiata, Cantonul sau Casa Sigura cu protectie ≥80%).',
@@ -369,8 +364,8 @@ export const RO = {
     ochi_chioara: { name: 'Ochiul de Sticla al Chioarei', desc: 'Milestone "Fa-i poza Chioarei"! Activeaza PERMANENT: detectezi fantomele de la 110 m pe minimapa, rezistenta +35% la scaderea Luciditatii si blit DSLR mai puternic!' },
     ranga: { name: 'Ranga', desc: 'Forteaza usi incuiate, obloane si grilajul de la Gura de Evacuare.' },
     canistra_benzina: { name: 'Canistra Benzina', desc: 'Alimenteaza Dacia Logan IF 07 BRN (+50% combustibil).' },
-    baterie_auto: { name: 'Baterie Auto', desc: 'Piesa necesara pentru a porni masina in modul Campanie.' },
-    siguranta_40a: { name: 'Siguranta 40A', desc: 'Piesa necesara pentru a porni masina in modul Campanie.' },
+    baterie_auto: { name: 'Baterie Auto', desc: 'Piesa necesara pentru a repara si porni masina avariata.' },
+    siguranta_40a: { name: 'Siguranta 40A', desc: 'Piesa electrica necesara pentru a porni masina avariata.' },
     carpa: { name: 'Carpa', desc: 'Material pentru atelierul improvizat.' },
     baterie_uzata: { name: 'Baterie Uzata', desc: 'Componenta pentru Momeala Sonora.' },
     conserva_goala: { name: 'Conserva Goala', desc: 'Componenta pentru Momeala Sonora.' },
@@ -398,7 +393,7 @@ export const RO = {
       location: 'Primaria Branesti (Avizier)',
       hint: 'Examineaza [E] sau fotografiaza [B] avizierul iluminat de la Primaria Branesti.',
       summary:
-        'Ordinul nr. 14/ILFOV impune inchiderea perimetrului pe DN3 si mentioneaza explicit un "ciclu de ruptura la fiecare 7 zile" in care iluminatul public si comunicatiile cad complet.',
+        'Ordinul nr. 14/ILFOV impune inchiderea perimetrului pe DN3 si mentioneaza explicit un "ciclu de escaladare a cordonului la fiecare 7 zile" in care patrulele se intaresc si comunicatiile cad temporar.',
     },
     clue_2: {
       title: 'Jurnalul Padurarului',
@@ -419,7 +414,7 @@ export const RO = {
       location: 'Postul de Politie (Camera de Probe)',
       hint: 'Examineaza [E] dosarul de pe masa din Postul de Politie (sau banca din Parcul Branesti in Explorare Libera).',
       summary:
-        'Directivele cordonului confirma retinerea civililor cu aparate foto si indica tiparul penelor de curent de la 00:00 in a opta zi.',
+        'Directivele cordonului confirma retinerea civililor cu aparate foto si indica tiparul penelor de curent la fiecare escaladare saptamanala a cordonului.',
     },
     clue_5: {
       title: 'Registrul Haltei & Semnalul 00:00',
@@ -444,17 +439,8 @@ export const RO = {
     },
   },
 
-  RUPTURA: {
-    LABEL: 'ZIUA',
-    INFINITE_TITLE: 'RUPTURA A INCEPUT',
-    INFINITE_SUB: 'Pana totala timp de 90 de secunde · Nivelul Cordonului a crescut! Adaposteste-te!',
-    INFINITE_SURVIVED: 'Ai supravietuit Rupturii! Iluminatul revine treptat.',
-    POLICE_MEGAPHONE:
-      '"COMISAR-SEF MIHAI POSTOLACHE — POLITIA ILFOV! STAI PE LOC! ALEXANDRU GOGOASA, PITEA ARIANA, INCHIDETI PERIMETRUL!"',
-    PANDAR_WHISPER: 'Lampile se sting una cate una. Oliver Varga Leonard este chiar in fata ta cu felinarul lui...',
-  },
-
   LAW: {
+    CORDON_ESCALATION_RADIO: 'RADIO BRANESTI 104.7 FM: Atentie! Cordonul de carantina a trecut la nivelul urmator. Patrule suplimentare pe DN3.',
     ARREST_MEGAPHONE: '"AGENT ALEXANDRU GOGOASA & PITEA ARIANA: STAI PE LOC! DIN ORDINUL COMISARULUI-SEF MIHAI POSTOLACHE ESTI RETINUT!"',
     ARREST_TOAST: 'Retinut de echipajul lui Mihai Postolache! Bunurile au fost duse in Camera de Probe de la Postul de Politie.',
     RELEASED_TOAST: 'Comisar-Sef Mihai Postolache ti-a dat drumul in zori. Iti poti recupera lucrurile din Camera de Probe.',
@@ -583,10 +569,6 @@ export const RO = {
     DEATH_SUB: 'Branestiul te-a inghitit in tacerea noptii.',
     ARREST_TITLE: 'INCHIS — 3 RETINERI',
     ARREST_SUB: 'Cordonul te-a evacuat din judet. Camera si dovezile au fost confiscate definitiv.',
-    RUPTURA_POLICE_TITLE: 'ZIUA 8: RETINUT DE POLITIE',
-    RUPTURA_POLICE_SUB: 'Echipajele din Ilfov au inchis complet perimetrul la miezul noptii. Dosarul Pustnicu a fost sigilat.',
-    RUPTURA_ENTITY_TITLE: 'ZIUA 8: DISPARUT IN PUSTNICU',
-    RUPTURA_ENTITY_SUB: 'La 00:00 toate luminile s-au stins. Doar aparatul tau foto a mai fost gasit langa liziera.',
     TRUTH_TITLE: 'FINAL: "ADEVARUL PUBLICAT"',
     TRUTH_SUB:
       'Ai trecut de cordon cu toate cele 7 dovezi din Dosarul Pustnicu. Reportajul tau si fotografiile din Branesti au spart tacerea din jurul Padurii Pustnicu.',

@@ -31,12 +31,11 @@ export interface GameEventMap {
   duskStarted: { day: number };
   nightStarted: { day: number };
   dawnStarted: { day: number; nightsSurvived: number };
-  midnight: { day: number; isRuptura: boolean };
+  midnight: { day: number };
   morning: { day: number; nightsSurvived: number };
   phaseChanged: { phase: DayPhase; day: number; hour: number };
   weatherChanged: { weather: WeatherState };
-  rupturaDue: { day: number; cordonLevel: number; lethal: boolean };
-  rupturaEnded: { day: number };
+  cordonEscalated: { day: number; cordonLevel: number };
 
   // World & zone
   zoneChanged: { zoneId: string; zoneName: string };
@@ -76,7 +75,7 @@ export interface GameEventMap {
   clueCollected: { clueId: string; totalCollected: number };
   escapeTriggered: { route: 'dn3' | 'outfall' };
   gameEnded: {
-    outcome: 'death' | 'arrest' | 'ruptura_police' | 'ruptura_entity' | 'ending_truth' | 'ending_blind';
+    outcome: 'death' | 'arrest' | 'ending_truth' | 'ending_blind' | 'ending_police' | 'ending_ritual';
     rank?: 'S' | 'A' | 'B';
   };
 

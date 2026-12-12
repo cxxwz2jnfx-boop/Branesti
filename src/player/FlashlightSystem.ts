@@ -20,7 +20,7 @@ export class FlashlightSystem {
   public drainMult = 1.0;
   public strobeMult = 1.0;
   public upgradeLevel = 1;
-  public forcedDimmed = false; // Automatically dimmed while DSLR is aimed at eye or during Ruptura Ambush
+  public forcedDimmed = false; // Automatically dimmed while DSLR is aimed at eye or during blackout ambush
 
   private coneGeo: THREE.ConeGeometry;
   private coneMat: THREE.ShaderMaterial;

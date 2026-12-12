@@ -1,7 +1,7 @@
 /**
  * Procedural Web Audio SFX Synthesizer - no external audio files
  * Synthesizes DSLR camera foley, surface footsteps, sirens, bells, RO-ALERT, heartbeat,
- * thunder, warning shots, handcuffs, lamp bulb pop, glass knocking & Ruptura shatter explosion
+ * thunder, warning shots, handcuffs, lamp bulb pop & glass knocking.
  */
 export class SfxSynth {
   private noiseBuffer: AudioBuffer | null = null;
@@ -189,16 +189,6 @@ export class SfxSynth {
         this.noiseBurst(ctx, master, now + 0.35, 0.06, 5600, 0.42);
         this.noiseBurst(ctx, master, now + 0.72, 0.07, 4800, 0.48);
         this.tone(ctx, master, 'sine', 62, 40, now, 1.7, 0.36);
-        break;
-      }
-      case 'ruptura_shatter': {
-        // Deafening glass-shatter explosion + sub-bass drop
-        this.tone(ctx, master, 'sine', 120, 28, now, 1.3, 0.65);
-        this.noiseBurst(ctx, master, now, 0.65, 3600, 0.62);
-        for (let s = 0; s < 8; s++) {
-          const t = now + 0.08 + s * 0.11;
-          this.tone(ctx, master, 'triangle', 2200 + s * 340, 1400, t, 0.09, 0.16);
-        }
         break;
       }
       case 'thunder': {

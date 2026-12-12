@@ -10,7 +10,7 @@ export interface LampSocket {
   color: number;
   distance: number;
   flickerPhase: number;
-  disabledUntil: number; // Blackout from Pandar or Ruptura
+  disabledUntil: number; // Blackout from Oliver Varga Leonard or grid outage
   sectorDisabled?: boolean; // Persistent tactical blackout from flipping a street Breaker Box
   isParkLamp?: boolean;
   isDn3?: boolean;

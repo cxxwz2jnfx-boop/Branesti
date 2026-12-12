@@ -8,9 +8,9 @@
 ---
 
 ## Phase 0 — Baseline, QA Hooks, Removals, Defects (P0)
-- [x] **[P0] 0.1** VERIFIED — Created `pre-finish-v3` tag (`72e27cc`), copied 17 baseline screenshots to `qa/baseline/`, verified green baseline (`tsc`, `vitest`, `build`)
-- [ ] **[P0] 0.2** Build `window.__QA__` (gated by `?qa=1` or dev server; stripped in prod) + document in `docs/QA_HOOKS.md`
-- [ ] **[P0] 0.3** Remove Day 8 Ruptura & Campaign mode completely (shatter overlay, sequence, 90s storm, strings, achievements, docs), migrate old Campaign saves to Infinite (`Supravietuire`), add anti-leftover test
+- [x] **[P0] 0.1** VERIFIED (`95fe0cb`) — Created `pre-finish-v3` tag (`72e27cc`), copied 17 baseline screenshots to `qa/baseline/`, verified green baseline (`tsc`, `vitest`, `build`)
+- [x] **[P0] 0.2** VERIFIED (`a7ea769`) — Built `window.__QA__` (14 hooks, gated by `?qa=1` or dev server; stripped in prod) + documented in `docs/QA_HOOKS.md`
+- [x] **[P0] 0.3** VERIFIED — Removed Day 8 Ruptura & Campaign mode completely (`RupturaSequence`, `RupturaShatterOverlay`, `ruptura_shatter`, strings, UI), added weekly `cordonEscalated` event + Campaign→Infinite save migration + anti-leftover unit test (12/12 pass, 0 browser errors)
 - [ ] **[P0] 0.4a** Fix Antialiasing pipeline (`scene -> AO/bloom/DoF -> lens/IR -> SMAA/FXAA -> output`) so all 4 lens filters + IR work under every AA option (SMAA default)
 - [ ] **[P0] 0.4b** Fix `drawDistance` (far plane + fog + chunk/instance culling), wire `rest` keybind, make presets non-destructive overlays with `Personalizat` state, make SSAO/DoF real (viewfinder-only DoF, real AO at High+), add zero-dead-settings unit test
 - [ ] **[P0] 0.4c** Replace permanent identical night with Eclipse Cycle (`eclipseFactor 0.35..1.0`: `TOTALITATE`/`ZORI ROSII`/`PENUMBRA`/`INTUNECARE`), migrate default day length to 24m (`12/18/24/36/48`), scale drain/timers by in-game hours, wire `06:30 Schimbul de Dimineata` shift

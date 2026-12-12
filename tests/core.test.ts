@@ -1,7 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, beforeEach } from 'vitest';
-import { computeCordonLevel, computeDread, isRupturaDay } from '../src/config/Constants';
+import { computeCordonLevel, computeDread, isCordonEscalationDay } from '../src/config/Constants';
 import { EventBus } from '../src/core/EventBus';
-import { SaveManager, sanitizePhotoFilename, type SaveFileV2 } from '../src/core/SaveManager';
+import { SaveManager, migrateSaveFile, sanitizePhotoFilename, type SaveFileV2 } from '../src/core/SaveManager';
 import { DossierManager } from '../src/gameplay/DossierManager';
 import { AlertSystem } from '../src/gameplay/law/AlertSystem';
 import { StrikeSystem } from '../src/gameplay/law/StrikeSystem';
@@ -54,8 +56,8 @@ describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
   });
 });
 
-describe('SurvivalClock (Day rollover, Ruptura at 8/15/22, CL math)', () => {
-  it('computes Cordon Level, Ruptura schedule, and Dread accurately', () => {
+describe('SurvivalClock (Day rollover, weekly Cordon Escalation at 8/15/22, CL math)', () => {
+  it('computes Cordon Level, weekly escalation schedule, and Dread accurately', () => {
     expect(computeCordonLevel(1)).toBe(1);
     expect(computeCordonLevel(7)).toBe(1);
     expect(computeCordonLevel(8)).toBe(2);
@@ -65,27 +67,27 @@ describe('SurvivalClock (Day rollover, Ruptura at 8/15/22, CL math)', () => {
     expect(computeCordonLevel(36)).toBe(6);
     expect(computeCordonLevel(99)).toBe(6);
 
-    expect(isRupturaDay(7)).toBe(false);
-    expect(isRupturaDay(8)).toBe(true);
-    expect(isRupturaDay(14)).toBe(false);
-    expect(isRupturaDay(15)).toBe(true);
-    expect(isRupturaDay(22)).toBe(true);
+    expect(isCordonEscalationDay(7)).toBe(false);
+    expect(isCordonEscalationDay(8)).toBe(true);
+    expect(isCordonEscalationDay(14)).toBe(false);
+    expect(isCordonEscalationDay(15)).toBe(true);
+    expect(isCordonEscalationDay(22)).toBe(true);
 
     expect(computeDread(1, 0)).toBeCloseTo(0.1, 4);
     expect(computeDread(6, 50)).toBe(1.0);
   });
 
-  it('rolls days at 00:00, fires rupturaDue on Day 8/15/22, and counts survived nights at 06:00', () => {
+  it('rolls days at 00:00, fires cordonEscalated on Day 8/15/22, and counts survived nights at 06:00', () => {
     const bus = new EventBus();
     const clock = new SurvivalClock(bus);
-    const rupturaDays: number[] = [];
-    bus.on('rupturaDue', (ev) => rupturaDays.push(ev.day));
+    const escalatedDays: number[] = [];
+    bus.on('cordonEscalated', (ev) => escalatedDays.push(ev.day));
 
     // Advance 21 full in-game days starting from Day 1 16:00
     clock.advanceHours(24 * 21 + 10, true);
     expect(clock.day).toBe(23);
     expect(clock.nightsSurvived).toBeGreaterThanOrEqual(21);
-    expect(rupturaDays).toEqual([8, 15, 22]);
+    expect(escalatedDays).toEqual([8, 15, 22]);
   });
 });
 
@@ -257,11 +259,59 @@ describe('SaveManager round-trip & Desktop photo filename sanitization', () => {
     expect(loaded!.strikes.strikes).toBe(1);
   });
 
+  it('migrates legacy Campaign saves safely into Survival (infinite)', () => {
+    const legacy = {
+      version: 2,
+      savedAt: 1730000000000,
+      mode: 'campaign',
+      difficulty: 'nightmare',
+      seed: 777,
+      clock: { day: 7, hour: 23.5, nightsSurvived: 6, cordonLevel: 1, phase: 'NOAPTE' },
+      player: { x: 0, y: 1.2, z: 0, yaw: 0, flashlightBattery: 50, cameraBattery: 50 },
+      vitals: { health: 80, sanity: 70, hunger: 60, stamina: 90, hallucinationClearTimer: 0, dead: false },
+      inventory: { backpack: [], quickSlots: [], confiscated: [] },
+      vehicle: { x: 0, y: 1, z: 0, rotY: 0, fuel: 50, stalled: false, headlightsOn: false, radioOn: false },
+      wards: {},
+      dossier: { clues: ['clue_1'], hasPandarPhoto: false },
+      strikes: { strikes: 0, daysSinceLastArrest: 0 },
+    };
+    const migrated = migrateSaveFile(legacy);
+    expect(migrated).not.toBeNull();
+    expect(migrated!.mode).toBe('infinite');
+    expect(migrated!.clock.day).toBe(7);
+  });
+
   it('strictly sanitizes Desktop photo filenames against path traversal and bad extensions', () => {
     expect(sanitizePhotoFilename('../../Windows/System32/evil.exe')).toBe('evil.exe.png');
     expect(sanitizePhotoFilename('Branesti Poza #1!?.png')).toMatch(/^[A-Za-z0-9._-]+\.png$/);
     expect(sanitizePhotoFilename('...hidden')).toBe('hidden.png');
     expect(sanitizePhotoFilename('Branesti_Z1_1930.png')).toBe('Branesti_Z1_1930.png');
     expect(sanitizePhotoFilename('a/b\\c/photo')).toBe('photo.png');
+  });
+});
+
+describe('Phase 0.3 anti-leftover check (zero Ruptura / Day 8 / Campaign references in src/)', () => {
+  it('contains zero matches for removed Ruptura, Day 8, or Campaign concepts in src/', () => {
+    const srcRoot = path.resolve(__dirname, '../src');
+    const forbidden = /ruptura|shatter|day\s*8|ziua\s*8|a opta zi|campaign|campanie/i;
+    const violations: string[] = [];
+
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (/\.(ts|tsx|css|js|mjs|cjs)$/.test(entry.name)) {
+          const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
+          lines.forEach((line, idx) => {
+            if (forbidden.test(line)) {
+              violations.push(`${path.relative(srcRoot, full)}:${idx + 1}: ${line.trim()}`);
+            }
+          });
+        }
+      }
+    };
+    walk(srcRoot);
+    expect(violations).toEqual([]);
   });
 });

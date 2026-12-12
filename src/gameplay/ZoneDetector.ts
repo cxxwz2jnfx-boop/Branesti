@@ -10,7 +10,7 @@ export interface ZoneInfo {
 
 /**
  * Determines the player's live Branesti zone label for HUD, EXIF photo metadata,
- * and context-aware Ruptura Day 8 branch selection (Police Raid in town vs. Pandar Ambush in Pustnicu forest/lake/halt).
+ * and town vs. Pustnicu forest/lake context checks.
  */
 export class ZoneDetector {
   public current: ZoneInfo = { id: 'parc', nameRo: RO.ZONES.PARC, isForestOrLake: false };

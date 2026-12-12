@@ -1,5 +1,4 @@
 import type { WeatherState } from '../config/Constants';
-import type { RupturaBranch } from '../gameplay/CinematicDirector';
 import type { LandmarkId } from '../gis/BranestiGIS';
 
 export type EclipsePhaseId = 'TOTALITATE' | 'ZORI_ROSII' | 'PENUMBRA' | 'INTUNECARE';
@@ -67,7 +66,7 @@ export interface QAInterface {
 }
 
 export interface BranestiQAInterface {
-  startPlayableRun: (mode?: 'infinite' | 'campaign' | 'explore') => void;
+  startPlayableRun: (mode?: 'infinite' | 'explore') => void;
   teleport: (x: number, z: number, yaw?: number, pitch?: number) => void;
   teleportToLandmark: (id: LandmarkId | string, offsetX?: number, offsetZ?: number, lookAtLandmark?: boolean) => void;
   setTime: (day: number, hour: number) => void;
@@ -131,7 +130,6 @@ export interface BranestiQAInterface {
   askNearestOfficerHelp: () => void;
   triggerJumpscareTest: (kind?: 'pandar' | 'chioara') => void;
   popAllBalloonsTest: () => void;
-  triggerRuptura: (branch: RupturaBranch) => void;
   getMetrics: () => QAMetrics;
 }
 

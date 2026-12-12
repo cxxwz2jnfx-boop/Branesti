@@ -280,7 +280,7 @@ export class MainMenu {
   }
 
   private renderNewGamePanel(): void {
-    const modes: GameModeId[] = ['infinite', 'campaign', 'explore'];
+    const modes: GameModeId[] = ['infinite', 'explore'];
     const diffs: DifficultyId[] = ['story', 'normal', 'nightmare'];
 
     const modeHtml = modes

@@ -22,7 +22,7 @@ export interface RevenantUnit {
 
 /**
  * Revenant enemy AI (slow hearing-based stalkers).
- * Unlocks at CL2 (Day 8+), active 21:00-05:00 near the church, cemetery, and side streets.
+ * Unlocks at CL2 (Week 2+), active 21:00-05:00 near the church, cemetery, and side streets.
  * Blind (hearing-only, 1.4x sensitivity). Blocked by wards; Apa Sfintita staggers for 4 s.
  */
 export class RevenantAI {

@@ -126,9 +126,7 @@ export class SaveManager {
     try {
       const raw = window.localStorage.getItem(this.keyFor(slot));
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as Partial<SaveFileV2>;
-      if (parsed.version !== 2 || !parsed.clock || !parsed.player) return null;
-      return parsed as SaveFileV2;
+      return migrateSaveFile(JSON.parse(raw));
     } catch {
       return null;
     }
@@ -141,6 +139,22 @@ export class SaveManager {
       // Ignore
     }
   }
+}
+
+/**
+ * Migrates legacy saves with deprecated mode strings safely into Survival ('infinite').
+ */
+export function migrateSaveFile(raw: unknown): SaveFileV2 | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const parsed = raw as Record<string, unknown>;
+  if (parsed.version !== 2) return null;
+  const rawMode = typeof parsed.mode === 'string' ? parsed.mode : 'infinite';
+  const mode: GameModeId = rawMode === 'explore' ? 'explore' : 'infinite';
+  return {
+    ...(parsed as unknown as SaveFileV2),
+    version: 2,
+    mode,
+  };
 }
 
 /**

@@ -4,7 +4,7 @@
 
 - **`src/config/`**
   - `Constants.ts`: Shared tuning parameters for time scale, movement speeds, noise radii, vitals, alert tiers, and world bounds.
-  - `GameRules.ts`: Mode (`infinite`, `campaign`, `explore`) and difficulty (`story`, `normal`, `nightmare`) rule modifiers.
+  - `GameRules.ts`: Mode (`infinite`, `explore`) and difficulty (`story`, `normal`, `nightmare`) rule modifiers.
   - `Strings_RO.ts`: Complete Romanian UI text dictionary checked at build time by `scripts/check-strings.mjs`.
   - `Palette.ts`: Shared material and sky color definitions.
 - **`src/core/`**
@@ -26,6 +26,6 @@
 - **`src/player/` & `src/items/`**
   - `FirstPersonController.ts`, `FirstPersonHands.ts`, `FlashlightSystem.ts`, `WeaponSystem.ts` (9mm Pistol, 12G Shotgun, 5.56 AR), `VehicleController.ts` (drivable Dacia Logan `IF 07 BRN`), `HandheldCameraSystem.ts` (3D DSLR + IR + xenon flash), `VitalsSystem.ts`, `InventorySystem.ts`, `InteractionSystem.ts`, `ItemDatabase.ts`, `LootSystem.ts`, `WardSystem.ts`, `CraftingSystem.ts`.
 - **`src/time/`, `src/gameplay/`, `src/audio/`, `src/ui/`**
-  - `SurvivalClock.ts`, `TimeWeatherSystem.ts`, `ZoneDetector.ts`, `Perception.ts`, `HidingSystem.ts`, `HorrorDirector.ts`, creatures (`PandarAI`, `SmilerAI`, `RevenantAI`, `IeleSystem`, `PricoliciAI`), `WorldEventSystem.ts`, `JumpscareSystem.ts`, `TrainEvent.ts`, `HorrorEvents.ts`, `UpgradeSystem.ts`, `HomeBaseSystem.ts`, `NpcSystem.ts`, `MissionDirector.ts`, law systems (`AlertSystem`, `StrikeSystem`, `PoliceAI`, `CheckpointSystem`, `ArrestSequence`, `RaidSequence`), `DossierManager.ts`, `EndingManager.ts`, `RupturaSequence.ts`, `CinematicDirector.ts`, procedural Web Audio (`SpatialAudioEngine`, `SfxSynth`, `AdaptiveMusic`), and DOM/Canvas UI (`src/ui/*`).
+  - `SurvivalClock.ts`, `TimeWeatherSystem.ts`, `ZoneDetector.ts`, `Perception.ts`, `HidingSystem.ts`, `HorrorDirector.ts`, creatures (`PandarAI`, `SmilerAI`, `RevenantAI`, `IeleSystem`, `PricoliciAI`), `WorldEventSystem.ts`, `JumpscareSystem.ts`, `TrainEvent.ts`, `HorrorEvents.ts`, `UpgradeSystem.ts`, `HomeBaseSystem.ts`, `NpcSystem.ts`, `MissionDirector.ts`, law systems (`AlertSystem`, `StrikeSystem`, `PoliceAI`, `CheckpointSystem`, `ArrestSequence`, `RaidSequence`), `DossierManager.ts`, `EndingManager.ts`, `CinematicDirector.ts`, procedural Web Audio (`SpatialAudioEngine`, `SfxSynth`, `AdaptiveMusic`), and DOM/Canvas UI (`src/ui/*`).
 - **`electron/`**
   - `main.cjs` & `preload.cjs`: Fullscreen desktop shell loading `dist/index.html`, exposing `window.desktopAPI` for safe Desktop PNG exports (`Desktop/Branesti_Poze/`) and JSON save mirroring.

@@ -559,16 +559,13 @@ app.whenReady().then(async () => {
   await win.webContents.executeJavaScript('window.__BRANESTI_QA__.closePhone()');
   await flushFrames(win, 4);
 
-  // 9. Shattering Day 8 Ruptura sequence - capture both cracked crimson Day 8 AND exploding 42+ shards
+  // 9. Weekly Cordon Escalation verification at Primarie
   await win.webContents.executeJavaScript(`
     window.__BRANESTI_QA__.setTime(8, 0.05);
     window.__BRANESTI_QA__.teleportToLandmark("primarie", 0, 26, true);
-    window.__BRANESTI_QA__.triggerRuptura("police");
   `);
-  await wait(1150);
-  await snap(win, '09_ruptura_ziua8_shatter.png');
-  await wait(850);
-  await snap(win, '09b_ruptura_ziua8_shards.png');
+  await flushFrames(win, 8);
+  await snap(win, '09_primarie_cl2.png');
 
   const finalMetrics = await win.webContents.executeJavaScript('window.__BRANESTI_QA__.getMetrics()');
   const summary = {

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CONSTANTS } from '../config/Constants';
 import { RO } from '../config/Strings_RO';
 import type { EventBus } from '../core/EventBus';
 import type { StreetlightPool } from '../core/Pools';
@@ -9,20 +8,14 @@ import type { TimeWeatherSystem } from '../time/TimeWeatherSystem';
 import type { CordonBuilder } from '../world/CordonBuilder';
 import type { PandarAI } from './creatures/PandarAI';
 
-export type RupturaBranch = 'police' | 'entity' | 'infinite';
+export type TakedownBranch = 'police' | 'entity';
 
 /**
- * Live 3D Cinematic Director for Hardcore Day 8 Takedown:
- * - Branch A (Romanian Police Raid): red/blue strobes flood the fog, wailing sirens close in,
- *   two stylized Police patrol cars screech in to box the player, megaphone subtitles blare,
- *   camera drops to asphalt with handcuff clicks -> GAME OVER - Day 8: RETINUT DE Police.
- * - Branch B (Pandar Ambush): total blackout, crimson fog surge, flashlight dies,
- *   Pandar charges straight into the camera with violent shake, cracked-lens overlay ->
- *   GAME OVER - Day 8: Lost in Pustnicu.
+ * Live 3D Cinematic Director for Police Interception and Entity Ambush takedowns.
  */
 export class CinematicDirector {
   public readonly group = new THREE.Group();
-  public activeBranch: RupturaBranch | null = null;
+  public activeBranch: TakedownBranch | null = null;
   public elapsed = 0;
 
   private carLeft: ReturnType<CordonBuilder['buildPoliceVan']>;
@@ -88,7 +81,10 @@ export class CinematicDirector {
       const startP = playerPos.clone().addScaledVector(fwd, 22);
       this.pandar.spawnAt(startP.x, startP.z);
       this.pandar.group.lookAt(playerPos.x, this.pandar.position.y, playerPos.z);
-      this.bus.emit('subtitle', { text: RO.RUPTURA.PANDAR_WHISPER, duration: 4.0 });
+      this.bus.emit('subtitle', {
+        text: 'Lampile se sting una cate una. Oliver Varga Leonard este chiar in fata ta...',
+        duration: 4.0,
+      });
       this.bus.emit('sfxTrigger', { id: 'horror_sting' });
     }
   }
@@ -105,11 +101,11 @@ export class CinematicDirector {
     camera: THREE.PerspectiveCamera,
     weather: TimeWeatherSystem,
     lightPool: StreetlightPool,
-    onDone: (outcome: 'ruptura_police' | 'ruptura_entity') => void
+    onDone: (outcome: 'arrest' | 'death') => void
   ): void {
-    if (!this.activeBranch || this.activeBranch === 'infinite') return;
+    if (!this.activeBranch) return;
     this.elapsed += dt;
-    const total = CONSTANTS.RUPTURA.HARDCORE_FINALE_TOTAL_SEC - CONSTANTS.RUPTURA.SHATTER_PHASE_SEC; // ~5.7 s
+    const total = 5.7;
 
     const fwd = new THREE.Vector3(-Math.sin(this.playerYaw), 0, -Math.cos(this.playerYaw));
     const right = new THREE.Vector3(Math.cos(this.playerYaw), 0, -Math.sin(this.playerYaw));
@@ -136,7 +132,7 @@ export class CinematicDirector {
 
       if (this.elapsed > 1.2 && !this.megaphoneFired) {
         this.megaphoneFired = true;
-        this.bus.emit('subtitle', { text: RO.RUPTURA.POLICE_MEGAPHONE, duration: 5.0 });
+        this.bus.emit('subtitle', { text: RO.LAW.ARREST_MEGAPHONE, duration: 5.0 });
         this.bus.emit('sfxTrigger', { id: 'megaphone_crackle' });
       }
 
@@ -159,7 +155,7 @@ export class CinematicDirector {
 
       if (this.elapsed >= total) {
         this.stop();
-        onDone('ruptura_police');
+        onDone('arrest');
       }
     } else if (this.activeBranch === 'entity') {
       // Total blackout + crimson fog surge + Pandar charges straight into the camera lens
@@ -189,7 +185,7 @@ export class CinematicDirector {
 
       if (this.elapsed >= total - 0.5) {
         this.stop();
-        onDone('ruptura_entity');
+        onDone('death');
       }
     }
   }

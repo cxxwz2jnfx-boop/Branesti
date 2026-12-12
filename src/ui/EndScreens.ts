@@ -3,8 +3,6 @@ import { RO } from '../config/Strings_RO';
 export type EndOutcome =
   | 'death'
   | 'arrest'
-  | 'ruptura_police'
-  | 'ruptura_entity'
   | 'ending_truth'
   | 'ending_blind'
   | 'ending_police'
@@ -66,8 +64,6 @@ export class EndScreens {
     const map: Record<EndOutcome, { title: string; sub: string; color: string }> = {
       death: { title: RO.ENDINGS.DEATH_TITLE, sub: RO.ENDINGS.DEATH_SUB, color: '#ff4d4d' },
       arrest: { title: RO.ENDINGS.ARREST_TITLE, sub: RO.ENDINGS.ARREST_SUB, color: '#4d94ff' },
-      ruptura_police: { title: RO.ENDINGS.RUPTURA_POLICE_TITLE, sub: RO.ENDINGS.RUPTURA_POLICE_SUB, color: '#4d94ff' },
-      ruptura_entity: { title: RO.ENDINGS.RUPTURA_ENTITY_TITLE, sub: RO.ENDINGS.RUPTURA_ENTITY_SUB, color: '#ff3b45' },
       ending_truth: { title: RO.ENDINGS.TRUTH_TITLE, sub: RO.ENDINGS.TRUTH_SUB, color: '#7dffb0' },
       ending_blind: { title: RO.ENDINGS.BLIND_TITLE, sub: RO.ENDINGS.BLIND_SUB, color: '#ff9b3d' },
       ending_police: {

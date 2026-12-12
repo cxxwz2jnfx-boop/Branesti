@@ -2,7 +2,7 @@ import {
   CONSTANTS,
   computeCordonLevel,
   computeDread,
-  isRupturaDay,
+  isCordonEscalationDay,
   type DayPhase,
 } from '../config/Constants';
 import type { EventBus } from '../core/EventBus';
@@ -17,8 +17,7 @@ export interface ClockSnapshot {
 
 /**
  * Canonical Survival Clock.
- * Default: 20 real min / 24h in-game. Start: Day 1, 16:00.
- * Day increments at 00:00 (Ruptura at Day 8, 15, 22, ...).
+ * Day increments at 00:00; weekly Cordon Level escalates every 7 days.
  * nightsSurvived increments at 06:00 if alive and free.
  * CL = min(6, 1 + floor((day - 1) / 7)).
  */
@@ -28,7 +27,6 @@ export class SurvivalClock {
   public nightsSurvived = 0;
   public dayLengthMinutes: number = CONSTANTS.TIME.DEFAULT_DAY_LENGTH_MIN;
   public timeScale = 1.0; // 8.0 during "Vegheaza" fast-forward
-  public lethalRupturaAtDay8 = false;
 
   private lastPhase: DayPhase = 'ZI';
   private bus: EventBus;
@@ -75,12 +73,11 @@ export class SurvivalClock {
     return 'NOAPTE';
   }
 
-  public reset(lethalCampaign = false): void {
+  public reset(): void {
     this.day = CONSTANTS.TIME.START_DAY;
     this.hour = CONSTANTS.TIME.START_HOUR;
     this.nightsSurvived = 0;
     this.timeScale = 1.0;
-    this.lethalRupturaAtDay8 = lethalCampaign;
     this.sirenFiredDay = 0;
     this.bellsFiredDay = 0;
     this.morningShiftFiredDay = 0;
@@ -106,7 +103,7 @@ export class SurvivalClock {
 
   public advanceHours(deltaHours: number, playerAliveAndFree = true): void {
     if (deltaHours <= 0) return;
-    // Step in <= 0.25h increments so midnight, dawn, siren, and Ruptura events never get skipped
+    // Step in <= 0.25h increments so midnight, dawn, siren, and escalation events never get skipped
     let rem = deltaHours;
     while (rem > 0) {
       const step = Math.min(0.25, rem);
@@ -147,16 +144,14 @@ export class SurvivalClock {
       if (nextHour >= 24) {
         nextHour -= 24;
         this.day += 1;
-        const ruptura = isRupturaDay(this.day);
         this.hour = nextHour;
-        this.bus.emit('midnight', { day: this.day, isRuptura: ruptura });
+        this.bus.emit('midnight', { day: this.day });
         this.bus.emit('dayStarted', { day: this.day, cordonLevel: this.cordonLevel });
-        if (ruptura) {
+        if (isCordonEscalationDay(this.day)) {
           this.timeScale = 1.0;
-          this.bus.emit('rupturaDue', {
+          this.bus.emit('cordonEscalated', {
             day: this.day,
             cordonLevel: this.cordonLevel,
-            lethal: this.lethalRupturaAtDay8 && this.day >= 8,
           });
         }
       } else {
@@ -172,12 +167,6 @@ export class SurvivalClock {
         else if (newPhase === 'ZORI') this.bus.emit('dawnStarted', { day: this.day, nightsSurvived: this.nightsSurvived });
       }
     }
-  }
-
-  public wouldSkipTriggerRuptura(targetHour: number): boolean {
-    const crossesMidnight = targetHour <= this.hour;
-    const nextDay = crossesMidnight ? this.day + 1 : this.day;
-    return crossesMidnight && isRupturaDay(nextDay);
   }
 
   public skipToHour(targetHour: number, playerAliveAndFree = true): number {
