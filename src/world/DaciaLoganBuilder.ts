@@ -382,3 +382,110 @@ export function buildDaciaLoganSedan(opts: DaciaLoganOptions = {}): DaciaLoganBu
 
   return { root, strobeRed, strobeBlue, strobeLight, disposables };
 }
+
+let cachedGendarmeSideTex: THREE.CanvasTexture | null = null;
+
+function getGendarmeSideTexture(): THREE.CanvasTexture {
+  if (cachedGendarmeSideTex) return cachedGendarmeSideTex;
+  cachedGendarmeSideTex = createSignTexture(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#121d33';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 56, w, 28);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(0, 84, w, 12);
+    ctx.fillStyle = '#121d33';
+    ctx.font = '900 22px Bahnschrift, "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('JANDARMERIA ROMANA · SAS', w * 0.5, 70);
+    ctx.fillStyle = '#e6eef8';
+    ctx.font = '700 16px Bahnschrift, sans-serif';
+    ctx.fillText('INTERVENTIE · CORDON ILFOV', w * 0.5, 34);
+  });
+  return cachedGendarmeSideTex;
+}
+
+/**
+ * Builds a dark-navy Romanian Gendarme / SAS high-roof tactical intervention van.
+ */
+export function buildGendarmeVan(plateText = 'MAI 77401'): DaciaLoganBuildResult {
+  const root = new THREE.Group();
+  const disposables: { dispose: () => void }[] = [];
+  const track = <T extends { dispose: () => void }>(d: T): T => {
+    disposables.push(d);
+    return d;
+  };
+
+  const navyMat = track(new THREE.MeshStandardMaterial({ color: 0x132038, roughness: 0.44, metalness: 0.28 }));
+  const trimMat = track(new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.85 }));
+  const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x101c28, roughness: 0.16, metalness: 0.65 }));
+  const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.92 }));
+  const rimMat = track(new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.35, metalness: 0.72 }));
+
+  const hull = new THREE.Mesh(track(new THREE.BoxGeometry(2.05, 1.55, 4.9)), navyMat);
+  hull.position.set(0, 1.24, -0.1);
+  hull.castShadow = true;
+  hull.receiveShadow = true;
+  const nose = new THREE.Mesh(track(new THREE.BoxGeometry(1.98, 0.78, 0.85)), navyMat);
+  nose.position.set(0, 0.86, 2.52);
+  nose.castShadow = true;
+  const bumperF = new THREE.Mesh(track(new THREE.BoxGeometry(2.08, 0.3, 0.22)), trimMat);
+  bumperF.position.set(0, 0.52, 2.98);
+  const bullbar = new THREE.Mesh(track(new THREE.BoxGeometry(1.68, 0.52, 0.1)), trimMat);
+  bullbar.position.set(0, 0.84, 3.04);
+  const windshield = new THREE.Mesh(track(new THREE.PlaneGeometry(1.8, 0.66)), glassMat);
+  windshield.position.set(0, 1.58, 2.38);
+  windshield.rotation.x = -0.22;
+
+  // Side livery decals
+  const sideMat = track(new THREE.MeshStandardMaterial({ map: getGendarmeSideTexture(), roughness: 0.42 }));
+  const sideGeo = track(new THREE.PlaneGeometry(3.8, 0.96));
+  const leftSide = new THREE.Mesh(sideGeo, sideMat);
+  leftSide.position.set(-1.032, 1.22, -0.3);
+  leftSide.rotation.y = -Math.PI / 2;
+  const rightSide = new THREE.Mesh(sideGeo, sideMat);
+  rightSide.position.set(1.032, 1.22, -0.3);
+  rightSide.rotation.y = Math.PI / 2;
+
+  // Plates
+  const plateTex = track(createRomanianPlateTexture(plateText));
+  const plateMat = track(new THREE.MeshBasicMaterial({ map: plateTex }));
+  const pGeo = track(new THREE.PlaneGeometry(0.56, 0.14));
+  const pF = new THREE.Mesh(pGeo, plateMat);
+  pF.position.set(0, 0.52, 3.1);
+  const pR = new THREE.Mesh(pGeo, plateMat);
+  pR.position.set(0, 0.64, -2.56);
+  pR.rotation.y = Math.PI;
+
+  // Roof tactical strobe bar
+  const barBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.42, 0.08, 0.3)), trimMat);
+  barBase.position.set(0, 2.06, 1.5);
+  const strobeRed = track(new THREE.MeshBasicMaterial({ color: 0xff2636 }));
+  const strobeBlue = track(new THREE.MeshBasicMaterial({ color: 0x2674ff }));
+  const barL = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.12, 0.24)), strobeRed);
+  barL.position.set(-0.38, 2.14, 1.5);
+  const barR = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.12, 0.24)), strobeBlue);
+  barR.position.set(0.38, 2.14, 1.5);
+
+  // Heavy utility wheels
+  const wheelGeo = track(new THREE.CylinderGeometry(0.38, 0.38, 0.26, 12));
+  wheelGeo.rotateZ(Math.PI / 2);
+  const rimGeo = track(new THREE.CylinderGeometry(0.22, 0.22, 0.28, 8));
+  rimGeo.rotateZ(Math.PI / 2);
+  for (const [wx, wz] of [
+    [-0.98, 1.85],
+    [0.98, 1.85],
+    [-0.98, -1.55],
+    [0.98, -1.55],
+  ]) {
+    const w = new THREE.Mesh(wheelGeo, tireMat);
+    w.position.set(wx, 0.38, wz);
+    w.castShadow = true;
+    w.add(new THREE.Mesh(rimGeo, rimMat));
+    root.add(w);
+  }
+
+  root.add(hull, nose, bumperF, bullbar, windshield, leftSide, rightSide, pF, pR, barBase, barL, barR);
+  return { root, strobeRed, strobeBlue, disposables };
+}

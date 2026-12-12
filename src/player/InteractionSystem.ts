@@ -12,6 +12,7 @@ import type { WardSystem } from '../items/WardSystem';
 import type { InteriorManager } from '../world/InteriorManager';
 import type { WorldClueSpot } from '../world/LandmarksBuilder';
 import type { SewerNetwork } from '../world/SewerNetwork';
+import type { AbandonedCarSpot } from '../world/StreetFurniture';
 import type {
   BreakerObject,
   CrateObject,
@@ -62,6 +63,9 @@ export interface InteractionContext {
   onAskPoliceHelp?: (officer: OfficerUnit) => void;
   watchTowerLadder?: { x: number; z: number; baseY: number; topY: number; exitX: number; exitZ: number } | null;
   onUseLadder?: (toTop: boolean) => void;
+  onOpenCarTrunk?: () => void;
+  abandonedCars?: AbandonedCarSpot[];
+  onLootAbandonedCar?: (car: AbandonedCarSpot) => void;
 }
 
 /**
@@ -316,6 +320,38 @@ export class InteractionSystem {
           });
         } else {
           consider('car_enter', RO.HUD.PROMPTS.ENTER_CAR, 0, dCar - 0.4, () => ctx.onEnterVehicle());
+        }
+      }
+
+      // 2b. Dacia Logan 16-slot Trunk Storage (standing directly behind rear bumper)
+      if (ctx.onOpenCarTrunk) {
+        const trunkPos = this.vehicle.getTrunkWorldPos();
+        const dTrunk = Math.hypot(trunkPos.x - p.x, trunkPos.z - p.z);
+        if (dTrunk <= 1.95) {
+          consider(
+            'car_trunk',
+            `[E] Portbagaj Dacia Logan (${this.vehicle.getTrunkUsedCount()}/16 sloturi)`,
+            0,
+            dTrunk - 0.65,
+            () => ctx.onOpenCarTrunk!()
+          );
+        }
+      }
+
+      // 2c. Abandoned Roadside Dacia Logan Trunks (scavenge survival loot)
+      if (ctx.abandonedCars && ctx.onLootAbandonedCar) {
+        for (const car of ctx.abandonedCars) {
+          if (car.looted) continue;
+          const dAb = Math.hypot(car.trunkX - p.x, car.trunkZ - p.z);
+          if (dAb <= 2.35) {
+            consider(
+              `ab_car_${car.id}`,
+              `[Tine E] Forteaza Portbagaj Masina Abandonata (${car.plate})`,
+              1.4,
+              dAb,
+              () => ctx.onLootAbandonedCar!(car)
+            );
+          }
         }
       }
 

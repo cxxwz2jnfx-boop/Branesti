@@ -8,7 +8,7 @@ import type { BranestiGIS } from '../gis/BranestiGIS';
 import { createSignTexture, type StylizedPalette } from '../materials/StylizedPalette';
 import { createVolumetricBeamMaterial } from '../materials/VolumetricBeamShader';
 import type { CollisionSystem } from './CollisionSystem';
-import { buildDaciaLoganSedan } from './DaciaLoganBuilder';
+import { buildDaciaLoganSedan, buildGendarmeVan } from './DaciaLoganBuilder';
 
 /**
  * Street furniture and Romanian roadside signage:
@@ -25,9 +25,20 @@ export interface HoboCampSpot {
   yaw: number;
 }
 
+export interface AbandonedCarSpot {
+  id: string;
+  x: number;
+  z: number;
+  trunkX: number;
+  trunkZ: number;
+  plate: string;
+  looted: boolean;
+}
+
 export class StreetFurniture {
   public readonly group = new THREE.Group();
   public readonly hoboCamps: HoboCampSpot[] = [];
+  public readonly abandonedCars: AbandonedCarSpot[] = [];
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
   private textures: THREE.Texture[] = [];
@@ -468,10 +479,11 @@ export class StreetFurniture {
       const c = carSpots[i];
       const gy = gis.elevation.getWalkableHeight(c.x, c.z) + 0.14;
       if (gy < -1.0) continue;
+      const plate = c.police ? 'MAI 31407' : plates[i % plates.length];
       const logan = buildDaciaLoganSedan({
         bodyColor: c.color,
         police: Boolean(c.police),
-        plateText: c.police ? 'MAI 31407' : plates[i % plates.length],
+        plateText: plate,
         withHazards: !c.police && i % 4 === 0,
         hazardMat,
         withPoliceLight: false,
@@ -485,7 +497,43 @@ export class StreetFurniture {
         else if (d instanceof THREE.Texture) this.textures.push(d);
       }
       collision.addBox(`parked_car_${i}`, c.x - 1.25, c.x + 1.25, gy, gy + 1.8, c.z - 2.1, c.z + 2.1, 'exterior');
+
+      // Register up to 10 civilian parked Dacia Logans as abandoned lootable trunk cars
+      if (!c.police && this.abandonedCars.length < 10) {
+        this.abandonedCars.push({
+          id: `abandoned_car_${i}`,
+          x: c.x,
+          z: c.z,
+          trunkX: c.x - Math.sin(c.rotY) * 2.25,
+          trunkZ: c.z - Math.cos(c.rotY) * 2.25,
+          plate,
+          looted: false,
+        });
+      }
     }
+
+    // 2 Tactical Gendarme / SAS Intervention Vans (Postul de Politie & DN3 Cordon)
+    const vanSpots: { x: number; z: number; rotY: number; plate: string }[] = [];
+    const polVanPos = gis.pushOffRoad(pol.x - 9.2, pol.z + 7.5, 2.4, 16, true);
+    if (polVanPos) vanSpots.push({ x: polVanPos[0], z: polVanPos[1], rotY: pol.rotY, plate: 'MAI 77401' });
+    const prim = gis.getLandmark('primarie');
+    const cordonVanPos = gis.pushOffRoad(prim.x - 14.0, prim.z + 10.5, 2.4, 16, true);
+    if (cordonVanPos) vanSpots.push({ x: cordonVanPos[0], z: cordonVanPos[1], rotY: prim.rotY + 0.4, plate: 'MAI 77408' });
+
+    vanSpots.forEach((vs, idx) => {
+      const gy = gis.elevation.getWalkableHeight(vs.x, vs.z) + 0.14;
+      if (gy < -1.0) return;
+      const van = buildGendarmeVan(vs.plate);
+      van.root.position.set(vs.x, gy, vs.z);
+      van.root.rotation.y = vs.rotY;
+      this.group.add(van.root);
+      for (const d of van.disposables) {
+        if (d instanceof THREE.BufferGeometry) this.geometries.push(d);
+        else if (d instanceof THREE.Material) this.materials.push(d);
+        else if (d instanceof THREE.Texture) this.textures.push(d);
+      }
+      collision.addBox(`gendarme_van_${idx}`, vs.x - 1.4, vs.x + 1.4, gy, gy + 2.3, vs.z - 2.6, vs.z + 2.6, 'exterior');
+    });
 
     // Authentic Romanian roadside shrines (roadside shrines) at 4 junctions
     const troitaGeoPost = new THREE.BoxGeometry(0.18, 2.2, 0.18);

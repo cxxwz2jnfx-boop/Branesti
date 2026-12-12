@@ -1,12 +1,19 @@
 import type { HomeBaseSystem } from '../gameplay/HomeBaseSystem';
 import { ITEM_DB } from '../items/ItemDatabase';
-import type { InventorySystem } from '../player/InventorySystem';
+import type { InventorySlot, InventorySystem } from '../player/InventorySystem';
 import { getItemSvgIcon } from './ItemIcons';
 
+interface CustomTrunkAdapter {
+  title: string;
+  slots: (InventorySlot | null)[];
+  depositFromBackpack: (bpIdx: number) => boolean;
+  withdrawToBackpack: (trunkIdx: number) => boolean;
+}
+
 /**
- * Clean 2-Column Home Base & 40-Slot Personal Vault Modal:
- * - One-click transfer between Backpack and Home Vault (intuitive, zero tedious dragging).
- * - One-click "Seteaza ACASA (HOME)" button to mark this Safe House as your permanent base on Minimap & GPS
+ * Clean 2-Column Home Base (40-Slot Vault) & Dacia Logan Trunk (16-Slot) Transfer Modal:
+ * - One-click transfer between Backpack and Vault / Car Trunk
+ * - One-click "Seteaza ACASA (HOME)" button when inside a Safe House
  */
 export class VaultUI {
   private root: HTMLDivElement;
@@ -14,6 +21,7 @@ export class VaultUI {
   private currentCellId = '';
   private currentCellTitle = '';
   private onSetHomeCb: (() => void) | null = null;
+  private customTrunk: CustomTrunkAdapter | null = null;
 
   constructor(
     uiRoot: HTMLElement,
@@ -36,6 +44,7 @@ export class VaultUI {
     onSetHome: () => void,
     onClose: () => void
   ): void {
+    this.customTrunk = null;
     this.currentCellId = cellId;
     this.currentCellTitle = cellTitle;
     this.onSetHomeCb = onSetHome;
@@ -44,17 +53,31 @@ export class VaultUI {
     this.root.classList.remove('hidden');
   }
 
+  public openTrunk(adapter: CustomTrunkAdapter, onClose: () => void): void {
+    this.customTrunk = adapter;
+    this.currentCellId = '';
+    this.currentCellTitle = adapter.title;
+    this.onSetHomeCb = null;
+    this.onCloseCb = onClose;
+    this.render();
+    this.root.classList.remove('hidden');
+  }
+
   public close(): void {
     if (this.root.classList.contains('hidden')) return;
     this.root.classList.add('hidden');
+    this.customTrunk = null;
     const cb = this.onCloseCb;
     this.onCloseCb = null;
     cb?.();
   }
 
   private render(): void {
-    const isThisHome = this.homeBase.isHome(this.currentCellId);
-    const usedVault = this.homeBase.vault.filter((x) => x !== null).length;
+    const isTrunk = this.customTrunk !== null;
+    const targetSlots = isTrunk ? this.customTrunk!.slots : this.homeBase.vault;
+    const maxTarget = isTrunk ? this.customTrunk!.slots.length : this.homeBase.maxVaultSlots;
+    const isThisHome = !isTrunk && this.homeBase.isHome(this.currentCellId);
+    const usedVault = targetSlots.filter((x) => x !== null).length;
     const usedBp = this.inventory.backpack.filter((x) => x !== null).length;
 
     const bpSlots = this.inventory.backpack
@@ -74,7 +97,7 @@ export class VaultUI {
       })
       .join('');
 
-    const vaultSlots = this.homeBase.vault
+    const vaultSlots = targetSlots
       .map((s, idx) => {
         if (!s) {
           return `<div class="inv-slot" style="min-height:58px;opacity:0.32;"><span class="inv-empty-idx">${String(idx + 1).padStart(2, '0')}</span></div>`;
@@ -95,14 +118,16 @@ export class VaultUI {
       <div class="panel-card inv-shell" style="width:min(1040px,95vw);max-height:90vh;overflow-y:auto;">
         <div class="inv-header">
           <div>
-            <div class="inv-title">⌂ SEIF PERSONAL ACASA · ${this.currentCellTitle.toUpperCase()}</div>
-            <div class="inv-sub">CLICK PE ORICE OBIECT PENTRU TRANSFER INSTANT INTRE RUCSAC SI SEIF (40 SLOTURI SIGURE)</div>
+            <div class="inv-title">${isTrunk ? 'PORTBAGAJ · ' : 'SEIF PERSONAL ACASA · '}${this.currentCellTitle.toUpperCase()}</div>
+            <div class="inv-sub">CLICK PE ORICE OBIECT PENTRU TRANSFER INSTANT INTRE RUCSAC SI ${isTrunk ? `PORTBAGAJ (${maxTarget} SLOTURI)` : 'SEIF (40 SLOTURI SIGURE)'}</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             ${
-              isThisHome
+              isTrunk
+                ? ''
+                : isThisHome
                 ? `<span style="padding:6px 12px;border-radius:3px;background:rgba(82,255,154,0.16);border:1px solid #52ff9a;color:#7dffb0;font-family:var(--font-mono);font-size:11px;font-weight:800;">✓ ACEASTA ESTE CASA TA (HOME)</span>`
-                : `<button class="btn btn-primary" data-set-home>⌂ Seteaza aceasta casa ca ACASA (HOME)</button>`
+                : `<button class="btn btn-primary" data-set-home>Seteaza aceasta casa ca ACASA (HOME)</button>`
             }
             <button class="btn" data-vault-close>Inchide [Esc]</button>
           </div>
@@ -117,9 +142,9 @@ export class VaultUI {
           </div>
           <div>
             <div style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:#6ad49a;margin-bottom:8px;">
-              ← SEIF PERSONAL ACASA (${usedVault}/${this.homeBase.maxVaultSlots}) · CLICK = IA IN RUCSAC
+              ← ${isTrunk ? 'PORTBAGAJ DACIA LOGAN' : 'SEIF PERSONAL ACASA'} (${usedVault}/${maxTarget}) · CLICK = IA IN RUCSAC
             </div>
-            <div class="inv-grid" style="grid-template-columns:repeat(5,1fr);max-height:56vh;overflow-y:auto;padding-right:4px;">${vaultSlots}</div>
+            <div class="inv-grid" style="grid-template-columns:repeat(${isTrunk ? 4 : 5},1fr);max-height:56vh;overflow-y:auto;padding-right:4px;">${vaultSlots}</div>
           </div>
         </div>
       </div>
@@ -133,13 +158,19 @@ export class VaultUI {
     this.root.querySelectorAll('[data-dep-idx]').forEach((el) => {
       el.addEventListener('click', () => {
         const idx = Number((el as HTMLElement).dataset.depIdx);
-        if (this.homeBase.depositFromBackpack(idx, this.inventory)) this.render();
+        const ok = this.customTrunk
+          ? this.customTrunk.depositFromBackpack(idx)
+          : this.homeBase.depositFromBackpack(idx, this.inventory);
+        if (ok) this.render();
       });
     });
     this.root.querySelectorAll('[data-wd-idx]').forEach((el) => {
       el.addEventListener('click', () => {
         const idx = Number((el as HTMLElement).dataset.wdIdx);
-        if (this.homeBase.withdrawToBackpack(idx, this.inventory)) this.render();
+        const ok = this.customTrunk
+          ? this.customTrunk.withdrawToBackpack(idx)
+          : this.homeBase.withdrawToBackpack(idx, this.inventory);
+        if (ok) this.render();
       });
     });
   }

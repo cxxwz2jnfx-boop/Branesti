@@ -5,6 +5,7 @@ import { createGameRules, type GameRulesConfig } from '../config/GameRules';
 import { PALETTE } from '../config/Palette';
 import { RO } from '../config/Strings_RO';
 import { AdaptiveMusic } from '../audio/AdaptiveMusic';
+import { RadioBranesti } from '../audio/RadioBranesti';
 import { SpatialAudioEngine } from '../audio/SpatialAudioEngine';
 import { BloodSplatterFX } from '../gameplay/BloodSplatterFX';
 import { CinematicDirector } from '../gameplay/CinematicDirector';
@@ -189,6 +190,7 @@ export class Engine {
   private cinematic!: CinematicDirector;
 
   private audio!: SpatialAudioEngine;
+  private radio!: RadioBranesti;
   private music!: AdaptiveMusic;
 
   private mainMenu!: MainMenu;
@@ -555,7 +557,9 @@ export class Engine {
 
     // Audio
     this.audio = new SpatialAudioEngine(this.bus, this.settings);
+    this.radio = new RadioBranesti(this.bus);
     this.music = new AdaptiveMusic(this.audio, this.bus);
+    this.vehicle.setRadioCycleCallback((st) => this.radio.setStation(st, this.clock.day, this.clock.cordonLevel));
 
     // Post-processing
     this.post = new PostProcessing(this.renderer, this.scene, this.camera, this.settings.get());
@@ -1316,6 +1320,69 @@ export class Engine {
     this.flashlight.setUpgradeLevel(this.upgrades.levels.flashlight);
     const targetSlots = this.upgrades.getBackpackCapacity(this.militaryBackpackBonus);
     this.inventory.setMaxSlots(targetSlots);
+  }
+
+  private openCarTrunk(): void {
+    this.hands.playAction('door_open');
+    this.bus.emit('sfxTrigger', { id: 'car_door', volume: 0.65 });
+    this.uiState.setState('rest_modal');
+    this.vaultUI.openTrunk(
+      {
+        title: 'Dacia Logan IF 07 BRN',
+        slots: this.vehicle.trunkSlots,
+        depositFromBackpack: (bpIdx) => {
+          const slot = this.inventory.backpack[bpIdx];
+          if (!slot) return false;
+          if (!this.vehicle.depositToTrunk(slot.itemId, slot.count)) {
+            this.bus.emit('toast', { text: 'Portbagajul Daciei Logan este plin (16/16)!', kind: 'warn' });
+            return false;
+          }
+          this.inventory.backpack[bpIdx] = null;
+          this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.45 });
+          return true;
+        },
+        withdrawToBackpack: (trunkIdx) => {
+          const cur = this.vehicle.trunkSlots[trunkIdx];
+          if (!cur) return false;
+          if (!this.inventory.addItem(cur.itemId, cur.count)) {
+            this.bus.emit('toast', { text: 'Rucsacul este plin!', kind: 'warn' });
+            return false;
+          }
+          this.vehicle.withdrawFromTrunk(trunkIdx);
+          this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.45 });
+          return true;
+        },
+      },
+      () => {
+        if (this.uiState.state === 'rest_modal') this.uiState.setState('playing');
+      }
+    );
+  }
+
+  private lootAbandonedCar(car: { id: string; plate: string; looted: boolean }): void {
+    if (car.looted) return;
+    car.looted = true;
+    this.hands.playAction('crowbar_swing');
+    this.bus.emit('sfxTrigger', { id: 'car_door', volume: 0.72 });
+    const roll = Math.random();
+    let label = '';
+    if (roll < 0.25) {
+      this.inventory.addItem('canistra_benzina', 1);
+      label = '1x Canistra Benzina';
+    } else if (roll < 0.5) {
+      this.inventory.addItem('baterie_aa', 2);
+      this.inventory.addItem('piese_upgrade', 1);
+      label = '2x Baterii AA + 1x Piesa Upgrade';
+    } else if (roll < 0.75) {
+      this.inventory.addItem('conserva', 1);
+      this.inventory.addItem('bandaj', 1);
+      label = '1x Conserva + 1x Bandaj';
+    } else {
+      this.inventory.addItem('munitie_9mm', 8);
+      this.lei += 45;
+      label = '8x Cartuse 9mm + 45 Lei';
+    }
+    this.bus.emit('toast', { text: `Portbagaj ${car.plate}: ai gasit ${label}!`, kind: 'success' });
   }
 
   private openVaultForCell(cellId: string, cellTitle: string): void {
@@ -2720,6 +2787,9 @@ export class Engine {
                 this.player.teleport(lad.x, lad.baseY + 0.1, lad.z, this.player.yaw);
               }
             },
+            onOpenCarTrunk: () => this.openCarTrunk(),
+            abandonedCars: this.furniture.abandonedCars,
+            onLootAbandonedCar: (car) => this.lootAbandonedCar(car),
             onOpenVault: (cellId, cellTitle) => this.openVaultForCell(cellId, cellTitle),
             onRaidPoliceArmory: () => this.handlePoliceArmoryHeist(),
             isPoliceArmoryLooted: this.homeBase.armoryLooted,
@@ -3091,6 +3161,14 @@ export class Engine {
 
         // Spatial audio & adaptive horror drone
         this.audio.updateListener(this.player.position.x, this.player.position.y, this.player.position.z);
+        this.radio.update(dt, this.audio.audioContext, this.audio.ambienceDestination, {
+          inVehicle: this.vehicle.isPlayerInside && gameplayActive,
+          engineRunning: this.vehicle.engineRunning,
+          speedAbs: Math.abs(this.vehicle.speed),
+          station: this.vehicle.radioStation,
+          day: this.clock.day,
+          cordonLevel: this.clock.cordonLevel,
+        });
         this.music.update(
           dt,
           this.clock.dread,
@@ -4207,6 +4285,7 @@ export class Engine {
     this.cinematic?.dispose();
     this.lightPool?.dispose();
     this.palette?.dispose();
+    this.radio?.dispose();
     this.audio?.dispose();
     this.music?.dispose();
     this.mainMenu?.dispose();

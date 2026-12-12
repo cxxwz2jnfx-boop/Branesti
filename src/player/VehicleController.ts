@@ -1,13 +1,16 @@
 import * as THREE from 'three';
+import { RADIO_STATIONS, type RadioStationId } from '../audio/RadioBranesti';
 import { CONSTANTS } from '../config/Constants';
 import { PALETTE } from '../config/Palette';
 import { RO } from '../config/Strings_RO';
 import type { EventBus } from '../core/EventBus';
 import type { InputManager } from '../core/InputManager';
 import type { ElevationModel } from '../gis/ElevationModel';
+import { ITEM_DB, type ItemId } from '../items/ItemDatabase';
 import { createSignTexture } from '../materials/StylizedPalette';
 import type { CollisionSystem } from '../world/CollisionSystem';
 import { createRomanianPlateTexture } from '../world/DaciaLoganBuilder';
+import type { InventorySlot } from './InventorySystem';
 
 export interface VehicleSaveState {
   x: number;
@@ -15,9 +18,12 @@ export interface VehicleSaveState {
   z: number;
   rotY: number;
   fuel: number;
+  hullHp?: number;
   stalled: boolean;
   headlightsOn: boolean;
   radioOn: boolean;
+  radioStation?: RadioStationId;
+  trunkSlots?: (InventorySlot | null)[];
 }
 
 /**
@@ -31,16 +37,26 @@ export class VehicleController {
   public rotY = 0;
   public speed = 0;
   public fuel: number = CONSTANTS.VEHICLE.START_FUEL;
+  public hullHp = 100;
   public isPlayerInside = false;
   public engineRunning = false;
   public headlightsOn = false;
   public doorsLocked = false;
   public radioOn = false;
+  public radioStation: RadioStationId = 0;
   public stalled = false;
   public cameraMode: 'cockpit' | 'chase' = 'cockpit';
   public totalDrivenMeters = 0;
+  public readonly trunkSlots: (InventorySlot | null)[] = new Array(16).fill(null);
 
   private bodyRig = new THREE.Group();
+  private bodyPaintMat!: THREE.MeshStandardMaterial;
+  private hoodSlopeMesh!: THREE.Mesh;
+  private hoodSmokePuffs: THREE.Mesh[] = [];
+  private radioCanvas!: HTMLCanvasElement;
+  private radioCtx!: CanvasRenderingContext2D;
+  private radioTex!: THREE.CanvasTexture;
+  private onRadioCycleCb: ((station: RadioStationId) => void) | null = null;
   private wheelPivots: THREE.Group[] = [];
   private wheels: THREE.Mesh[] = [];
   private driverDoorPivot!: THREE.Group;
@@ -102,6 +118,7 @@ export class VehicleController {
 
     // Metallic silver-slate Romanian Dacia Logan paint & interior trim
     const bodyMat = track(new THREE.MeshStandardMaterial({ color: 0x7b8896, roughness: 0.36, metalness: 0.42 }));
+    this.bodyPaintMat = bodyMat;
     const interiorMat = track(new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.88 }));
     const seatFabricMat = track(new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.94 }));
     const trimMat = track(new THREE.MeshStandardMaterial({ color: 0x1b2029, roughness: 0.82, metalness: 0.14 }));
@@ -130,7 +147,20 @@ export class VehicleController {
     hoodSlope.position.set(0, 0.96, 1.42);
     hoodSlope.rotation.x = 0.07;
     hoodSlope.castShadow = true;
+    this.hoodSlopeMesh = hoodSlope;
     this.bodyRig.add(hoodBase, hoodSlope);
+
+    // Engine damage smoke puffs (visible when hullHp < 35%)
+    const smokeMat = track(
+      new THREE.MeshBasicMaterial({ color: 0x2a2f36, transparent: true, opacity: 0.52, depthWrite: false })
+    );
+    const smokeGeo = track(new THREE.SphereGeometry(0.18, 7, 6));
+    for (let s = 0; s < 4; s++) {
+      const puff = new THREE.Mesh(smokeGeo, smokeMat);
+      puff.visible = false;
+      this.bodyRig.add(puff);
+      this.hoodSmokePuffs.push(puff);
+    }
 
     const floorPan = new THREE.Mesh(track(new THREE.BoxGeometry(1.72, 0.14, 2.7)), interiorMat);
     floorPan.position.set(0, 0.4, -0.36);
@@ -251,12 +281,18 @@ export class VehicleController {
     this.wiperRight.add(wrBlade);
     this.bodyRig.add(this.wiperLeft, this.wiperRight);
 
-    // Rearview mirror on ceiling stem
-    const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 0.04, 0.022)), trimMat);
+    // Rearview mirror on ceiling stem with reflective tinted glass
+    const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 0.046, 0.022)), trimMat);
     mirror.position.set(0, 1.6, 0.56);
+    const mirrorGlass = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.165, 0.036)),
+      track(new THREE.MeshStandardMaterial({ color: 0x627a94, roughness: 0.08, metalness: 0.92 }))
+    );
+    mirrorGlass.position.set(0, 1.6, 0.548);
+    mirrorGlass.rotation.y = Math.PI;
     const mirrorStem = new THREE.Mesh(track(new THREE.BoxGeometry(0.016, 0.06, 0.016)), trimMat);
     mirrorStem.position.set(0, 1.63, 0.56);
-    this.bodyRig.add(mirror, mirrorStem);
+    this.bodyRig.add(mirror, mirrorGlass, mirrorStem);
 
     // Dacia Logan sculpted dashboard, center radio console & 3D gear shifter
     const dash = new THREE.Mesh(track(new THREE.BoxGeometry(1.56, 0.34, 0.46)), interiorMat);
@@ -265,33 +301,19 @@ export class VehicleController {
     binnacleHood.position.set(0.36, 1.12, 0.56);
     this.bodyRig.add(dash, binnacleHood);
 
-    // Center console with glowing amber 104.7 FM display + AC knobs + gear shifter
+    // Center console with live amber Radio Branesti display + AC knobs + gear shifter
     const consoleBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.34, 0.46, 0.52)), trimMat);
     consoleBox.position.set(0, 0.72, 0.46);
-    const radioTex = createSignTexture(192, 96, (ctx, w, h) => {
-      ctx.fillStyle = '#14171d';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#1f1208';
-      ctx.fillRect(14, 12, w - 28, 32);
-      ctx.strokeStyle = '#ff8c2e';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(14, 12, w - 28, 32);
-      ctx.fillStyle = '#ff9d3b';
-      ctx.font = '700 16px Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('104.7 FM · LOGAN', w / 2, 33);
-      for (const kx of [46, 96, 146]) {
-        ctx.strokeStyle = '#6c7788';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(kx, 70, 12, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    });
-    track(radioTex);
+    this.radioCanvas = document.createElement('canvas');
+    this.radioCanvas.width = 192;
+    this.radioCanvas.height = 96;
+    this.radioCtx = this.radioCanvas.getContext('2d')!;
+    this.radioTex = track(new THREE.CanvasTexture(this.radioCanvas));
+    this.radioTex.colorSpace = THREE.SRGBColorSpace;
+    this.redrawRadioFace();
     const radioFace = new THREE.Mesh(
       track(new THREE.PlaneGeometry(0.28, 0.16)),
-      track(new THREE.MeshBasicMaterial({ map: radioTex }))
+      track(new THREE.MeshBasicMaterial({ map: this.radioTex }))
     );
     radioFace.position.set(0, 0.94, 0.38);
     radioFace.rotation.y = Math.PI;
@@ -344,11 +366,11 @@ export class VehicleController {
     const dGloveGeo = track(new THREE.BoxGeometry(0.068, 0.056, 0.082));
     for (const side of [-1, 1]) {
       const glove = new THREE.Mesh(dGloveGeo, this.driverGloveMat);
-      glove.position.set(side * 0.172, 0.015, -0.016);
-      glove.rotation.z = side * -0.18;
+      glove.position.set(side * 0.155, 0.088, -0.016);
+      glove.rotation.z = side * -0.34;
       const forearm = new THREE.Mesh(dArmGeo, this.driverJacketMat);
-      forearm.position.set(side * 0.21, -0.08, -0.16);
-      forearm.rotation.set(0.32, side * -0.22, 0);
+      forearm.position.set(side * 0.195, -0.02, -0.155);
+      forearm.rotation.set(0.26, side * -0.22, 0);
       this.driverHandsGroup.add(glove, forearm);
     }
     this.driverHandsGroup.visible = false;
@@ -544,12 +566,99 @@ export class VehicleController {
     ctx.fillStyle = this.fuel > 20 ? '#52ff9a' : '#ff4d4d';
     ctx.fillRect(108, 48, Math.round(40 * (this.fuel / 100)), 8);
 
-    // Headlight indicator
-    ctx.fillStyle = this.headlightsOn ? '#4da3ff' : '#26303d';
+    // Headlight & Check-Engine damage indicator
+    ctx.fillStyle = this.hullHp < 40 ? '#ff4d4d' : this.headlightsOn ? '#4da3ff' : '#26303d';
     ctx.font = '700 10px Consolas, monospace';
-    ctx.fillText(this.headlightsOn ? 'FAZA' : 'LOGAN', 128, 84);
+    ctx.fillText(this.hullHp < 40 ? 'CHECK' : this.headlightsOn ? 'FAZA' : 'LOGAN', 128, 84);
 
     this.gaugeTex.needsUpdate = true;
+  }
+
+  private redrawRadioFace(): void {
+    const ctx = this.radioCtx;
+    const w = this.radioCanvas.width;
+    const h = this.radioCanvas.height;
+    ctx.fillStyle = '#14171d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = this.radioStation > 0 ? '#241408' : '#101318';
+    ctx.fillRect(14, 12, w - 28, 32);
+    ctx.strokeStyle = this.radioStation > 0 ? '#ff8c2e' : '#3a424d';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(14, 12, w - 28, 32);
+    ctx.fillStyle = this.radioStation > 0 ? '#ff9d3b' : '#5e6b7c';
+    ctx.font = '700 15px Consolas, monospace';
+    ctx.textAlign = 'center';
+    const st = RADIO_STATIONS[this.radioStation];
+    ctx.fillText(this.radioStation > 0 ? `${st.freq} · BRN` : 'RADIO OFF [G]', w / 2, 33);
+    for (const kx of [46, 96, 146]) {
+      ctx.strokeStyle = '#6c7788';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(kx, 70, 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    this.radioTex.needsUpdate = true;
+  }
+
+  public setRadioCycleCallback(cb: (station: RadioStationId) => void): void {
+    this.onRadioCycleCb = cb;
+  }
+
+  public getTrunkWorldPos(): THREE.Vector3 {
+    const fwdX = Math.sin(this.rotY);
+    const fwdZ = Math.cos(this.rotY);
+    return new THREE.Vector3(this.position.x - fwdX * 2.25, this.position.y + 0.85, this.position.z - fwdZ * 2.25);
+  }
+
+  public getTrunkUsedCount(): number {
+    return this.trunkSlots.filter((s) => s !== null).length;
+  }
+
+  public depositToTrunk(itemId: ItemId, count = 1): boolean {
+    const def = ITEM_DB[itemId];
+    for (const s of this.trunkSlots) {
+      if (s && s.itemId === itemId && s.count + count <= def.maxStack) {
+        s.count += count;
+        return true;
+      }
+    }
+    const emptyIdx = this.trunkSlots.findIndex((s) => s === null);
+    if (emptyIdx === -1) return false;
+    this.trunkSlots[emptyIdx] = { itemId, count };
+    return true;
+  }
+
+  public withdrawFromTrunk(slotIdx: number): InventorySlot | null {
+    const cur = this.trunkSlots[slotIdx];
+    if (!cur) return null;
+    this.trunkSlots[slotIdx] = null;
+    return cur;
+  }
+
+  public applyDamage(amount: number): void {
+    this.hullHp = Math.max(0, this.hullHp - amount);
+    this.updateDamageVisuals();
+    if (this.hullHp <= 0 && !this.stalled) {
+      this.stalled = true;
+      this.engineRunning = false;
+      this.bus.emit('toast', { text: 'Dacia Logan a luat daune grave la motor! Repara cu Piese sau Bateria Auto.', kind: 'danger' });
+    }
+  }
+
+  private updateDamageVisuals(): void {
+    if (this.hullHp >= 70) {
+      this.bodyPaintMat.color.setHex(0x7b8896);
+      this.bodyPaintMat.roughness = 0.36;
+      this.hoodSlopeMesh.rotation.set(0.07, 0, 0);
+    } else if (this.hullHp >= 35) {
+      this.bodyPaintMat.color.setHex(0x636e7a);
+      this.bodyPaintMat.roughness = 0.56;
+      this.hoodSlopeMesh.rotation.set(0.11, 0, 0.025);
+    } else {
+      this.bodyPaintMat.color.setHex(0x4b525c);
+      this.bodyPaintMat.roughness = 0.74;
+      this.hoodSlopeMesh.rotation.set(0.16, 0, -0.045);
+    }
   }
 
   public get isSafeStealthShelter(): boolean {
@@ -640,7 +749,10 @@ export class VehicleController {
 
   public repairStall(): void {
     this.stalled = false;
-    this.bus.emit('toast', { text: 'Dacia Logan IF 07 BRN a fost reparata! Motorul poate porni.', kind: 'success' });
+    this.hullHp = 100;
+    this.updateDamageVisuals();
+    this.redrawGauges();
+    this.bus.emit('toast', { text: 'Dacia Logan IF 07 BRN a fost reparata! Motorul si caroseria sunt 100%.', kind: 'success' });
   }
 
   public update(dt: number, camera: THREE.PerspectiveCamera, isRaining: boolean, reduceMotion = false): void {
@@ -669,8 +781,11 @@ export class VehicleController {
         this.cameraMode = this.cameraMode === 'cockpit' ? 'chase' : 'cockpit';
       }
       if (this.input.wasActionPressed('carRadio')) {
-        this.radioOn = !this.radioOn;
+        this.radioStation = ((this.radioStation + 1) % 4) as RadioStationId;
+        this.radioOn = this.radioStation > 0;
+        this.redrawRadioFace();
         this.bus.emit('sfxTrigger', { id: 'radio_click' });
+        this.onRadioCycleCb?.(this.radioStation);
       }
 
       const throttle =
@@ -745,6 +860,11 @@ export class VehicleController {
           'exterior'
         );
         if (resolved.collided) {
+          const impact = Math.abs(this.speed);
+          if (impact > 6.5) {
+            this.applyDamage(Math.min(28, (impact - 5.5) * 2.4));
+            this.bus.emit('sfxTrigger', { id: 'footstep_land', volume: 0.9 });
+          }
           this.speed *= 0.25;
         }
         const moved = Math.hypot(resolved.x - this.position.x, resolved.z - this.position.z);
@@ -819,6 +939,22 @@ export class VehicleController {
       this.driverDoorPivot.rotation.y = 0;
     }
 
+    // Animate hood engine smoke when heavily damaged (< 35% hullHp)
+    const smoking = this.hullHp < 35;
+    for (let s = 0; s < this.hoodSmokePuffs.length; s++) {
+      const puff = this.hoodSmokePuffs[s];
+      puff.visible = smoking;
+      if (smoking) {
+        const phase = (this.elapsedSec * 0.85 + s * 0.25) % 1;
+        puff.position.set(
+          Math.sin(this.elapsedSec * 2 + s) * 0.18,
+          1.05 + phase * 1.15,
+          1.42 - phase * 0.35
+        );
+        puff.scale.setScalar(0.55 + phase * 1.45);
+      }
+    }
+
     const hlIntensity = this.headlightsOn ? 92 : 0;
     this.leftHeadlight.intensity = hlIntensity;
     this.rightHeadlight.intensity = hlIntensity;
@@ -877,9 +1013,12 @@ export class VehicleController {
       z: this.position.z,
       rotY: this.rotY,
       fuel: this.fuel,
+      hullHp: this.hullHp,
       stalled: this.stalled,
       headlightsOn: this.headlightsOn,
       radioOn: this.radioOn,
+      radioStation: this.radioStation,
+      trunkSlots: this.trunkSlots.map((s) => (s ? { ...s } : null)),
     };
   }
 
@@ -887,9 +1026,17 @@ export class VehicleController {
     this.position.set(s.x, s.y, s.z);
     this.rotY = s.rotY;
     this.fuel = s.fuel;
+    this.hullHp = s.hullHp ?? 100;
     this.stalled = s.stalled;
     this.headlightsOn = s.headlightsOn;
-    this.radioOn = s.radioOn;
+    this.radioStation = s.radioStation ?? (s.radioOn ? 1 : 0);
+    this.radioOn = this.radioStation > 0;
+    for (let i = 0; i < this.trunkSlots.length; i++) {
+      const slot = s.trunkSlots?.[i];
+      this.trunkSlots[i] = slot ? { ...slot } : null;
+    }
+    this.updateDamageVisuals();
+    this.redrawRadioFace();
     this.redrawGauges();
     this.syncTransform();
   }
