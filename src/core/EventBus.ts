@@ -33,6 +33,7 @@ export interface GameEventMap {
   dawnStarted: { day: number; nightsSurvived: number };
   midnight: { day: number };
   morning: { day: number; nightsSurvived: number };
+  morningShift: { day: number; hour: number };
   phaseChanged: { phase: DayPhase; day: number; hour: number };
   weatherChanged: { weather: WeatherState };
   cordonEscalated: { day: number; cordonLevel: number };

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PALETTE } from '../config/Palette';
 import type { WeatherState } from '../config/Constants';
 import type { EventBus } from '../core/EventBus';
+import type { EclipsePhaseId } from '../core/QAHooks';
 import { SeededRandom } from '../core/Random';
 import type { SkyAndFog } from '../materials/SkyAndFog';
 import type { StylizedPalette } from '../materials/StylizedPalette';
@@ -16,7 +17,10 @@ export class TimeWeatherSystem {
   public readonly hemiLight: THREE.HemisphereLight;
   public readonly fog: THREE.FogExp2;
   public weather: WeatherState = 'innorat';
-  public nightFactor = 0; // 0 = full day, 1 = full night
+  public eclipseFactor = 1.0; // 0.35 = Penumbra eclipse daylight, 1.0 = Totalitate near-black night
+  public eclipsePhase: EclipsePhaseId = 'TOTALITATE';
+  public lampFactor = 1.0; // 0..1 intensity for streetlamps and lit building windows
+  public nightFactor = 1.0; // Mirror of eclipseFactor for legacy consumers
   public rainIntensity = 0;
   public fogDensity = 0.0022;
   public lightningFlash = 0;
@@ -149,29 +153,42 @@ export class TimeWeatherSystem {
       this.setWeather(this.rng.pick(pool));
     }
 
-    // 2. Perpetual night atmosphere (Quarantine eclipse Branesti):
-    // Keeps the world in atmospheric night / deep indigo pre-dawn twilight at all hours so glowing orange sodium
-    // streetlamps, volumetric light cones, lit windows, neon signs & your flashlight always shine dramatically
-    const rawDay = computeDaylightCurve(hour);
-    const dayAmount = rawDay * 0.14; // Subtle dark indigo-slate twilight during 06:00-18:30
-    this.nightFactor = 1 - dayAmount; // Stays 0.86..1.00 continuously
-    const duskAmount = computeTwilightCurve(hour);
+    // 2. Canonical Eclipse Cycle (TOTALITATE / ZORI_ROSII / PENUMBRA / INTUNECARE):
+    // Replaces permanent uniform night with 4 atmospheric eclipse phases spanning eclipseFactor [0.35, 1.0].
+    const ec = computeEclipseState(hour);
+    this.eclipseFactor = ec.eclipseFactor;
+    this.eclipsePhase = ec.phase;
+    this.lampFactor = ec.lampFactor;
+    this.nightFactor = ec.eclipseFactor;
 
-    // Rich midnight blue-black <-> brooding violet twilight <-> rust-amber horizon + red fog
-    const twilightTop = new THREE.Color(0x111929);
-    const twilightHor = new THREE.Color(0x222f42);
-    const duskTop = new THREE.Color(0x141224);
-    const duskHor = new THREE.Color(0x4a2624);
-    const nightTop = new THREE.Color(0x03060c);
-    const nightHor = new THREE.Color(0x0d1626);
+    const penumbraWeight = ec.penumbraWeight; // 1 in PENUMBRA (08-16), 0 in TOTALITATE (22-04)
+    const dawnWeight = ec.dawnWeight;         // peak in ZORI_ROSII (04-08)
+    const duskWeight = ec.duskWeight;         // peak in INTUNECARE (16-22)
 
-    this.topCol.copy(nightTop).lerp(twilightTop, rawDay * 0.85).lerp(duskTop, duskAmount * 0.65);
-    this.horCol.copy(nightHor).lerp(twilightHor, rawDay * 0.85).lerp(duskHor, duskAmount * 0.72);
+    const totalTop = new THREE.Color(0x03050a);
+    const totalHor = new THREE.Color(0x0b101c);
+    const dawnTop = new THREE.Color(0x211428);
+    const dawnHor = new THREE.Color(0x8e3e30);
+    const penTop = new THREE.Color(0x3c4f66);
+    const penHor = new THREE.Color(0x8493a2);
+    const duskTop = new THREE.Color(0x18132a);
+    const duskHor = new THREE.Color(0x662d2f);
 
-    if (this.weather === 'ceata_rosie' || (cordonLevel >= 2 && rawDay < 0.25)) {
-      const redWeight = this.weather === 'ceata_rosie' ? 0.58 : dread * 0.28;
+    this.topCol
+      .copy(totalTop)
+      .lerp(penTop, penumbraWeight)
+      .lerp(dawnTop, dawnWeight * 0.85)
+      .lerp(duskTop, duskWeight * 0.85);
+    this.horCol
+      .copy(totalHor)
+      .lerp(penHor, penumbraWeight)
+      .lerp(dawnHor, dawnWeight * 0.9)
+      .lerp(duskHor, duskWeight * 0.9);
+
+    if (this.weather === 'ceata_rosie' || (cordonLevel >= 2 && penumbraWeight < 0.25)) {
+      const redWeight = this.weather === 'ceata_rosie' ? 0.52 : dread * 0.24;
       this.horCol.lerp(new THREE.Color(PALETTE.redFogTint), redWeight);
-      this.topCol.lerp(new THREE.Color(0x210a10), redWeight * 0.6);
+      this.topCol.lerp(new THREE.Color(0x210a10), redWeight * 0.55);
     }
 
     // Lightning flashes during Furtuna
@@ -183,12 +200,12 @@ export class TimeWeatherSystem {
     }
     this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.8);
 
-    // 3. Silver Moonlight directional arc with texel-snapped shadow frustum (crisp nocturnal shadows)
-    const moonAngle = ((hour + 6) / 12) * Math.PI * 0.55;
-    const elevAngle = 0.58;
-    const dirX = Math.cos(moonAngle) * Math.cos(elevAngle);
+    // 3. Eclipsed Sun / Corona directional arc with texel-snapped shadow frustum
+    const arcAngle = ((hour - 6) / 12) * Math.PI * 0.72 + 0.35;
+    const elevAngle = 0.42 + penumbraWeight * 0.42;
+    const dirX = Math.cos(arcAngle) * Math.cos(elevAngle);
     const dirY = Math.sin(elevAngle);
-    const dirZ = Math.sin(moonAngle) * Math.cos(elevAngle);
+    const dirZ = Math.sin(arcAngle) * Math.cos(elevAngle);
     this.moonDir.set(dirX, dirY, dirZ).normalize();
 
     const snap = 2.0;
@@ -197,21 +214,30 @@ export class TimeWeatherSystem {
     this.sunMoonLight.target.position.set(sx, playerPos.y, sz);
     this.sunMoonLight.position.set(sx + dirX * 95, playerPos.y + dirY * 95, sz + dirZ * 95);
 
-    this.sunMoonLight.color.setHex(duskAmount > 0.4 ? 0xb88672 : 0x7da2d4);
+    const lightCol = new THREE.Color(0x5b76a3)
+      .lerp(new THREE.Color(0xd2e0ee), penumbraWeight)
+      .lerp(new THREE.Color(0xe68c60), dawnWeight * 0.85)
+      .lerp(new THREE.Color(0xc9765e), duskWeight * 0.78);
+    this.sunMoonLight.color.copy(lightCol);
     this.sunMoonLight.intensity =
-      (this.blackoutActive ? 0.11 : 0.46 + rawDay * 0.18) + this.lightningFlash * 3.8;
+      (this.blackoutActive ? 0.08 : 0.22 + penumbraWeight * 1.68 + (dawnWeight + duskWeight) * 0.48) +
+      this.lightningFlash * 3.8;
 
-    this.hemiLight.color.copy(this.topCol).lerp(new THREE.Color(0x3f5d88), 0.48);
-    this.hemiLight.groundColor.setHex(0x111720);
+    const hemiSky = new THREE.Color(0x1c273b)
+      .lerp(new THREE.Color(0x8ea6c2), penumbraWeight)
+      .lerp(new THREE.Color(0x6b3e46), (dawnWeight + duskWeight) * 0.6);
+    const hemiGround = new THREE.Color(0x090c12).lerp(new THREE.Color(0x313836), penumbraWeight);
+    this.hemiLight.color.copy(hemiSky);
+    this.hemiLight.groundColor.copy(hemiGround);
     this.hemiLight.intensity = this.blackoutActive
-      ? 0.18
-      : 0.36 + rawDay * 0.14 + this.lightningFlash * 0.95;
+      ? 0.14
+      : 0.19 + penumbraWeight * 0.88 + (dawnWeight + duskWeight) * 0.22 + this.lightningFlash * 0.95;
 
-    let targetFog = 0.0066 + (1 - rawDay) * 0.0016 + dread * 0.0018;
-    if (this.weather === 'ceata') targetFog = 0.0092;
-    else if (this.weather === 'ceata_rosie') targetFog = 0.0098;
-    else if (this.weather === 'ploaie') targetFog = 0.0074;
-    else if (this.weather === 'furtuna') targetFog = 0.0082;
+    let targetFog = 0.0084 - penumbraWeight * 0.0046 + dread * 0.0014;
+    if (this.weather === 'ceata') targetFog += 0.0024;
+    else if (this.weather === 'ceata_rosie') targetFog += 0.0028;
+    else if (this.weather === 'ploaie') targetFog += 0.001;
+    else if (this.weather === 'furtuna') targetFog += 0.0016;
     if (this.blackoutActive) targetFog = Math.max(targetFog, 0.013);
     targetFog *= this.fogQualityScale * this.drawDistanceFogScale;
 
@@ -239,11 +265,11 @@ export class TimeWeatherSystem {
     }
 
     // 6. Push to Sky dome, Lake water shader, and StylizedPalette
-    const starStrength = Math.max(0, this.nightFactor - (this.isRaining || this.isFoggy ? 0.5 : 0.15));
-    const cloudDens = this.weather === 'senin' ? 0.68 : this.isRaining || this.isFoggy ? 0.96 : 0.84;
+    const starStrength = Math.max(0, (this.eclipseFactor - 0.55) / 0.45 - (this.isRaining || this.isFoggy ? 0.45 : 0.08));
+    const cloudDens = this.weather === 'senin' ? 0.58 : this.isRaining || this.isFoggy ? 0.94 : 0.78;
     sky.update(timeSec, playerPos, this.topCol, this.horCol, starStrength, cloudDens, this.moonDir);
-    water.update(timeSec, this.horCol, this.fogCol, this.fogDensity, this.nightFactor);
-    palette.updateDreadAndNight(dread, this.nightFactor, this.blackoutActive);
+    water.update(timeSec, this.horCol, this.fogCol, this.fogDensity, this.eclipseFactor);
+    palette.updateDreadAndNight(dread, this.lampFactor, this.blackoutActive);
   }
 
   public dispose(): void {
@@ -253,19 +279,50 @@ export class TimeWeatherSystem {
   }
 }
 
-function computeDaylightCurve(hour: number): number {
-  const h = ((hour % 24) + 24) % 24;
-  if (h >= 7.2 && h <= 18.2) return 1.0;
-  if (h < 4.8 || h > 21.0) return 0.0;
-  if (h < 7.2) return smooth01((h - 4.8) / 2.4);
-  return 1.0 - smooth01((h - 18.2) / 2.8);
+export interface EclipsePhaseState {
+  phase: EclipsePhaseId;
+  labelRo: string;
+  eclipseFactor: number; // 0.35..1.0
+  lampFactor: number; // 0..1
+  penumbraWeight: number; // 0..1
+  dawnWeight: number; // 0..1
+  duskWeight: number; // 0..1
 }
 
-function computeTwilightCurve(hour: number): number {
+export function computeEclipseState(hour: number): EclipsePhaseState {
   const h = ((hour % 24) + 24) % 24;
-  const dusk = Math.exp(-Math.pow((h - 19.6) / 1.15, 2));
-  const dawn = Math.exp(-Math.pow((h - 5.6) / 0.9, 2));
-  return Math.max(dusk, dawn);
+  let phase: EclipsePhaseId;
+  let labelRo: string;
+  let eclipseFactor: number;
+  let dawnWeight = 0;
+  let duskWeight = 0;
+
+  if (h >= 22 || h < 4) {
+    phase = 'TOTALITATE';
+    labelRo = 'TOTALITATE';
+    eclipseFactor = 1.0;
+  } else if (h >= 4 && h < 8) {
+    phase = 'ZORI_ROSII';
+    labelRo = 'ZORI ROSII';
+    const t = smooth01((h - 4) / 4);
+    eclipseFactor = 1.0 - t * 0.65;
+    dawnWeight = Math.sin(t * Math.PI);
+  } else if (h >= 8 && h < 16) {
+    phase = 'PENUMBRA';
+    labelRo = 'PENUMBRA';
+    eclipseFactor = 0.35;
+  } else {
+    phase = 'INTUNECARE';
+    labelRo = 'INTUNECARE';
+    const t = smooth01((h - 16) / 6);
+    eclipseFactor = 0.35 + t * 0.65;
+    duskWeight = Math.sin(t * Math.PI);
+  }
+
+  const penumbraWeight = Math.max(0, Math.min(1, (1.0 - eclipseFactor) / 0.65));
+  const lampFactor = smooth01((eclipseFactor - 0.5) / 0.32);
+
+  return { phase, labelRo, eclipseFactor, lampFactor, penumbraWeight, dawnWeight, duskWeight };
 }
 
 function smooth01(x: number): number {

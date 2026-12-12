@@ -55,7 +55,7 @@ export interface GameSettings {
   masterVolume: number; // 0-100
   sfxVolume: number; // 0-100
   ambienceVolume: number; // 0-100
-  dayLengthMin: 5 | 6 | 7 | 10 | 20;
+  dayLengthMin: 12 | 18 | 24 | 36 | 48;
   pauseInQuickMenus: boolean;
   mouseSensitivity: number; // 0.2 - 3.0
   invertY: boolean;
@@ -114,7 +114,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 80,
   sfxVolume: 85,
   ambienceVolume: 75,
-  dayLengthMin: 6,
+  dayLengthMin: 24,
   pauseInQuickMenus: false,
   mouseSensitivity: 1.0,
   invertY: false,
@@ -347,9 +347,24 @@ export class SettingsManager {
         return { ...DEFAULT_SETTINGS, keybinds: { ...DEFAULT_KEYBINDS } };
       }
       const parsed = JSON.parse(raw) as Partial<GameSettings>;
+      const validLengths = [12, 18, 24, 36, 48] as const;
+      let migratedDayLength: 12 | 18 | 24 | 36 | 48 = DEFAULT_SETTINGS.dayLengthMin;
+      const rawLen = (parsed as Record<string, unknown>).dayLengthMin;
+      if (typeof rawLen === 'number') {
+        if ((validLengths as readonly number[]).includes(rawLen)) {
+          migratedDayLength = rawLen as 12 | 18 | 24 | 36 | 48;
+        } else if (rawLen === 6 || rawLen === 20) {
+          migratedDayLength = 24;
+        } else if (rawLen <= 5) {
+          migratedDayLength = 12;
+        } else if (rawLen <= 10) {
+          migratedDayLength = 18;
+        }
+      }
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        dayLengthMin: migratedDayLength,
         keybinds: { ...DEFAULT_KEYBINDS, ...(parsed.keybinds || {}) },
       };
     } catch {

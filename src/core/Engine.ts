@@ -815,7 +815,6 @@ export class Engine {
         });
       }
       this.strikes.onDawnSurvived();
-      this.police.replenishMorningShift();
       this.npcs.reviveAllAtDawn();
       if (nightsSurvived > 0 && nightsSurvived % 3 === 0) {
         this.loot.partialRespawn();
@@ -828,6 +827,12 @@ export class Engine {
         this.uiState.setState('day_card');
         this.dayCards.showDawnCard(nightsSurvived, () => this.uiState.setState('playing'));
       }
+    });
+
+    this.bus.on('morningShift', () => {
+      this.police.replenishMorningShift();
+      this.bus.emit('subtitle', { text: RO.LAW.MORNING_SHIFT, duration: 5.0 });
+      this.bus.emit('sfxTrigger', { id: 'radio_chatter' });
     });
 
     this.bus.on('cordonEscalated', ({ day, cordonLevel }) => {
@@ -2545,7 +2550,8 @@ export class Engine {
         // Flashlight (shoulder/headlamp beam toggled via [F]; auto-dimmed while aiming DSLR or driving)
         this.flashlight.forcedDimmed = this.dslr.isAiming || this.vehicle.isPlayerInside;
         this.flashlight.strobeMult = this.jumpscares.getFlashlightStrobeMultiplier(this.elapsedSec);
-        this.flashlight.update(dt, this.elapsedSec);
+        const dayPaceScale = Math.max(0.5, Math.min(2.0, 24 / Math.max(12, this.clock.dayLengthMinutes)));
+        this.flashlight.update(dt, this.elapsedSec, dayPaceScale);
 
         // Auto-holster weapons & smoking whenever DSLR is raised so hands NEVER overlap
         if (this.dslr.isEquipped) {
@@ -2987,8 +2993,8 @@ export class Engine {
           this.palette
         );
         // Modulate PBR sky environment reflection intensity cleanly between bright daytime & moody dark night
-        this.scene.environmentIntensity = isInteriorOrSewer ? 0.16 : 0.56 - this.weather.nightFactor * 0.34;
-        this.lightPool.setNightFactor(this.weather.nightFactor);
+        this.scene.environmentIntensity = isInteriorOrSewer ? 0.16 : 0.62 - this.weather.eclipseFactor * 0.48;
+        this.lightPool.setNightFactor(this.weather.lampFactor);
         this.lightPool.update(this.player.position.x, this.player.position.z, this.elapsedSec, this.clock.dread);
 
         // Spatial audio & adaptive horror drone

@@ -124,20 +124,21 @@ export class SurvivalClock {
       }
 
       // 06:00 Dawn / Morning survival increment & autosave
-      if (prevHour < CONSTANTS.TIME.PHASE_DAY_START && nextHour >= CONSTANTS.TIME.PHASE_DAY_START) {
+      if (prevHour < CONSTANTS.TIME.MORNING_SURVIVED_HOUR && nextHour >= CONSTANTS.TIME.MORNING_SURVIVED_HOUR) {
         if (playerAliveAndFree && this.day > 1) {
           this.nightsSurvived += 1;
         }
         this.bus.emit('morning', { day: this.day, nightsSurvived: this.nightsSurvived });
       }
 
-      // 06:30 Schimbul de Dimineata
+      // 06:30 Schimbul de Dimineata (Police morning shift replenishment)
       if (
         prevHour < CONSTANTS.TIME.MORNING_SHIFT_HOUR &&
         nextHour >= CONSTANTS.TIME.MORNING_SHIFT_HOUR &&
         this.morningShiftFiredDay !== this.day
       ) {
         this.morningShiftFiredDay = this.day;
+        this.bus.emit('morningShift', { day: this.day, hour: this.hour });
       }
 
       // 00:00 Midnight rollover

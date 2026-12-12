@@ -17,20 +17,21 @@ export const CONSTANTS = {
   },
 
   TIME: {
-    DEFAULT_DAY_LENGTH_MIN: 6, // 6 real minutes per 24 in-game hours (fast-paced 100-day survival)
-    DAY_LENGTH_OPTIONS: [5, 6, 7, 10, 20] as const,
+    DEFAULT_DAY_LENGTH_MIN: 24, // 24 real minutes per 24 in-game hours (1 real min = 1 in-game hour)
+    DAY_LENGTH_OPTIONS: [12, 18, 24, 36, 48] as const,
     START_DAY: 1,
-    START_HOUR: 21.0, // Starts directly in nocturnal Branesti quarantine
-    PHASE_DAWN_START: 5.0,
-    PHASE_DAY_START: 6.0,
-    PHASE_DUSK_START: 19.0,
-    PHASE_NIGHT_START: 21.0,
+    START_HOUR: 21.0, // Starts approaching Totality in quarantined Branesti
+    PHASE_DAWN_START: 4.0, // 04:00-08:00 Zori Rosii
+    MORNING_SURVIVED_HOUR: 6.0, // 06:00 nightsSurvived++ & autosave
+    PHASE_DAY_START: 8.0, // 08:00-16:00 Penumbra
+    PHASE_DUSK_START: 16.0, // 16:00-22:00 Intunecare
+    PHASE_NIGHT_START: 22.0, // 22:00-04:00 Totalitate
     CURFEW_START: 22.0,
     CURFEW_END: 6.0,
-    SIREN_HOUR: 18.75, // 18:45
-    LAMPS_ON_HOUR: 19.0,
+    SIREN_HOUR: 17.75, // 17:45 evening warning siren
+    LAMPS_ON_HOUR: 18.5,
     BELLS_HOUR: 3.0,
-    MORNING_SHIFT_HOUR: 6.5,
+    MORNING_SHIFT_HOUR: 6.5, // 06:30 Schimbul de Dimineata
     MAX_DT: 1 / 20,
     MAX_CORDON_LEVEL: 6,
     ESCALATION_INTERVAL_DAYS: 7,

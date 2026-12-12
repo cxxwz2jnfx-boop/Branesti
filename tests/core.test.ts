@@ -15,6 +15,7 @@ import { WardSystem } from '../src/items/WardSystem';
 import { InventorySystem } from '../src/player/InventorySystem';
 import { VitalsSystem } from '../src/player/VitalsSystem';
 import { SurvivalClock } from '../src/time/SurvivalClock';
+import { computeEclipseState } from '../src/time/TimeWeatherSystem';
 
 describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
   it('returns finite non-NaN elevations across a 100x100 dense grid and extreme inputs', () => {
@@ -376,5 +377,55 @@ describe('Phase 0.4b settings reality check (zero dead settings, zero dead keybi
     expect(mgr.get().drawDistance).toBe(1100);
     expect(mgr.get().ssao).toBe(false);
     expect(mgr.get().fov).toBe(92);
+  });
+});
+
+describe('Phase 0.4c Eclipse Cycle, 24m day pace migration & 06:30 police shift', () => {
+  it('computes all 4 Eclipse phases cleanly across 24 hours with eclipseFactor in [0.35, 1.0]', () => {
+    const total = computeEclipseState(23.0);
+    expect(total.phase).toBe('TOTALITATE');
+    expect(total.eclipseFactor).toBeCloseTo(1.0, 4);
+    expect(total.lampFactor).toBeGreaterThan(0.95);
+
+    const dawn = computeEclipseState(6.0);
+    expect(dawn.phase).toBe('ZORI_ROSII');
+    expect(dawn.eclipseFactor).toBeGreaterThan(0.35);
+    expect(dawn.eclipseFactor).toBeLessThan(1.0);
+
+    const penumbra = computeEclipseState(13.0);
+    expect(penumbra.phase).toBe('PENUMBRA');
+    expect(penumbra.eclipseFactor).toBeCloseTo(0.35, 4);
+    expect(penumbra.lampFactor).toBeLessThan(0.15);
+
+    const dusk = computeEclipseState(19.0);
+    expect(dusk.phase).toBe('INTUNECARE');
+    expect(dusk.eclipseFactor).toBeGreaterThan(0.35);
+    expect(dusk.eclipseFactor).toBeLessThan(1.0);
+  });
+
+  it('fires morningShift at 06:30 and migrates legacy dayLengthMin=6 to 24', () => {
+    const bus = new EventBus();
+    const clock = new SurvivalClock(bus);
+    const shifts: number[] = [];
+    bus.on('morningShift', (e) => shifts.push(e.day));
+
+    clock.setTime(1, 5.5);
+    clock.advanceHours(2.0, true);
+    expect(shifts).toEqual([1]);
+
+    const store = new Map<string, string>();
+    store.set('branesti_settings_v3', JSON.stringify({ dayLengthMin: 6 }));
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => store.set(k, v),
+          removeItem: (k: string) => store.delete(k),
+        },
+      },
+    });
+    const mgr = new SettingsManager(new EventBus());
+    expect(mgr.get().dayLengthMin).toBe(24);
   });
 });

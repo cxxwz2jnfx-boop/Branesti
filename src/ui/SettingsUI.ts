@@ -329,13 +329,13 @@ export class SettingsUI {
         RO.SETTINGS.DAY_LENGTH,
         String(s.dayLengthMin),
         [
-          ['5', '5 min'],
-          ['6', '6 min (Recomandat)'],
-          ['7', '7 min'],
-          ['10', '10 min'],
-          ['20', '20 min'],
+          ['12', '12 min'],
+          ['18', '18 min'],
+          ['24', '24 min (Recomandat)'],
+          ['36', '36 min'],
+          ['48', '48 min'],
         ],
-        (v) => this.settings.update({ dayLengthMin: Number(v) as 5 | 6 | 7 | 10 | 20 })
+        (v) => this.settings.update({ dayLengthMin: Number(v) as 12 | 18 | 24 | 36 | 48 })
       );
 
       addToggle(RO.SETTINGS.PAUSE_QUICK_MENUS, s.pauseInQuickMenus, (v) =>

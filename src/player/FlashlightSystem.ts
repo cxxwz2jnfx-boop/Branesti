@@ -92,11 +92,14 @@ export class FlashlightSystem {
     this.spotLight.angle = CONSTANTS.FLASHLIGHT.ANGLE_RAD + (this.upgradeLevel - 1) * 0.035;
   }
 
-  public update(dt: number, timeSec: number): void {
+  public update(dt: number, timeSec: number, paceScale = 1.0): void {
     const upgDrainFactor = Math.max(0.42, 1 - (this.upgradeLevel - 1) * 0.14);
     if (this.isOn && !this.forcedDimmed) {
       if (!this.unlimited) {
-        this.battery = Math.max(0, this.battery - CONSTANTS.FLASHLIGHT.DRAIN_PER_SEC * this.drainMult * upgDrainFactor * dt);
+        this.battery = Math.max(
+          0,
+          this.battery - CONSTANTS.FLASHLIGHT.DRAIN_PER_SEC * this.drainMult * upgDrainFactor * paceScale * dt
+        );
         if (this.battery <= 0) {
           this.isOn = false;
           this.bus.emit('sfxTrigger', { id: 'flashlight_click' });
