@@ -98,6 +98,41 @@ export class HorrorDirector {
     return out;
   }
 
+  public getEntityCounts(): Record<string, number> {
+    return {
+      pandar: this.pandar.active ? 1 : 0,
+      smiler: this.smilers.activeCount(),
+      revenant: this.revenants.activeCount(),
+      iele: this.iele.active ? this.iele.positions.length : 0,
+      pricolici: this.pricolici.activeCount(),
+    };
+  }
+
+  public spawnEntityById(entityId: string, x: number, z: number): boolean {
+    const key = entityId.toLowerCase().trim();
+    const hpScale = this.getDayDifficultyScale();
+    if (key === 'pandar' || key === 'oliver' || key === 'oliver_varga_leonard') {
+      this.pandar.spawnAt(x, z, hpScale);
+      return true;
+    }
+    if (key === 'smiler' || key === 'cei_de_afara') {
+      return this.smilers.spawnUnit(x, z, hpScale) !== null;
+    }
+    if (key === 'revenant' || key === 'strigoi') {
+      return this.revenants.spawnUnit(x, z, hpScale) !== null;
+    }
+    if (key === 'pricolici') {
+      this.pricolici.spawnPack(x, z, 2, hpScale);
+      return this.pricolici.activeCount() > 0;
+    }
+    if (key === 'iele') {
+      this.iele.active = true;
+      this.iele.group.visible = true;
+      return true;
+    }
+    return false;
+  }
+
   public collectCameraCandidates(out: SubjectRecognitionCandidate[]): void {
     if (this.pandar.active) {
       out.push({

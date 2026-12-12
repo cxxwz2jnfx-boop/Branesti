@@ -2,6 +2,9 @@ import type { WeatherState } from '../config/Constants';
 import type { RupturaBranch } from '../gameplay/CinematicDirector';
 import type { LandmarkId } from '../gis/BranestiGIS';
 
+export type EclipsePhaseId = 'TOTALITATE' | 'ZORI_ROSII' | 'PENUMBRA' | 'INTUNECARE';
+export type HudModeId = 'minimal' | 'standard' | 'complet' | 'hidden';
+
 export interface QAMetrics {
   fps: number;
   frameMs: number;
@@ -19,6 +22,48 @@ export interface QAMetrics {
   usingRealDem: boolean;
   enterableHouses: number;
   manholeCount: number;
+}
+
+export interface QAStats extends QAMetrics {
+  memoryMB: number | null;
+  entityCounts: Record<string, number>;
+  policeActive: number;
+  npcCount: number;
+  godMode: boolean;
+  hudMode: HudModeId;
+}
+
+export interface QAPerfPoint {
+  name: string;
+  fpsAvg: number;
+  fpsMin: number;
+  drawCalls: number;
+  triangles: number;
+  memoryMB: number | null;
+}
+
+export interface QAPerfSweepResult {
+  points: QAPerfPoint[];
+  overallAvgFps: number;
+  overallMinFps: number;
+  maxDrawCalls: number;
+}
+
+export interface QAInterface {
+  tp: (target: LandmarkId | 'dn3' | string | number, z?: number, yaw?: number, pitch?: number) => boolean;
+  time: (hh: number, day?: number) => void;
+  eclipse: (phase: EclipsePhaseId) => void;
+  weather: (name: WeatherState) => void;
+  spawn: (entityId: string, distance?: number) => boolean;
+  clearEntities: () => void;
+  wanted: (level: number) => void;
+  give: (itemId: string, n?: number) => boolean;
+  god: (on: boolean) => boolean;
+  quest: (id: string, state: 'active' | 'done' | 'reset') => boolean;
+  event: (id: string) => boolean;
+  hud: (mode: HudModeId) => void;
+  stats: () => QAStats;
+  perfSweep: () => Promise<QAPerfSweepResult>;
 }
 
 export interface BranestiQAInterface {
@@ -92,10 +137,27 @@ export interface BranestiQAInterface {
 
 declare global {
   interface Window {
+    __QA__?: QAInterface;
     __BRANESTI_QA__?: BranestiQAInterface;
   }
 }
 
-export function installQAHooks(api: BranestiQAInterface): void {
-  window.__BRANESTI_QA__ = api;
+export function isQAEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isDev = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+  if (isDev) return true;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('qa') === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function installQAHooks(legacyApi: BranestiQAInterface, qaApi?: QAInterface): void {
+  if (!isQAEnabled()) return;
+  window.__BRANESTI_QA__ = legacyApi;
+  if (qaApi) {
+    window.__QA__ = qaApi;
+  }
 }

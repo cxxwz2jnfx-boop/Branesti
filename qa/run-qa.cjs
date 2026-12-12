@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
   });
 
   const indexPath = path.join(process.cwd(), 'dist', 'index.html');
-  await win.loadFile(indexPath);
+  await win.loadFile(indexPath, { query: { qa: '1' } });
 
   let ready = false;
   for (let i = 0; i < 60; i++) {

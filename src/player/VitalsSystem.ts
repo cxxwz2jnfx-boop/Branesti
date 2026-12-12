@@ -20,6 +20,7 @@ export class VitalsSystem {
   public stamina = 100;
   public hallucinationClearTimer = 0;
   public dead = false;
+  public godMode = false;
 
   private staminaRegenDelay = 0;
   private starvationAccum = 0;
@@ -50,7 +51,7 @@ export class VitalsSystem {
   }
 
   public damage(amount: number, source: string): void {
-    if (this.dead || amount <= 0) return;
+    if (this.dead || this.godMode || amount <= 0) return;
     this.health = Math.max(0, this.health - amount);
     this.bus.emit('playerDamaged', { amount, source });
     this.emit();
@@ -126,7 +127,13 @@ export class VitalsSystem {
       }
     }
 
-    if (this.drainScale <= 0) {
+    if (this.drainScale <= 0 || this.godMode) {
+      if (this.godMode) {
+        this.health = 100;
+        this.sanity = 100;
+        this.hunger = 100;
+        this.stamina = 100;
+      }
       this.emit();
       return;
     }

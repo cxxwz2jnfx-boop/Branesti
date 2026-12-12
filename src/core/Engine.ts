@@ -92,7 +92,7 @@ import { EventBus } from './EventBus';
 import { InputManager } from './InputManager';
 import { StreetlightPool } from './Pools';
 import { PostProcessing } from './PostProcessing';
-import { installQAHooks } from './QAHooks';
+import { installQAHooks, type EclipsePhaseId, type HudModeId, type QAPerfPoint } from './QAHooks';
 import { SaveManager, type SaveFileV2 } from './SaveManager';
 import { AchievementManager } from './AchievementManager';
 import { PlayerProfileManager } from './PlayerProfileManager';
@@ -231,6 +231,7 @@ export class Engine {
   private fpsSmoothed = 60;
   private frameMsSmoothed = 16.6;
   private showDebug = false;
+  private hudMode: HudModeId = 'standard';
   private consoleErrorCount = 0;
   private pandarScrambledUntil = 0;
   private vipPassUntil = 0;
@@ -2880,6 +2881,7 @@ export class Engine {
             });
           },
           onCatchPlayer: (officerName) => {
+            if (this.vitals.godMode) return;
             if (this.vehicle.isPlayerInside) {
               const res = this.vehicle.exit();
               this.player.teleport(res.pos.x, res.pos.y, res.pos.z, res.yaw);
@@ -3135,7 +3137,7 @@ export class Engine {
     }
 
     this.hud.update({
-      visible: (state === 'playing' || state === 'phone' || state === 'inventory') && !aimingDslr,
+      visible: this.hudMode !== 'hidden' && (state === 'playing' || state === 'phone' || state === 'inventory') && !aimingDslr,
       yaw: this.player.yaw,
       zoneName: this.zoneDetector.current.nameRo,
       nearestLandmarkHint: this.computeNearestLandmarkHint(),
@@ -3222,7 +3224,7 @@ export class Engine {
 
     // Heading-up rotating radar Minimap HUD (always visible in gameplay, hides cleanly during DSLR viewfinder / menu)
     this.minimap.update({
-      visible: state === 'playing' && !aimingDslr,
+      visible: this.hudMode !== 'hidden' && this.hudMode !== 'minimal' && state === 'playing' && !aimingDslr,
       playerX: this.player.position.x,
       playerZ: this.player.position.z,
       playerYaw: this.player.yaw,
@@ -3875,7 +3877,222 @@ export class Engine {
         enterableHouses: this.architecture.enterableHouses.length,
         manholeCount: this.sewer.manholes.length,
       }),
-    });
+    }, this.buildQAInterface());
+  }
+
+  private buildQAInterface() {
+    const tpExterior = (x: number, z: number, yaw?: number, pitch?: number) => {
+      this.player.setLayer('exterior');
+      this.exteriorWorld.visible = true;
+      this.interiors.forceHideActiveForSewer();
+      this.sewer.sewerRoot.visible = false;
+      const y = this.gis.elevation.getWalkableHeight(x, z);
+      this.player.teleport(x, y, z, yaw);
+      if (pitch !== undefined) {
+        this.player.pitch = pitch;
+        this.player.syncCamera(0, 0);
+      }
+    };
+
+    const tp = (target: LandmarkId | 'dn3' | string | number, z?: number, yaw?: number, pitch?: number): boolean => {
+      if (typeof target === 'number' && typeof z === 'number') {
+        tpExterior(target, z, yaw, pitch);
+        return true;
+      }
+      const key = String(target).toLowerCase().trim();
+      if (key === 'dn3') {
+        tpExterior(-105, 22, yaw ?? -1.35, pitch ?? -0.02);
+        return true;
+      }
+      const lm = this.gis.landmarks.get(key as LandmarkId);
+      if (!lm) return false;
+      const ox = key === 'pod' ? 32 : key === 'halta' ? -14 : key === 'canton' ? 18 : 2;
+      const oz = key === 'pod' ? -10 : key === 'magazin' ? 12.5 : key === 'parc' ? 16 : 22;
+      const tx = lm.x + ox;
+      const tz = lm.z + oz;
+      const lookYaw = yaw ?? Math.atan2(-(lm.x - tx), -(lm.z - tz));
+      tpExterior(tx, tz, lookYaw, pitch);
+      return true;
+    };
+
+    const stats = () => {
+      const perfMem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+      const memoryMB = perfMem ? Number((perfMem.usedJSHeapSize / 1048576).toFixed(2)) : null;
+      return {
+        fps: Math.round(this.fpsSmoothed),
+        frameMs: Number(this.frameMsSmoothed.toFixed(2)),
+        drawCalls: this.post.lastSceneDrawCalls,
+        triangles: this.post.lastSceneTriangles,
+        memoryMB,
+        entityCounts: this.horrorDirector.getEntityCounts(),
+        policeActive: this.police.officers.filter((o) => o.active && !o.isDown).length,
+        npcCount: this.npcs.npcs.length,
+        godMode: this.vitals.godMode,
+        hudMode: this.hudMode,
+        consoleErrors: this.consoleErrorCount,
+        zone: this.zoneDetector.current.nameRo,
+        day: this.clock.day,
+        hour: Number(this.clock.hour.toFixed(2)),
+        playerPos: [
+          Number(this.player.position.x.toFixed(1)),
+          Number(this.player.position.y.toFixed(1)),
+          Number(this.player.position.z.toFixed(1)),
+        ] as [number, number, number],
+        buildingCount: this.gis.buildings.length,
+        roadCount: this.gis.roads.length,
+        namedStreetCount: this.gis.raw.meta.counts.namedStreets || 0,
+        usingFallbackOsm: this.gis.usingFallback,
+        usingRealDem: this.gis.elevation.isUsingRealDem,
+        enterableHouses: this.architecture.enterableHouses.length,
+        manholeCount: this.sewer.manholes.length,
+      };
+    };
+
+    return {
+      tp,
+      time: (hh: number, day?: number) => {
+        this.clock.setTime(day ?? this.clock.day, hh);
+      },
+      eclipse: (phase: EclipsePhaseId) => {
+        const hourMap: Record<EclipsePhaseId, number> = {
+          TOTALITATE: 23.0,
+          ZORI_ROSII: 6.0,
+          PENUMBRA: 13.0,
+          INTUNECARE: 19.5,
+        };
+        this.clock.setTime(this.clock.day, hourMap[phase] ?? 23.0);
+      },
+      weather: (name: WeatherState) => {
+        this.weather.setWeather(name);
+      },
+      spawn: (entityId: string, distance = 14): boolean => {
+        const fwd = this.player.getForwardDirection();
+        const sx = this.player.position.x + fwd.x * distance;
+        const sz = this.player.position.z + fwd.z * distance;
+        return this.horrorDirector.spawnEntityById(entityId, sx, sz);
+      },
+      clearEntities: () => {
+        this.horrorDirector.despawnAll();
+      },
+      wanted: (level: number) => {
+        const lv = Math.max(0, Math.min(4, Math.round(level)));
+        const heatTable = [0, 20, 45, 70, 92];
+        this.alert.setAlert(heatTable[lv]);
+        if (lv >= 2) this.police.setWantedForDays(this.clock.day, lv);
+        else this.police.wantedUntilDay = 0;
+      },
+      give: (itemId: string, n = 1): boolean => {
+        if (!(itemId in ITEM_DB)) return false;
+        return this.inventory.addItem(itemId as ItemId, Math.max(1, Math.round(n)));
+      },
+      god: (on: boolean): boolean => {
+        this.vitals.godMode = Boolean(on);
+        if (this.vitals.godMode) {
+          this.vitals.dead = false;
+          this.vitals.health = 100;
+          this.vitals.sanity = 100;
+          this.vitals.hunger = 100;
+          this.vitals.stamina = 100;
+        }
+        return this.vitals.godMode;
+      },
+      quest: (id: string, state: 'active' | 'done' | 'reset'): boolean => {
+        if (id === 'all_clues') {
+          if (state === 'done') this.dossier.giveAll();
+          else if (state === 'reset') this.dossier.deserialize({ clues: [], hasPandarPhoto: false });
+          return true;
+        }
+        if (id.startsWith('clue_')) {
+          if (state === 'done') return this.dossier.collect(id as never);
+          if (state === 'reset') {
+            this.dossier.collected.delete(id as never);
+            return true;
+          }
+        }
+        return false;
+      },
+      event: (id: string): boolean => {
+        const k = id.toLowerCase().trim();
+        if (k === 'train') {
+          this.trainEvent.triggerTrain(false);
+          return true;
+        }
+        if (k === 'ghost_train') {
+          this.trainEvent.triggerTrain(true);
+          return true;
+        }
+        if (k === 'blackout') {
+          this.isBlackoutNight = !this.isBlackoutNight;
+          this.lightPool.setGlobalBlackout(this.isBlackoutNight);
+          return true;
+        }
+        if (k === 'anca_balloons' || k === 'fa_i_poza_chioarei' || k === 'supply_drop' || k === 'postolache_surge') {
+          this.worldEvents.spawnEventNow(k as SpecialEventKind);
+          return true;
+        }
+        return false;
+      },
+      hud: (mode: HudModeId) => {
+        this.hudMode = mode;
+      },
+      stats,
+      perfSweep: async () => {
+        const spots: (LandmarkId | 'dn3')[] = [
+          'dn3',
+          'parc',
+          'licee',
+          'primarie',
+          'magazin',
+          'halta',
+          'pod',
+          'canton',
+          'politie',
+          'biserica',
+        ];
+        const points: QAPerfPoint[] = [];
+        const sampleFrames = (count: number) =>
+          new Promise<{ avg: number; min: number }>((resolve) => {
+            const dts: number[] = [];
+            let prev = performance.now();
+            let left = count;
+            const step = (now: number) => {
+              const dt = now - prev;
+              prev = now;
+              if (dt > 0 && dt < 500) dts.push(dt);
+              if (--left <= 0) {
+                const avgDt = dts.reduce((a, b) => a + b, 0) / Math.max(1, dts.length);
+                const maxDt = Math.max(...dts, avgDt);
+                resolve({ avg: Number((1000 / avgDt).toFixed(1)), min: Number((1000 / maxDt).toFixed(1)) });
+              } else {
+                requestAnimationFrame(step);
+              }
+            };
+            requestAnimationFrame(step);
+          });
+
+        for (const s of spots) {
+          tp(s);
+          await sampleFrames(6);
+          const res = await sampleFrames(28);
+          const st = stats();
+          points.push({
+            name: s,
+            fpsAvg: res.avg,
+            fpsMin: res.min,
+            drawCalls: st.drawCalls,
+            triangles: st.triangles,
+            memoryMB: st.memoryMB,
+          });
+        }
+        const overallAvgFps = Number(
+          (points.reduce((a, p) => a + p.fpsAvg, 0) / Math.max(1, points.length)).toFixed(1)
+        );
+        const overallMinFps = Math.min(...points.map((p) => p.fpsMin));
+        const maxDrawCalls = Math.max(...points.map((p) => p.drawCalls));
+        console.log('[QA perfSweep]', { overallAvgFps, overallMinFps, maxDrawCalls, points });
+        return { points, overallAvgFps, overallMinFps, maxDrawCalls };
+      },
+    };
   }
 
   private handleResize(): void {
