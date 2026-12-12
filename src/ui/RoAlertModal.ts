@@ -1,5 +1,6 @@
 import { RO } from '../config/Strings_RO';
 import type { EventBus } from '../core/EventBus';
+import { uiIcon } from './UiIcons';
 
 /**
  * Romanian RO-ALERT emergency interstitial modal on run start.
@@ -13,8 +14,8 @@ export class RoAlertModal {
     this.root.className = 'modal-backdrop hidden';
     this.root.innerHTML = `
       <div class="panel-card ro-alert-card">
-        <div style="color:#ff5252;font-weight:800;letter-spacing:0.12em;font-size:16px;margin-bottom:12px;">
-          ⚠ ${RO.RO_ALERT.HEADER}
+        <div style="color:#ff5252;font-weight:800;letter-spacing:0.12em;font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
+          ${uiIcon('alert', 18, '#ff5252')} ${RO.RO_ALERT.HEADER}
         </div>
         <p style="margin:0 0 22px;line-height:1.55;font-size:15px;color:#f4eaea;">
           ${RO.RO_ALERT.BODY}

@@ -1,6 +1,7 @@
 import { CONSTANTS } from '../config/Constants';
 import type { BranestiGIS } from '../gis/BranestiGIS';
 import type { SmartphoneRenderData } from './SmartphoneUI';
+import { uiIcon } from './UiIcons';
 
 /**
  * Full-Screen High-Clarity Interactive Cartographic Map of commune Branesti, Ilfov County ([M] key):
@@ -49,16 +50,16 @@ export class FullMapUI {
       <div class="panel-card fullmap-shell">
         <div class="fullmap-topbar">
           <div>
-            <div class="inv-title" style="font-size:18px;letter-spacing:0.14em;">HARTA TACTICA · COMUNA BRANESTI, JUD. ILFOV</div>
-            <div class="inv-sub">ROTITA = ZOOM · TRAGE = DEPLASARE · CLICK PE HARTA = PIN GPS PERSONAL</div>
+            <div class="inv-title" style="font-size:18px;letter-spacing:0.14em;">HARTĂ TACTICĂ · COMUNA BRĂNEȘTI, JUD. ILFOV</div>
+            <div class="inv-sub">ROTIȚĂ = ZOOM · TRAGE = DEPLASARE · CLICK PE HARTA = PIN GPS PERSONAL</div>
           </div>
           <div style="display:flex;gap:7px;align-items:center;">
             <button class="btn" data-fm-zout style="padding:5px 11px;">−</button>
             <span data-fm-zlabel style="font-family:var(--font-mono);font-size:11.5px;color:#e6c24c;min-width:44px;text-align:center;">1.2×</span>
             <button class="btn" data-fm-zin style="padding:5px 11px;">+</button>
-            <button class="btn" data-fm-center style="padding:5px 11px;">◎ Centreaza</button>
-            <button class="btn" data-fm-clearpin style="padding:5px 11px;">✕ Sterge Pin</button>
-            <button class="btn btn-primary" data-fm-close style="padding:5px 13px;">Inchide [M / Esc]</button>
+            <button class="btn" data-fm-center style="padding:5px 11px;">◎ Centrează</button>
+            <button class="btn" data-fm-clearpin style="padding:5px 11px;">✕ Șterge Pin</button>
+            <button class="btn btn-primary" data-fm-close style="padding:5px 13px;">Închide [M / Esc]</button>
           </div>
         </div>
 
@@ -66,7 +67,7 @@ export class FullMapUI {
           <div class="fullmap-canvas-wrap">
             <canvas class="fullmap-canvas" width="960" height="580"></canvas>
             <div class="fullmap-compass-badge">N ↑</div>
-            <div class="fullmap-scale-badge">SCARA REALA · 100 m</div>
+            <div class="fullmap-scale-badge">SCARĂ REALĂ · 100 m</div>
           </div>
           <div class="fullmap-sidebar" data-fm-side></div>
         </div>
@@ -356,13 +357,13 @@ export class FullMapUI {
     ctx.font = '800 22px Bahnschrift, "Segoe UI", sans-serif';
     ctx.fillStyle = 'rgba(130, 214, 158, 0.34)';
     const [fpX, fpY] = toPx(-280, 210);
-    ctx.fillText('PADUREA PUSTNICU', fpX, fpY);
+    ctx.fillText('PĂDUREA PUSTNICU', fpX, fpY);
     ctx.fillStyle = 'rgba(104, 214, 245, 0.44)';
     const [lpX, lpY] = toPx(-290, 290);
     ctx.fillText('LACUL PUSTNICU', lpX, lpY);
     ctx.fillStyle = 'rgba(255, 196, 118, 0.5)';
     const [dnX, dnY] = toPx(-60, 28);
-    ctx.fillText('BD. I. C. BRATIANU · DN3', dnX, dnY - 20);
+    ctx.fillText('BD. I. C. BRĂTIANU · DN3', dnX, dnY - 20);
     ctx.fillStyle = 'rgba(218, 228, 242, 0.28)';
     const [crX, crY] = toPx(40, 240);
     ctx.fillText('CARTIER HALTA CFR · LINIA 800', crX, crY);
@@ -374,9 +375,9 @@ export class FullMapUI {
       `<button class="btn ${this.layers[key] ? 'btn-primary' : ''}" data-fm-layer="${key}" style="padding:5px 8px;font-size:11px;border-left:3px solid ${color};text-align:left;">${this.layers[key] ? '✓' : '○'} ${label}</button>`;
 
     const quickLandmarks = [
-      { id: 'parc', label: 'Parcul Branesti' },
-      { id: 'primarie', label: 'Primaria Branesti' },
-      { id: 'politie', label: 'Postul de Politie' },
+      { id: 'parc', label: 'Parcul Brănești' },
+      { id: 'primarie', label: 'Primaria Brănești' },
+      { id: 'poliție', label: 'Postul de Poliție' },
       { id: 'magazin', label: 'Magazin Mixt' },
       { id: 'biserica', label: 'Biserica & Cimitir' },
       { id: 'halta', label: 'Halta CFR' },
@@ -386,7 +387,7 @@ export class FullMapUI {
 
     const pinInfo = this.customPin && data
       ? `Pin activ: ${Math.round(Math.hypot(this.customPin.x - data.playerX, this.customPin.z - data.playerZ))} m`
-      : 'Click pe harta ca sa pui un Pin GPS';
+      : 'Click pe harta ca să pui un Pin GPS';
 
     this.sideEl.innerHTML = `
       <div class="fm-sec-title">STRATURI HARTA</div>
@@ -397,16 +398,16 @@ export class FullMapUI {
         ${toggleBtn('manholes', 'Canalizare', '#c8d4e0')}
       </div>
 
-      <div class="fm-sec-title" style="margin-top:10px;">LEGENDA BRANESTI</div>
+      <div class="fm-sec-title" style="margin-top:10px;">LEGENDA BRĂNEȘTI</div>
       <div class="fm-legend-list">
-        <div><span style="color:#7dffb0;">▲</span> Tu (Pozitia ta live)</div>
-        <div><span style="color:#52ff9a;">⌂</span> <strong>ACASA (HOME)</strong> ${data?.homeCoords ? `· ${data.homeCoords.label.split('·')[0]}` : '· Nesetata'}</div>
+        <div><span style="color:#7dffb0;">▲</span> Tu (Poziția ta live)</div>
+        <div><span style="color:#52ff9a;">⌂</span> <strong>ACASĂ (HOME)</strong> ${data?.homeCoords ? `· ${data.homeCoords.label.split('·')[0]}` : '· Nesetata'}</div>
         <div><span style="color:#ffd43b;">⌂</span> Case Sigure (Pat &amp; Seif)</div>
-        <div><span style="color:#ffd43b;">★</span> Obiectiv Misiune Activa</div>
-        <div><span style="color:#4ce8ff;">●</span> Prieteni Branesti (9 NPC)</div>
-        <div><span style="color:#ff9b3d;">■</span> Masina IF 07 BRN</div>
-        <div><span style="color:#4c8bff;">●</span> Politia Romana ${data?.isWanted ? '<strong style="color:#ff5252;">(CAUTAT!)</strong>' : '(Aliat 112)'}</div>
-        <div><span style="color:#ff5fa2;">📍</span> ${pinInfo}</div>
+        <div><span style="color:#ffd43b;">★</span> Obiectiv Misiune Activă</div>
+        <div><span style="color:#4ce8ff;">●</span> Prieteni Brănești (9 NPC)</div>
+        <div><span style="color:#ff9b3d;">■</span> Mașina IF 07 BRN</div>
+        <div><span style="color:#4c8bff;">●</span> Poliția Română ${data?.isWanted ? '<strong style="color:#ff5252;">(CAUTAT!)</strong>' : '(Aliat 112)'}</div>
+        <div>${uiIcon('pin', 13, '#ff5fa2')} ${pinInfo}</div>
       </div>
 
       <div class="fm-sec-title" style="margin-top:10px;">FOCUS RAPID REPERE</div>
@@ -507,7 +508,7 @@ export class FullMapUI {
       ctx.fillStyle = '#52ff9a';
       ctx.font = '900 11px Bahnschrift, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('⌂ ACASA', hx, hy - 14);
+      ctx.fillText('⌂ ACASĂ', hx, hy - 14);
       ctx.textAlign = 'left';
     }
 
@@ -526,12 +527,12 @@ export class FullMapUI {
 
     // 4. Crisp non-overlapping Landmark Pills (custom per-landmark offsets so dense center stays crystal-clear)
     const lmMeta: Record<string, { text: string; dx: number; dy: number }> = {
-      parc: { text: 'PARCUL BRANESTI', dx: -18, dy: -26 },
+      parc: { text: 'PARCUL BRĂNEȘTI', dx: -18, dy: -26 },
       licee: { text: 'ZONA LICEELOR', dx: -44, dy: 24 },
       magazin: { text: 'MAGAZIN MIXT', dx: 48, dy: 20 },
-      primarie: { text: 'PRIMARIA BRANESTI', dx: -42, dy: -26 },
-      politie: { text: 'POSTUL DE POLITIE', dx: 46, dy: -26 },
-      halta: { text: 'HALTA BRANESTI-SAT CFR', dx: 0, dy: -22 },
+      primarie: { text: 'PRIMARIA BRĂNEȘTI', dx: -42, dy: -26 },
+      politie: { text: 'POSTUL DE POLIȚIE', dx: 46, dy: -26 },
+      halta: { text: 'HALTA BRĂNEȘTI-SAT CFR', dx: 0, dy: -22 },
       pod: { text: 'PODUL PUSTNICU', dx: 26, dy: -20 },
       canton: { text: 'CANTONUL SILVIC', dx: -24, dy: -22 },
       biserica: { text: 'BISERICA & CIMITIR', dx: 0, dy: -22 },

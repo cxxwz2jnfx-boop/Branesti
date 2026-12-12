@@ -5,6 +5,7 @@ import type { ActiveSpecialEventHud } from '../gameplay/WorldEventSystem';
 import { ITEM_DB, type ItemId } from '../items/ItemDatabase';
 import type { ActivePrompt } from '../player/InteractionSystem';
 import { getItemSvgIcon } from './ItemIcons';
+import { uiIcon } from './UiIcons';
 
 export interface ScreenWaypointMarker {
   xPct: number;
@@ -316,7 +317,7 @@ export class HUD {
     if (typeof s.lei === 'number') {
       this.leiPill.textContent = `${Math.max(0, Math.round(s.lei))} LEI`;
     }
-    this.flashPill.textContent = `⚡ ${Math.round(s.flashlightBattery)}%`;
+    this.flashPill.innerHTML = `${uiIcon('flashlight', 12, '#ffd43b')} ${Math.round(s.flashlightBattery)}%`;
     this.flashPill.classList.toggle('on', s.flashlightOn);
 
     // Active Buffs
@@ -355,10 +356,10 @@ export class HUD {
     // Blackout Night & Wanted Status Banners (ONLY shown when active)
     let bannersHtml = '';
     if (s.isBlackoutNight) {
-      bannersHtml += `<div class="hud-status-banner blackout">PANA DE CURENT · FARA SEMNAL 112</div>`;
+      bannersHtml += `<div class="hud-status-banner blackout">PANĂ DE CURENT · FĂRĂ SEMNAL 112</div>`;
     }
     if ((s.wantedDaysLeft ?? 0) > 0) {
-      bannersHtml += `<div class="hud-status-banner wanted">CAUTAT DE POLITIE · ${s.wantedDaysLeft} ${s.wantedDaysLeft === 1 ? 'ZI' : 'ZILE'}</div>`;
+      bannersHtml += `<div class="hud-status-banner wanted">CĂUTAT DE POLIȚIE · ${s.wantedDaysLeft} ${s.wantedDaysLeft === 1 ? 'ZI' : 'ZILE'}</div>`;
     }
     if (this.statusBannersEl.innerHTML !== bannersHtml) {
       this.statusBannersEl.innerHTML = bannersHtml;
@@ -397,11 +398,11 @@ export class HUD {
     } else if (activeSlotItem && s.itemCounts(activeSlotItem) > 0) {
       const def = ITEM_DB[activeSlotItem];
       const actionVerb = def.throwable
-        ? '[Click Stanga] Arunca'
+        ? '[Click Stânga] Aruncă'
         : activeSlotItem === 'baterie_aa'
-        ? '[Click Stanga] Incarca Lanterna/DSLR'
+        ? '[Click Stânga] Încarcă Lanterna/DSLR'
         : def.usable
-        ? '[Click Stanga] Foloseste'
+        ? '[Click Stânga] Folosește'
         : '';
       this.heldCaptionEl.classList.remove('hidden');
       this.heldCaptionEl.innerHTML = `<strong>${def.nameRo}</strong>${actionVerb ? ` <span class="hud-cap-hint">${actionVerb}</span>` : ''}`;
@@ -468,7 +469,7 @@ export class HUD {
           <span>${kmh} km/h</span>
           <span>Combustibil ${Math.round(s.carFuel)}%</span>
           <span>${status}</span>
-          <span>[L] Faruri ${s.carLightsOn ? 'ON' : 'OFF'} · [C] Cam · [E] Iesi</span>
+          <span>[L] Faruri ${s.carLightsOn ? 'ON' : 'OFF'} · [C] Cam · [E] Ieși</span>
         </div>
       `;
     } else {
@@ -495,7 +496,7 @@ export class HUD {
           ${choicesHtml}
           <div class="npc-dlg-foot">
             <span>${s.dialogue.choices ? 'Apasa [1] sau [2] pentru alegere' : s.dialogue.isLastLine ? '[E] Inchide' : '[E] Continua · [Esc] Inchide'}</span>
-            <button class="npc-dlg-close-btn" data-close-dlg="1">Inchide</button>
+            <button class="npc-dlg-close-btn" data-close-dlg="1">Închide</button>
           </div>
         `;
       }

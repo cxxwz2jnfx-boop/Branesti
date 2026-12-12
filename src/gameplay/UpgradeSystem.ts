@@ -23,32 +23,32 @@ const UPGRADE_COSTS = [0, 2, 3, 5, 7]; // Cost to upgrade FROM lv (1->2: 2, 2->3
 export const UPGRADE_DEFS: UpgradeDef[] = [
   {
     key: 'flashlight',
-    nameRo: 'Lanterna Tactica',
-    descRo: 'Creste raza fasciculului luminos si reduce consumul bateriilor AA pe timp de noapte.',
+    nameRo: 'Lanterna Tactică',
+    descRo: 'Crește raza fasciculului luminos și reduce consumul bateriilor AA pe timp de noapte.',
     statSummary: (lv) => `Raza +${(lv - 1) * 18}% · Consum -${Math.min(56, (lv - 1) * 14)}%`,
   },
   {
     key: 'pistol',
     nameRo: 'Pistol Carpati 9 mm',
-    descRo: 'Mareste daunele gloantelor 9 mm, mareste incarcatorul si stabilizeaza reculul.',
-    statSummary: (lv) => `Daune ${Math.round(32 * (1 + (lv - 1) * 0.22))} · Incarcator ${12 + (lv - 1) * 2} gl.`,
+    descRo: 'Mareste daunele gloantelor 9 mm, mareste incarcatorul și stabilizează reculul.',
+    statSummary: (lv) => `Daune ${Math.round(32 * (1 + (lv - 1) * 0.22))} · Încărcător ${12 + (lv - 1) * 2} gl.`,
   },
   {
     key: 'shotgun',
-    nameRo: 'Pusca cu Alica 12G',
-    descRo: 'Putere uriasa de aproape (6 alice), magazie extinsa si reincarcare rapida cu pompa.',
+    nameRo: 'Pușcă cu Alică 12G',
+    descRo: 'Putere uriașă de aproape (6 alice), magazie extinsă și reincarcare rapidă cu pompa.',
     statSummary: (lv) => `Daune ${Math.round(84 * (1 + (lv - 1) * 0.2))} · Tub ${6 + (lv - 1)} cart.`,
   },
   {
     key: 'ar',
-    nameRo: 'Pusca Automata AR',
-    descRo: 'Putere de foc crescuta, incarcator extins si cadenta rapida contra lui Oliver Varga Leonard.',
-    statSummary: (lv) => `Daune ${Math.round(28 * (1 + (lv - 1) * 0.2))} · Incarcator ${24 + (lv - 1) * 4} gl.`,
+    nameRo: 'Pușcă Automată AR',
+    descRo: 'Putere de foc crescută, încărcător extins și cadenta rapidă contra lui Oliver Varga Leonard.',
+    statSummary: (lv) => `Daune ${Math.round(28 * (1 + (lv - 1) * 0.2))} · Încărcător ${24 + (lv - 1) * 4} gl.`,
   },
   {
     key: 'backpack',
     nameRo: 'Rucsac Tactic Extins',
-    descRo: 'Adauga +3 sloturi suplimentare in rucsac per nivel (pana la 32 de sloturi de transport).',
+    descRo: 'Adaugă +3 sloturi suplimentare în rucsac per nivel (până la 32 de sloturi de transport).',
     statSummary: (lv) => `Capacitate: ${20 + (lv - 1) * 3} sloturi`,
   },
 ];

@@ -1,5 +1,6 @@
 import { CONSTANTS } from '../config/Constants';
 import { RO } from '../config/Strings_RO';
+import { uiIcon } from './UiIcons';
 
 export interface ViewfinderState {
   visible: boolean;
@@ -81,12 +82,12 @@ export class CameraViewfinderUI {
     const batGlyph = '▮'.repeat(Math.max(0, segs)) + '▯'.repeat(Math.max(0, 4 - segs));
     const flashText =
       s.flashCooldown <= 0.05
-        ? `⚡ ${RO.CAMERA.FLASH_READY}`
-        : `⚡ ${RO.CAMERA.FLASH_CHARGING} (${Math.ceil(s.flashCooldown)}s)`;
-    this.topRightEl.textContent = `${flashText}  |  BAT [${batGlyph}] ${Math.round(s.battery)}%`;
+        ? `${uiIcon('bolt', 13, '#ffd43b')} ${RO.CAMERA.FLASH_READY}`
+        : `${uiIcon('bolt', 13, '#94a3b8')} ${RO.CAMERA.FLASH_CHARGING} (${Math.ceil(s.flashCooldown)}s)`;
+    this.topRightEl.innerHTML = `${flashText} &nbsp;|&nbsp; BAT [${batGlyph}] ${Math.round(s.battery)}%`;
 
     this.afBoxEl.classList.toggle('locked', s.afLocked);
-    this.afTagEl.textContent = s.afLocked ? `${RO.CAMERA.AF_LOCKED}: ${s.lockedLabel}` : '';
+    this.afTagEl.textContent = s.afLocked ? `${RO.CAMERA.AF_LOCKED} · SUBIECT: ${s.lockedLabel}` : '';
 
     const zPct =
       ((s.zoomLevel - CONSTANTS.CAMERA_DSLR.MIN_ZOOM) /
@@ -97,8 +98,8 @@ export class CameraViewfinderUI {
 
     const iso = s.nightVision ? 6400 : 3200;
     this.telemetryEl.innerHTML = `
-      <span>${s.focalMm} mm • f/1.8 • 1/60 • ISO ${iso}</span>
-      <span>BRANESTI, IF • ${RO.HUD.DAY_PREFIX} ${s.day} • ${s.timeStr} • ${s.zoneName}</span>
+      <span>${s.focalMm} mm · f/1.8 · 1/60 · ISO ${iso}</span>
+      <span>BRĂNEȘTI, IF · ${RO.HUD.DAY_PREFIX} ${s.day} · ${s.timeStr} · ${s.zoneName}</span>
     `;
   }
 

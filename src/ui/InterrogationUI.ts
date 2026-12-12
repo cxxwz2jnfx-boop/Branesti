@@ -33,24 +33,24 @@ export class InterrogationUI {
     this.root.innerHTML = `
       <div class="panel-card" style="width:min(580px,92vw);padding:22px 24px;border-left:4px solid #3b82f6;">
         <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:0.12em;color:#60a5fa;margin-bottom:4px;">
-          POLITIA ROMANA · OPRIRE IN CORDON · RETINERI: ${ctx.strikes}/3
+          POLIȚIA ROMÂNĂ · OPRIRE IN CORDON · REȚINERI: ${ctx.strikes}/3
         </div>
         <h2 style="margin:0 0 8px 0;font-size:20px;color:#f1f5f9;">${ctx.officerName} te-a oprit!</h2>
         <p style="margin:0 0 16px 0;font-size:13.5px;line-height:1.5;color:#cbd5e1;">
-          "Stai pe loc! Esti in zona restrictionata sub cod de urmarire. Ce ai de declarat inainte sa te ducem la Postul de Politie?"
+          "Stai pe loc! Ești în zona restricționată sub cod de urmărire. Ce ai de declarat înainte să te ducem la Postul de Poliție?"
         </p>
         <div style="display:flex;flex-direction:column;gap:9px;">
           <button class="btn ${ctx.hasPermitOrHighTrust ? 'btn-primary' : ''}" data-int-choice="badge" ${ctx.hasPermitOrHighTrust ? '' : 'disabled style="opacity:0.45;"'}>
             [1] Prezinta Permisul Comisarului / Legitimatia de Presa ${ctx.hasPermitOrHighTrust ? '(Elibereaza imediat)' : '(Necesita Permis sau 30+ Incredere Politie)'}
           </button>
           <button class="btn" data-int-choice="bribe" ${canBribe ? '' : 'disabled style="opacity:0.45;"'}>
-            [2] Ofera Mita (${ctx.bribeCost} Lei) ${canBribe ? `· Ai ${ctx.lei} Lei` : `· Insuficient (${ctx.lei}/${ctx.bribeCost} Lei)`}
+            [2] Oferă Mita (${ctx.bribeCost} Lei) ${canBribe ? `· Ai ${ctx.lei} Lei` : `· Insuficient (${ctx.lei}/${ctx.bribeCost} Lei)`}
           </button>
           <button class="btn" data-int-choice="comply">
-            [3] Coopereaza (Retinere la Postul de Politie · +1 Retinere)
+            [3] Coopereaza (Retinere la Postul de Poliție · +1 Retinere)
           </button>
           <button class="btn" data-int-choice="flee" style="border-color:#ef4444;color:#fca5a5;">
-            [4] Impinge agentul si FUGI! (+Sprint Adrenalina · Alerta Maxima)
+            [4] Impinge agentul și FUGI! (+Sprint Adrenalina · Alerta Maximă)
           </button>
         </div>
       </div>

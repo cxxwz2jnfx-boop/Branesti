@@ -26,18 +26,18 @@ export interface HomeUpgradeDef {
 }
 
 export const HOME_BASE_UPGRADES: HomeUpgradeDef[] = [
-  { id: 'obloane_intarite', titleRo: 'Obloane Intarite', descRo: '+30% rezistenta la asediu in noptile critice.', leiCost: 110, partsCost: 2, category: 'aparare' },
-  { id: 'proiector_curte', titleRo: 'Proiector Curte', descRo: 'Ilumineaza intrarea si reduce scaderea Luciditatii langa casa.', leiCost: 130, partsCost: 2, category: 'aparare' },
-  { id: 'generator_baza', titleRo: 'Generator Propriu', descRo: 'Permite odihna si semnal GSM in baza chiar si in Pana de Curent.', leiCost: 180, partsCost: 3, category: 'utilitati' },
-  { id: 'plita_bucatarie', titleRo: 'Plita Bucatarie', descRo: 'Deblocheaza retetele de gatit (+20% eficienta hrana).', leiCost: 95, partsCost: 1, category: 'statii' },
-  { id: 'masa_medicala', titleRo: 'Masa Medicala', descRo: 'Deblocheaza crafting medical avansat (+25% vindecare).', leiCost: 120, partsCost: 2, category: 'statii' },
-  { id: 'banc_atelier', titleRo: 'Banc de Atelier', descRo: 'Deblocheaza munitie artizanala si kituri de reparatii.', leiCost: 140, partsCost: 2, category: 'statii' },
-  { id: 'amplificator_radio', titleRo: 'Amplificator Radio 104.7', descRo: 'Reduce la jumatate timpul de asteptare al apelurilor 112.', leiCost: 150, partsCost: 2, category: 'utilitati' },
-  { id: 'alarma_perimetru', titleRo: 'Alarma Perimetru', descRo: 'Avertizeaza sonor din timp cand incepe un Asediu de Noapte.', leiCost: 100, partsCost: 1, category: 'aparare' },
-  { id: 'sant_sare', titleRo: 'Sant de Sare Sfintita', descRo: 'Absoarbe 40% din daunele asediilor asupra Casei Sigure.', leiCost: 160, partsCost: 2, category: 'aparare' },
+  { id: 'obloane_intarite', titleRo: 'Obloane Intarite', descRo: '+30% rezistență la asediu in nopțile critice.', leiCost: 110, partsCost: 2, category: 'aparare' },
+  { id: 'proiector_curte', titleRo: 'Proiector Curte', descRo: 'Ilumineaza intrarea și reduce scăderea Luciditatii lângă casa.', leiCost: 130, partsCost: 2, category: 'aparare' },
+  { id: 'generator_baza', titleRo: 'Generator Propriu', descRo: 'Permite odihna și semnal GSM in baza chiar și in Pană de Curent.', leiCost: 180, partsCost: 3, category: 'utilitati' },
+  { id: 'plita_bucatarie', titleRo: 'Plita Bucătărie', descRo: 'Deblochează retetele de gatit (+20% eficiență hrana).', leiCost: 95, partsCost: 1, category: 'statii' },
+  { id: 'masa_medicala', titleRo: 'Masa Medicală', descRo: 'Deblochează crafting medical avansat (+25% vindecare).', leiCost: 120, partsCost: 2, category: 'statii' },
+  { id: 'banc_atelier', titleRo: 'Banc de Atelier', descRo: 'Deblochează muniție artizanala și kituri de reparatii.', leiCost: 140, partsCost: 2, category: 'statii' },
+  { id: 'amplificator_radio', titleRo: 'Amplificator Radio 104.7', descRo: 'Reduce la jumătate timpul de asteptare al apelurilor 112.', leiCost: 150, partsCost: 2, category: 'utilitati' },
+  { id: 'alarma_perimetru', titleRo: 'Alarma Perimetru', descRo: 'Avertizeaza sonor din timp când începe un Asediu de Noapte.', leiCost: 100, partsCost: 1, category: 'aparare' },
+  { id: 'sant_sare', titleRo: 'Șanț de Sare Sfințită', descRo: 'Absoarbe 40% din daunele asediilor asupra Casei Sigure.', leiCost: 160, partsCost: 2, category: 'aparare' },
   { id: 'dulap_extins', titleRo: 'Extindere Seif (+10 Sloturi)', descRo: 'Mareste capacitatea Seifului Personal de la 40 la 50 sloturi.', leiCost: 140, partsCost: 2, category: 'utilitati' },
-  { id: 'filtru_ploaie', titleRo: 'Filtru Apa de Ploaie', descRo: 'Ofera automat 1x Apa Minerala in fiecare dimineata la 06:00.', leiCost: 85, partsCost: 1, category: 'utilitati' },
-  { id: 'tunel_evadare', titleRo: 'Trapa de Evadare Canal', descRo: 'Deschide o iesire rapida spre canalizare in caz de asediu critic.', leiCost: 210, partsCost: 4, category: 'aparare' },
+  { id: 'filtru_ploaie', titleRo: 'Filtru Apa de Ploaie', descRo: 'Oferă automat 1x Apă Minerală in fiecare dimineață la 06:00.', leiCost: 85, partsCost: 1, category: 'utilitati' },
+  { id: 'tunel_evadare', titleRo: 'Trapa de Evadare Canal', descRo: 'Deschide o ieșire rapidă spre canalizare in caz de asediu critic.', leiCost: 210, partsCost: 4, category: 'aparare' },
 ];
 
 export interface SerializedHomeBase {
@@ -83,7 +83,7 @@ export class HomeBaseSystem {
     this.homeCoords = { x: exteriorX, z: exteriorZ };
     this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.55 });
     this.bus.emit('toast', {
-      text: `${labelRo} a fost setata ca ACASA (HOME)! Marcata cu verde pe Minimapa & GPS.`,
+      text: `${labelRo} a fost setata ca ACASĂ (HOME)! Marcată cu verde pe Minimapa & GPS.`,
       kind: 'success',
     });
   }
@@ -135,7 +135,7 @@ export class HomeBaseSystem {
     }
     this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.65 });
     this.bus.emit('toast', {
-      text: `Upgrade Baza ACASA instalat (${this.installedUpgrades.size}/12): ${def.titleRo}!`,
+      text: `Upgrade Baza ACASĂ instalat (${this.installedUpgrades.size}/12): ${def.titleRo}!`,
       kind: 'success',
     });
     return { ok: true, leiSpent: def.leiCost };
@@ -174,7 +174,7 @@ export class HomeBaseSystem {
       this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.45 });
       return true;
     }
-    this.bus.emit('toast', { text: `Seiful personal ACASA este plin (${this.maxVaultSlots}/${this.maxVaultSlots})!`, kind: 'warn' });
+    this.bus.emit('toast', { text: `Seiful personal ACASĂ este plin (${this.maxVaultSlots}/${this.maxVaultSlots})!`, kind: 'warn' });
     return false;
   }
 
@@ -189,7 +189,7 @@ export class HomeBaseSystem {
       this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.45 });
       return true;
     }
-    this.bus.emit('toast', { text: 'Rucsacul este plin! Elibereaza un slot sau upgradeaza Rucsacul.', kind: 'warn' });
+    this.bus.emit('toast', { text: 'Rucsacul este plin! Eliberează un slot sau upgradeaza Rucsacul.', kind: 'warn' });
     return false;
   }
 

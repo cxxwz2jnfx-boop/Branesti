@@ -1,6 +1,8 @@
 :root {
-  --font-main: 'Bahnschrift', 'Segoe UI', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+  --font-main: 'Barlow Condensed', 'Bahnschrift', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+  --hud-scale: 1;
+  --hud-opacity: 1;
   --bg-dark: #080a0f;
   --panel-bg: rgba(12, 16, 24, 0.92);
   --panel-border: rgba(180, 198, 220, 0.2);

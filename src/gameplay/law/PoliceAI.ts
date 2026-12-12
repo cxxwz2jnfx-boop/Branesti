@@ -192,7 +192,7 @@ export class PoliceAI {
     this.alert.setAlert(85);
     this.bus.emit('sfxTrigger', { id: 'armory_alarm', volume: 0.9 });
     this.bus.emit('toast', {
-      text: `⚠ ESTI CAUTAT DE POLITIE (${days} ZILE)! Ai furat din Rastelul Postului — Politia si Mascatii te vaneaza!`,
+      text: `[ALERTĂ] EȘTI CĂUTAT DE POLIȚIE (${days} ZILE)! Ai furat din Rastelul Postului — Poliția și Mascații te vânează!`,
       kind: 'danger',
     });
     this.bus.emit('subtitle', {

@@ -31,8 +31,8 @@ const EPILOGUES: Record<EndOutcome, EpilogueSpec> = {
     isVictory: false,
     slides: [
       RO.ENDINGS.DEATH_SUB,
-      'Camera ta DSLR a ramas cazuta pe asfaltul umed din Branesti. Eclipsa continua nestingherita.',
-      'Poti relua aventura sau schimba tactica in jurul caselor sigure si al patrulelor 112.',
+      'Camera ta DSLR a rămas cazuta pe asfaltul umed din Brănești. Eclipsă continuă nestingherita.',
+      'Poți relua aventura sau schimba tactică în jurul caselor sigure și al patrulelor 112.',
     ],
   },
   arrest: {
@@ -41,8 +41,8 @@ const EPILOGUES: Record<EndOutcome, EpilogueSpec> = {
     isVictory: false,
     slides: [
       RO.ENDINGS.ARREST_SUB,
-      'Echipajul de interventie ti-a confiscat cardul SD si te-a transferat in afara perimetrului Ilfov.',
-      'Dosarul Pustnicu ramane neterminat in arhivele inchise ale cordonului.',
+      'Echipajul de interventie ți-a confiscat cardul SD și te-a transferat în afară perimetrului Ilfov.',
+      'Dosarul Pustnicu rămâne neterminat in arhivele închise ale cordonului.',
     ],
   },
   ending_truth: {
@@ -51,8 +51,8 @@ const EPILOGUES: Record<EndOutcome, EpilogueSpec> = {
     isVictory: true,
     slides: [
       'Ai trecut dincolo de barajele DN3 cu toate cele 7 probe din Dosarul Pustnicu intacte pe cardul SD.',
-      'La 48 de ore dupa publicarea fotografiilor DSLR, carantina ilegala de la Branesti ajunge pe prima pagina in toata tara.',
-      'Coroana eclipsei incepe sa se crape deasupra Lacului Pustnicu — dar adevarata supravietuire poate continua oricat alegi tu.',
+      'La 48 de ore după publicarea fotografiilor DSLR, carantina ilegala de la Brănești ajunge pe prima pagina in toată tara.',
+      'Coroana eclipsei începe să se crape deasupra Lacului Pustnicu — dar adevărată supraviețuire poate continuă oricat alegi tu.',
     ],
   },
   ending_blind: {
@@ -60,39 +60,39 @@ const EPILOGUES: Record<EndOutcome, EpilogueSpec> = {
     color: '#ff9b3d',
     isVictory: true,
     slides: [
-      'Ai reusit sa evadezi din zona rosie Branesti inainte ca Totalitatea sa te inghita.',
-      'Fara toate cele 7 probe din Dosarul Pustnicu, autoritatile neaga totul si mentin cordonul inchis in spatele tau.',
-      'Poti ramane in Branesti in Mod Infinit pentru a strange restul probelor si a debloca Finalul Adevarului.',
+      'Ai reusit să evadezi din zona roșie Brănești înainte ca Totalitatea să te inghita.',
+      'Fără toate cele 7 probe din Dosarul Pustnicu, autoritatile neaga totul și mentin cordonul închis în spatele tau.',
+      'Poți rămâne în Brăneșți in Mod Infinit pentru a strange restul probelor și a debloca Finalul Adevărului.',
     ],
   },
   ending_police: {
-    title: 'FINAL: EVACUARE OFICIALA CU POLITIA ROMANA',
+    title: 'FINAL: EVACUARE OFICIALĂ CU POLIȚIA ROMÂNĂ',
     color: '#4d94ff',
     isVictory: true,
     slides: [
-      'Comisar-Sef Mihai Postolache, impreuna cu agentii Alexandru Gogoasa si Pitea Ariana, au deschis cordonul de pe DN3 cu un convoi blindat.',
-      'Datorita increderii tale in Politie si probelor predate din Dosarul Pustnicu, civilii din centrul Branestiului au fost scosi in siguranta.',
-      'Ai primit legitimatie permanenta de acces in zona rosie — poti ramane sa investighezi fenomenul pe termen nelimitat.',
+      'Comisar-Șef Mihai Postolache, împreună cu agenții Alexandru Gogoașă și Pitea Ariana, au deschis cordonul de pe DN3 cu un convoi blindat.',
+      'Datorita increderii tale in Poliție și probelor predate din Dosarul Pustnicu, civilii din centrul Brăneștiului au fost scosi în siguranță.',
+      'Ai primit legitimație permanentă de acces în zona roșie — poți rămâne să investighezi fenomenul pe termen nelimitat.',
     ],
   },
   ending_ritual: {
-    title: 'FINAL: CURATAREA PADURII PUSTNICU',
+    title: 'FINAL: CURATAREA PĂDURII PUSTNICU',
     color: '#6ad49a',
     isVictory: true,
     slides: [
-      'Alaturi de preotul Anton Teodor, clopotele Bisericii Branesti au batut neincetat pana cand ceata lui Oliver Varga Leonard s-a destramat.',
-      'Fumul de tamaie si cercurile de sare de pe podul Lacului Pustnicu au impins spiritele inapoi in adancuri.',
-      'Stalpii de iluminat s-au reaprins definitiv pe DN3, iar tu ramai paznicul comunei daca alegi sa continui aventura.',
+      'Alaturi de preotul Anton Teodor, clopotele Bisericii Brănești au bătut neincetat până când ceata lui Oliver Varga Leonard s-a destramat.',
+      'Fumul de tămâie și cercurile de sare de pe podul Lacului Pustnicu au impins spiritele înapoi in adâncuri.',
+      'Stâlpii de iluminat s-au reaprins definitiv pe DN3, iar tu rămâi paznicul comunei dacă alegi să continui aventura.',
     ],
   },
   ending_friends: {
-    title: 'FINAL: EVADAREA GRUPULUI CU TANASESCU DAVID',
+    title: 'FINAL: EVADAREA GRUPULUI CU TĂNĂSESCU DAVID',
     color: '#f5c842',
     isVictory: true,
     slides: [
-      'Tanasescu David, Neagu Andrei, Abujohar Victor, Mircea Cimpoeas si prietenii din Branesti s-au regrupat la semnalul de pe 104.7 FM.',
-      'Impreuna cu Manceriu Alex si Connect-R de la Halta Branesti-Sat, ati spart blocajul noptii si ati scos intregul grup din carantina.',
-      'Legatura ramane deschisa pe 104.7 FM — poti continua sa supravietuiesti in Branesti si sa-ti extinzi baza cat doresti.',
+      'Tănăsescu David, Neagu Andrei, Abujohar Victor, Mircea Cimpoeaș și prietenii din Brănești s-au regrupat la semnalul de pe 104.7 FM.',
+      'Împreună cu Manceriu Alex și Connect-R de la Halta Brănești-Sat, ati spart blocajul nopții și ati scos întregul grup din carantina.',
+      'Legătură rămâne deschisă pe 104.7 FM — poți continuă să supraviețuiești în Brăneșți și să-ți extinzi baza cât doresti.',
     ],
   },
 };
@@ -128,11 +128,11 @@ export class EndScreens {
         <h2 class="end-screen-title" data-end-title></h2>
         <p data-end-sub style="margin:6px 0 12px 0;font-size:15.5px;line-height:1.6;color:#e2ebf5;min-height:74px;"></p>
         <div style="display:flex;justify-content:center;margin-bottom:10px;">
-          <button class="btn" data-end-next-slide style="font-size:12px;padding:5px 12px;">Urmatorul cadru epilog →</button>
+          <button class="btn" data-end-next-slide style="font-size:12px;padding:5px 12px;">Următorul cadru epilog →</button>
         </div>
         <div data-end-stats style="padding:14px;border-radius:6px;background:rgba(10,14,22,0.75);border:1px solid var(--panel-border);text-align:left;font-size:14px;display:flex;flex-direction:column;gap:6px;"></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px;">
-          <button class="btn btn-primary hidden" data-end-continue style="background:#1c7c54;border-color:#52ff9a;">Continua sa supravietuiesti (Mod Infinit)</button>
+          <button class="btn btn-primary hidden" data-end-continue style="background:#1c7c54;border-color:#52ff9a;">Continuă să supraviețuiești (Mod Infinit)</button>
           <button class="btn btn-primary" data-end-retry>${RO.ENDINGS.RETRY}</button>
           <button class="btn" data-end-menu>${RO.ENDINGS.MAIN_MENU}</button>
         </div>

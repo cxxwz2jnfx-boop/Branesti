@@ -147,12 +147,12 @@ export class CharacterCreatorUI {
       <div class="panel-card cc-shell">
         <div class="inv-header" style="margin-bottom:8px;padding-bottom:8px;">
           <div>
-            <div class="inv-title">CREARE PERSONAJ PRINCIPAL · BRANESTI</div>
-            <div class="inv-sub">ACELASI PERSONAJ PE TOATE LUMILE · REALIZARI DEBLOCATE: ${unlockedCount}/${totalAch}</div>
+            <div class="inv-title">CREARE PERSONAJ PRINCIPAL · BRĂNEȘTI</div>
+            <div class="inv-sub">ACELASI PERSONAJ PE TOATE LUMILE · REALIZĂRI DEBLOCATE: ${unlockedCount}/${totalAch}</div>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn ${this.activeTab === 'customize' ? 'btn-primary' : ''}" data-cc-tab="customize">Personalizare 3D</button>
-            <button class="btn ${this.activeTab === 'achievements' ? 'btn-primary' : ''}" data-cc-tab="achievements">Realizari (${unlockedCount}/${totalAch})</button>
+            <button class="btn ${this.activeTab === 'achievements' ? 'btn-primary' : ''}" data-cc-tab="achievements">Realizări (${unlockedCount}/${totalAch})</button>
             ${this.activeTab === 'customize' ? `<button class="btn" data-cc-random>Aleatoriu</button>` : ''}
             ${this.allowCancel ? `<button class="btn" data-cc-cancel>Inapoi</button>` : ''}
           </div>

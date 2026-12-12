@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const DIACRITIC_REGEX = /[\u0102\u0103\u00C2\u00E2\u00CE\u00EE\u0218\u0219\u021A\u021B\u015E\u015F\u0162\u0163]/g;
+// Strictly forbid cedilla s/t (U+015E, U+015F, U+0162, U+0163); only comma-below U+0218/0219/021A/021B are valid Romanian!
+const CEDILLA_REGEX = /[\u015E\u015F\u0162\u0163]/g;
+const PROPER_DIACRITIC_REGEX = /[\u0102\u0103\u00C2\u00E2\u00CE\u00EE\u0218\u0219\u021A\u021B]/g;
+const EMOJI_REGEX = /[\u{1F300}-\u{1FAFF}\u26A1\u26A0\u2699]/gu;
 
 // Obvious English UI phrases that should never leak into Romanian string values
 const FORBIDDEN_ENGLISH_PHRASES = [
@@ -21,6 +24,15 @@ const FORBIDDEN_ENGLISH_PHRASES = [
   /\bYou Died\b/i,
   /\bClick to continue\b/i,
   /\bLoading\.\.\./,
+];
+
+const REQUIRED_RO_TERMS = [
+  'Brănești',
+  'Supraviețuire',
+  'Setări',
+  'Poliție',
+  'Sănătate',
+  'Zile Supraviețuite',
 ];
 
 const SCAN_DIRS = ['src', 'electron'];
@@ -47,22 +59,32 @@ const files = [
 ];
 
 const errors = [];
+let totalProperDiacritics = 0;
 
 for (const file of files) {
-  const rel = path.relative(ROOT, file);
+  const rel = path.relative(ROOT, file).replace(/\\/g, '/');
   const content = fs.readFileSync(file, 'utf8');
   const lines = content.split(/\r?\n/);
 
+  const properMatches = content.match(PROPER_DIACRITIC_REGEX);
+  if (properMatches) totalProperDiacritics += properMatches.length;
+
   lines.forEach((line, idx) => {
-    const found = line.match(DIACRITIC_REGEX);
-    if (found) {
+    const cedillas = line.match(CEDILLA_REGEX);
+    if (cedillas) {
       errors.push(
-        `${rel}:${idx + 1} - Found diacritic character(s) (${found.join(', ')}). Use plain ASCII Romanian without diacritics.`
+        `${rel}:${idx + 1} — Found forbidden cedilla character(s) (${cedillas.join(', ')}). Use comma-below ș/ț (U+0219/U+021B).`
       );
+    }
+    if (rel.startsWith('src/') && rel.endsWith('.ts')) {
+      const emojis = line.match(EMOJI_REGEX);
+      if (emojis) {
+        errors.push(`${rel}:${idx + 1} — Found UI emoji (${emojis.join(' ')}). Use UiIcons SVG instead.`);
+      }
     }
   });
 
-  if (rel.replace(/\\/g, '/') === 'src/config/Strings_RO.ts' || rel === 'index.html') {
+  if (rel === 'src/config/Strings_RO.ts' || rel === 'index.html') {
     lines.forEach((line, idx) => {
       const trimmed = line.trim();
       if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
@@ -75,9 +97,25 @@ for (const file of files) {
   }
 }
 
+const stringsRoPath = path.join(ROOT, 'src/config/Strings_RO.ts');
+if (fs.existsSync(stringsRoPath)) {
+  const roContent = fs.readFileSync(stringsRoPath, 'utf8');
+  for (const term of REQUIRED_RO_TERMS) {
+    if (!roContent.includes(term)) {
+      errors.push(`src/config/Strings_RO.ts — Missing required Romanian diacritic term: "${term}"`);
+    }
+  }
+}
+
+if (totalProperDiacritics < 200) {
+  errors.push(`Expected rich Romanian diacritics across UI, found only ${totalProperDiacritics} occurrences.`);
+}
+
 if (errors.length > 0) {
   console.error('check-strings FAILED:\n' + errors.map((e) => '  - ' + e).join('\n'));
   process.exit(1);
 }
 
-console.log(`check-strings OK (${files.length} files verified, 0 diacritic chars, 0 English UI leaks).`);
+console.log(
+  `check-strings OK (${files.length} files verified, ${totalProperDiacritics} proper comma-below diacritics, 0 cedillas, 0 UI emojis, 0 English leaks).`
+);

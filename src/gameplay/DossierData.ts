@@ -24,9 +24,9 @@ export const DOSSIER_CLUES: ClueDefinition[] = [
     hintRo: RO.CLUES.clue_1.hint,
     summaryRo: RO.CLUES.clue_1.summary,
     steps: [
-      'Vorbeste cu Tanasescu David in Parcul Branesti despre blocada de pe DN3.',
-      'Localizeaza avizierul iluminat din fata Primariei Branesti.',
-      'Recupereaza ordinul oficial si inregistreaza-l in Dosarul Pustnicu.',
+      'Vorbește cu Tănăsescu David in Parcul Brănești despre blocada de pe DN3.',
+      'Localizeaza avizierul iluminat din fata Primăriei Brănești.',
+      'Recuperează ordinul oficial și inregistreaza-l in Dosarul Pustnicu.',
     ],
   },
   {
@@ -39,8 +39,8 @@ export const DOSSIER_CLUES: ClueDefinition[] = [
     summaryRo: RO.CLUES.clue_2.summary,
     steps: [
       'Afla de la Neagu Andrei unde a fost ascuns DVR-ul magazinului.',
-      'Intra in Magazinul Mixt de pe DN3 si verifica camera din spate.',
-      'Recupereaza caseta DVR care confirma ora exacta a blocarii eclipsei.',
+      'Intra in Magazinul Mixt de pe DN3 și verifică camera din spate.',
+      'Recuperează caseta DVR care confirmă ora exacta a blocarii eclipsei.',
     ],
   },
   {
@@ -52,8 +52,8 @@ export const DOSSIER_CLUES: ClueDefinition[] = [
     hintRo: RO.CLUES.clue_3.hint,
     summaryRo: RO.CLUES.clue_3.summary,
     steps: [
-      'Intalneste-l pe Gherman David langa campusul Colegiului Silvic.',
-      'Cerceteaza arhivele liceului si hartile topografice ale comunei.',
+      'Întâlnește-l pe Gherman David lângă campusul Colegiului Silvic.',
+      'Cerceteaza arhivele liceului și hartile topografice ale comunei.',
       'Extrage fisa anomaliei electromagnetice din 1978.',
     ],
   },
@@ -66,9 +66,9 @@ export const DOSSIER_CLUES: ClueDefinition[] = [
     hintRo: RO.CLUES.clue_4.hint,
     summaryRo: RO.CLUES.clue_4.summary,
     steps: [
-      'Vorbeste cu padurarul Chirea Radu la capatul Podului Pustnicu.',
+      'Vorbește cu pădurarul Chirea Radu la capătul Podului Pustnicu.',
       'Scaneaza malul lacului in modul IR [N] al camerei DSLR.',
-      'Documenteaza aparitia spiritelor de pe lac pentru Dosarul Pustnicu.',
+      'Documentează aparitia spiritelor de pe lac pentru Dosarul Pustnicu.',
     ],
   },
   {
@@ -80,9 +80,9 @@ export const DOSSIER_CLUES: ClueDefinition[] = [
     hintRo: RO.CLUES.clue_5.hint,
     summaryRo: RO.CLUES.clue_5.summary,
     steps: [
-      'Discuta cu Manceriu Alex pe peronul Haltei Branesti-Sat.',
-      'Verifica registrul de trafic CFR de langa bariera si orarul luminos.',
-      'Noteaza orarul trenului de la 03:17 si disparitia mecanicilor.',
+      'Discuta cu Manceriu Alex pe peronul Haltei Brănești-Sat.',
+      'Verifică registrul de trafic CFR de lângă bariera și orarul luminos.',
+      'Notează orarul trenului de la 03:17 și disparitia mecanicilor.',
     ],
   },
   {
@@ -94,9 +94,9 @@ export const DOSSIER_CLUES: ClueDefinition[] = [
     hintRo: RO.CLUES.clue_6.hint,
     summaryRo: RO.CLUES.clue_6.summary,
     steps: [
-      'Patrunde in Padurea Pustnicu spre Cantonul Silvic.',
-      'Inspecteaza foisorul de supraveghere si cabana forestiera.',
-      'Recupereaza dosarul disparitiilor legate de Oliver Varga Leonard.',
+      'Patrunde in Pădurea Pustnicu spre Cantonul Silvic.',
+      'Inspecteaza foisorul de supraveghere și cabana forestiera.',
+      'Recuperează dosarul disparitiilor legate de Oliver Varga Leonard.',
     ],
   },
   {
@@ -109,8 +109,8 @@ export const DOSSIER_CLUES: ClueDefinition[] = [
     summaryRo: RO.CLUES.clue_7.summary,
     steps: [
       'Afla traseul gurilor de canal de la Anton Teodor sau Abujohar Victor.',
-      'Coboara in reteaua de canalizare si fotografiaza marcajele subterane.',
-      'Finalizeaza harta completa a iesirii de evacuare spre lac.',
+      'Coboară in rețeaua de canalizare și fotografiază marcajele subterane.',
+      'Finalizează harta completă a iesirii de evacuare spre lac.',
     ],
     revealsManholes: true,
   },

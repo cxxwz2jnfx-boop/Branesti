@@ -43,7 +43,7 @@ export class MinimapHUD {
   ) {
     this.root = document.createElement('div');
     this.root.className = 'minimap-wrap hidden';
-    this.root.title = 'Apasa [M] pentru Harta Mare';
+    this.root.title = 'Apasă [M] pentru Harta Mare';
     this.root.innerHTML = `
       <canvas class="minimap-canvas" width="192" height="192"></canvas>
       <div class="minimap-footer">[M] HARTA</div>
@@ -287,7 +287,7 @@ export class MinimapHUD {
       licee: 'LICEU',
       magazin: 'MAGAZIN',
       primarie: 'PRIMARIE',
-      politie: 'POLITIE',
+      politie: 'POLIȚIE',
       halta: 'GARA CFR',
       pod: 'POD',
       canton: 'CANTON',

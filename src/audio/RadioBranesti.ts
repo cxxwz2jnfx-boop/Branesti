@@ -46,7 +46,7 @@ export class RadioBranesti {
     if (next > 0) {
       this.bus.emit('sfxTrigger', { id: 'radio_click', volume: 0.6 });
       this.bus.emit('subtitle', {
-        text: `📻 ${info.freq} — ${info.nameRo}${next === 3 ? ` (Ziua ${day} · Nivel Cordon CL${cordonLevel})` : ''}`,
+        text: `[RADIO] ${info.freq} — ${info.nameRo}${next === 3 ? ` (Ziua ${day} · Nivel Cordon CL${cordonLevel})` : ''}`,
         duration: 4.0,
       });
     }
@@ -183,22 +183,22 @@ export class RadioBranesti {
   private emitStationBulletin(st: RadioStationId, day: number, cordonLevel: number): void {
     if (st === 1) {
       const lines = [
-        '📻 104.7 FM (Tanasescu David): "Daca auziti frecventa asta, ramaneti langa stalpii cu lumina si nu intrati in Pustnicu fara sare!"',
-        '📻 104.7 FM (Radio Branesti): "Magazinul lui Mircea inca schimba provizii la marginea parcului. Feriti-va de ceata de pe Lacul Pustnicu."',
-        '📻 104.7 FM (Abujohar Victor): "Semnalul retelei e instabil in Totalitate — verificati bateriile AA inainte de ora 22:00."',
+        '[RADIO] 104.7 FM (Tănăsescu David): "Dacă auziți frecvența asta, rămâneți lângă stâlpii cu lumină și nu intrați în Pustnicu fără sare!"',
+        '[RADIO] 104.7 FM (Radio Brănești): "Magazinul lui Mircea încă schimbă provizii la marginea parcului. Feriți-vă de ceața de pe Lacul Pustnicu."',
+        '[RADIO] 104.7 FM (Abujohar Victor): "Semnalul rețelei e instabil în Totalitate — verificați bateriile AA înainte de ora 22:00."',
       ];
       this.bus.emit('subtitle', { text: lines[(day + this.beatStep) % lines.length], duration: 5.5 });
     } else if (st === 2) {
       const lines = [
-        '📻 98.2 FM Nocturn: "...transmisiune pe unde scurte din Cantonul Silvic... ecliptica ramane blocata deasupra comunei..."',
-        '📻 98.2 FM Nocturn: "...daca auzi clopotele bisericii batand singure, nu te uita in oglinda retrovizoare..."',
+        '[RADIO] 98.2 FM Nocturn: "...transmisiune pe unde scurte din Cantonul Silvic... ecliptica rămâne blocată deasupra comunei..."',
+        '[RADIO] 98.2 FM Nocturn: "...dacă auzi clopotele bisericii bătând singure, nu te uita în oglinda retrovizoare..."',
       ];
       this.bus.emit('subtitle', { text: lines[(day + this.beatStep) % lines.length], duration: 5.0 });
     } else if (st === 3) {
       const msg =
         cordonLevel >= 3
-          ? `📻 107.9 FM CORDON MAI: "ATENTIE! Ziua ${day} · Nivel Cordon CL${cordonLevel}. Echipajele SAS si Jandarmeria patruleaza DN3. Evitati zona padurii."`
-          : `📻 107.9 FM CORDON MAI: "Buletin oficial Ziua ${day} · Nivel Cordon CL${cordonLevel}. Carantina judeteana Ilfov ramane activa. Schimbul de dimineata la 06:30."`;
+          ? `[RADIO] 107.9 FM CORDON MAI: "ATENȚIE! Ziua ${day} · Nivel Cordon CL${cordonLevel}. Echipajele SAS și Jandarmeria patrulează DN3. Evitați zona pădurii."`
+          : `[RADIO] 107.9 FM CORDON MAI: "Buletin oficial Ziua ${day} · Nivel Cordon CL${cordonLevel}. Carantina județeană Ilfov rămâne activă. Schimbul de dimineață la 06:30."`;
       this.bus.emit('subtitle', { text: msg, duration: 6.0 });
     }
   }

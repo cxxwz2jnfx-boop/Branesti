@@ -40,8 +40,8 @@ export class PauseMenu {
         <button class="btn" data-p-menu>${RO.PAUSE.SAVE_AND_MENU}</button>
         ${isDesktop ? `<button class="btn btn-danger" data-p-quit>${RO.PAUSE.QUIT_DESKTOP}</button>` : ''}
         <div style="margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-family:var(--font-mono);font-size:10.5px;color:#8fa2ba;text-align:center;line-height:1.6;">
-          [1-9 / Rotita] Slot · [Click St] Foloseste/Trage · [F] Lanterna<br>
-          [I] Rucsac · [M] Harta · [T] Telefon 112 · [B] DSLR · [R] Incarca
+          [1-9 / Rotiță] Slot · [Click St] Folosește/Trage · [F] Lanterna<br>
+          [I] Rucsac · [M] Harta · [T] Telefon 112 · [B] DSLR · [R] Încarcă
         </div>
       </div>
     `;

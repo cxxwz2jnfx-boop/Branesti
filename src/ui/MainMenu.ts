@@ -64,8 +64,8 @@ export class MainMenu {
       <div class="main-menu-layout">
         <div class="main-menu-col">
           <div class="menu-location-tag">${RO.APP_KICKER}</div>
-          <h1 class="menu-title">BRANESTI</h1>
-          <div class="menu-title-subline">ZILE SUPRAVIETUITE</div>
+          <h1 class="menu-title">BRĂNEȘTI</h1>
+          <div class="menu-title-subline">ZILE SUPRAVIEȚUITE</div>
           <div class="menu-title-rule"></div>
           <div class="menu-subtitle">${RO.APP_SUBTITLE}</div>
 
@@ -81,7 +81,7 @@ export class MainMenu {
             </button>
             <button class="menu-rail-item" data-btn-character data-cam-view="police">
               <span class="menu-rail-bar"></span>
-              <span data-char-label>Personaj &amp; Realizari</span>
+              <span data-char-label>Personaj &amp; Realizări</span>
             </button>
             <button class="menu-rail-item" data-btn-settings data-cam-view="logan">
               <span class="menu-rail-bar"></span>
@@ -128,10 +128,10 @@ export class MainMenu {
             <span class="menu-cam-label">CAMERA LIVE</span>
             <button class="menu-cam-btn active" data-view="logan">Dacia Logan</button>
             <button class="menu-cam-btn" data-view="park">Parc</button>
-            <button class="menu-cam-btn" data-view="police">Politie</button>
+            <button class="menu-cam-btn" data-view="police">Poliție</button>
             <button class="menu-cam-btn" data-view="lake">Lacul Pustnicu</button>
           </div>
-          <div class="menu-coords">44.4636° N · 26.3348° E · COMUNA BRANESTI, ILFOV</div>
+          <div class="menu-coords">44.4636° N · 26.3348° E · COMUNA BRĂNEȘTI, ILFOV</div>
         </div>
       </div>
     `;
@@ -226,12 +226,12 @@ export class MainMenu {
     const charName = cleanAscii(this.cb.getCharacterName());
     const charLbl = this.root.querySelector('[data-char-label]');
     if (charLbl) {
-      charLbl.textContent = `Personaj & Realizari (${ach.unlocked}/${ach.total})`;
+      charLbl.textContent = `Personaj & Realizări (${ach.unlocked}/${ach.total})`;
     }
     this.stampEl.innerHTML = `
-      <span class="stamp-kicker">SUPRAVIETUITOR ACTIV</span>
+      <span class="stamp-kicker">SUPRAVIEȚUITOR ACTIV</span>
       <span class="stamp-name">${charName}</span>
-      <span class="stamp-meta">Realizari deblocate: ${ach.unlocked} / ${ach.total}</span>
+      <span class="stamp-meta">Realizări deblocate: ${ach.unlocked} / ${ach.total}</span>
     `;
 
     const slots = this.cb.getSaveSlots();

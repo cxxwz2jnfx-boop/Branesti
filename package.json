@@ -18,6 +18,8 @@
     "build:desktop": "vite build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis dir"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "postprocessing": "6.36.6",
     "three": "0.170.0"
   },

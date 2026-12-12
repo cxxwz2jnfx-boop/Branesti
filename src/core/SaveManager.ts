@@ -103,7 +103,7 @@ export class SaveManager {
         exists: true,
         day: s.clock.day,
         timeStr,
-        zoneName: s.zoneName || 'Branesti, Ilfov',
+        zoneName: s.zoneName || 'Brănești, Ilfov',
         cluesCount: s.dossier?.clues?.length ?? 0,
         savedAt: s.savedAt,
       };

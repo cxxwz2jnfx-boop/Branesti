@@ -112,7 +112,7 @@ export class VaultUI {
         }
         const def = ITEM_DB[s.itemId];
         return `
-          <div class="inv-slot filled" data-wd-idx="${idx}" style="min-height:58px;cursor:pointer;border-left:2px solid #52ff9a;" title="Click pentru a lua in Rucsac">
+          <div class="inv-slot filled" data-wd-idx="${idx}" style="min-height:58px;cursor:pointer;border-left:2px solid #52ff9a;" title="Click pentru a lua în Rucsac">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               ${getItemSvgIcon(s.itemId, def.meshColor, 22)}
               <span class="inv-qty">×${s.count}</span>
@@ -127,7 +127,7 @@ export class VaultUI {
         <div class="inv-header">
           <div>
             <div class="inv-title">${isTrunk ? 'PORTBAGAJ · ' : 'SEIF PERSONAL ACASA · '}${this.currentCellTitle.toUpperCase()}</div>
-            <div class="inv-sub">CLICK PE ORICE OBIECT PENTRU TRANSFER INSTANT INTRE RUCSAC SI ${isTrunk ? `PORTBAGAJ (${maxTarget} SLOTURI)` : 'SEIF (40 SLOTURI SIGURE)'}</div>
+            <div class="inv-sub">CLICK PE ORICE OBIECT PENTRU TRANSFER INSTANT ÎNTRE RUCSAC SI ${isTrunk ? `PORTBAGAJ (${maxTarget} SLOTURI)` : 'SEIF (40 SLOTURI SIGURE)'}</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             ${
@@ -142,7 +142,7 @@ export class VaultUI {
                     : `<button class="btn btn-primary" data-set-home>Seteaza ACASA</button>`
                 }`
             }
-            <button class="btn" data-vault-close>Inchide [Esc]</button>
+            <button class="btn" data-vault-close>Închide [Esc]</button>
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 import { RO } from '../config/Strings_RO';
 import type { ActiveMissionInfo } from '../gameplay/MissionDirector';
+import { uiIcon, type UiIconName } from './UiIcons';
 
 /**
  * Interactive In-Game Survival Guide ([H] key or HUD/Pause button).
@@ -45,7 +46,7 @@ export class GuideUI {
     const itemCards = RO.GUIDE_UI.ITEMS_ROWS.map(
       (it) => `
         <div style="padding:9px 11px;border-radius:6px;background:rgba(16,22,34,0.88);border:1px solid var(--panel-border);display:flex;gap:10px;align-items:flex-start;">
-          <div style="font-size:20px;line-height:1;">${it.icon}</div>
+          <div style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:#ff9b3d;flex-shrink:0;">${uiIcon(it.icon as UiIconName, 20, '#ff9b3d')}</div>
           <div>
             <div style="font-size:13px;font-weight:800;color:#eef3fa;">${it.name}</div>
             <div style="font-size:12px;color:#b8c6d8;line-height:1.4;margin-top:2px;">${it.desc}</div>

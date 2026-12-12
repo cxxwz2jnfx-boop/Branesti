@@ -193,7 +193,7 @@ export function composePhotoCanvas(photo: PhotoCapturedEvent, includeExif: boole
       ctx.textAlign = 'right';
       ctx.fillStyle = photo.nightVision ? '#7dffb0' : '#d0dbe8';
       ctx.fillText(
-        `BRANESTI, IF · ${RO.HUD.DAY_PREFIX} ${photo.day} · ${photo.timeStr} · ${photo.focalMm}mm f/1.8 ISO ${photo.iso}`,
+        `BRĂNEȘTI, IF · ${RO.HUD.DAY_PREFIX} ${photo.day} · ${photo.timeStr} · ${photo.focalMm}mm f/1.8 ISO ${photo.iso}`,
         canvas.width - 18,
         canvas.height - barH * 0.5
       );

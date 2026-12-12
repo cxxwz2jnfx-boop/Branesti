@@ -953,7 +953,7 @@ export class Engine {
         this.lightPool.setGlobalBlackout(false);
         this.achievements.unlock('supravietuitor_pana');
         this.bus.emit('toast', {
-          text: '⚡ Curentul electric si semnalul 4G au revenit in Branesti! Ai supravietuit Penei de Curent!',
+          text: '[REVENIRE CURENT] Curentul electric și semnalul 4G au revenit în Brănești! Ai supraviețuit Penei de Curent!',
           kind: 'success',
         });
       }
@@ -1612,7 +1612,7 @@ export class Engine {
   private handlePhoneCall(target: PhoneCallTarget): void {
     if (this.isBlackoutNight) {
       this.bus.emit('toast', {
-        text: '⚡ FARA SEMNAL! Pana de curent in Branesti — retelele revin la 06:00!',
+        text: '[FĂRĂ SEMNAL] Pană de curent în Brănești — rețelele revin la 06:00!',
         kind: 'danger',
       });
       return;
@@ -1633,7 +1633,7 @@ export class Engine {
       this.achievements.unlock('aliat_112');
       this.police.dispatchBackupTo(this.player.position);
       this.bus.emit('toast', {
-        text: `📞 112 Apelat! Politia Romana vine spre tine (+15 Incredere Politie: ${this.npcs.trust.police}/60)!`,
+        text: `[112] Apel conectat! Poliția Română vine spre tine (+15 Încredere Poliție: ${this.npcs.trust.police}/60)!`,
         kind: 'success',
       });
       return;
@@ -1866,7 +1866,7 @@ export class Engine {
 
     if (this.isBlackoutNight) {
       this.bus.emit('toast', {
-        text: '⚡ PANA DE CURENT IN CARTIER! Nu poti dormi in bezna — rezista pana la ora 06:00 cand revine curentul si semnalul 112!',
+        text: '[PANĂ DE CURENT] Nu poți dormi în beznă — rezistă până la ora 06:00 când revine curentul și semnalul 112!',
         kind: 'danger',
       });
       return;
@@ -1897,7 +1897,7 @@ export class Engine {
     this.uiState.setState('rest_modal');
     this.restModalEl.innerHTML = `
       <div class="panel-card" style="width:min(500px,92vw);padding:22px;display:flex;flex-direction:column;gap:10px;">
-        <div style="font-size:19px;font-weight:800;color:#ffd43b;">🛏️ PAT · ${cell ? cell.titleRo : RO.REST_MODAL.TITLE}${isMyHome ? ' · ⌂ ACASA (HOME)' : ''}</div>
+        <div style="font-size:19px;font-weight:800;color:#ffd43b;">PAT · ${cell ? cell.titleRo : RO.REST_MODAL.TITLE}${isMyHome ? ' · ACASĂ (HOME)' : ''}</div>
         <div style="font-size:12.5px;color:#c9d6e6;line-height:1.45;">Consuma 8 Hrana · Reface Sanatatea${isMyHome ? ' (+20% Bonus ACASA!)' : ''} si Luciditatea · <strong>Salveaza automat lumea</strong> (Slot ${this.saveManager.activeSlot + 1}).</div>
         ${inSafeHouse && !hasWard ? `<div style="padding:7px 10px;border-radius:4px;background:rgba(255,155,61,0.12);border-left:3px solid #ff9b3d;color:#ffe0b8;font-size:12px;">Sfat: poti pune Sare/Tamaie [Tine E] pe ferestre pentru protectie maxima impotriva asediilor nocturne.</div>` : ''}
         <button class="btn btn-primary" data-rest="sleep4">Dormi 4 ore in pat (+45 Sanatate · +40 Luciditate · Salveaza)</button>
@@ -2015,7 +2015,7 @@ export class Engine {
         this.applyUpgradeStats();
         this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.7 });
         this.bus.emit('toast', {
-          text: `🎒 Rucsac Militar echipat! Capacitatea a crescut la ${this.inventory.maxSlots} sloturi!`,
+          text: `Rucsac Militar echipat! Capacitatea a crescut la ${this.inventory.maxSlots} sloturi!`,
           kind: 'success',
         });
       }
@@ -2069,7 +2069,7 @@ export class Engine {
         this.placeSaltWardCircle(this.player.position.x, this.player.position.y, this.player.position.z, itemId === 'sare_sfintita' ? 60 : 45);
         this.bus.emit('sfxTrigger', { id: 'salt_ward', volume: 0.75 });
         this.bus.emit('toast', {
-          text: '🛡️ Cerc de Sare desenat pe jos! Respinge fantomele si calmeaza Luciditatea (45 s)!',
+          text: 'Cerc de Sare desenat pe jos! Respinge fantomele și calmează Luciditatea (45 s)!',
           kind: 'success',
         });
       }
@@ -2096,7 +2096,7 @@ export class Engine {
         this.vitals.adjustSanity(25);
         this.hands.playAction('lighter_flick');
         this.bus.emit('sfxTrigger', { id: 'ward_apply', volume: 0.7 });
-        this.bus.emit('toast', { text: '🔥 Torta Improvizata: +45% Baterie Lanterna si +25 Luciditate!', kind: 'success' });
+        this.bus.emit('toast', { text: 'Torță Improvizată: +45% Baterie Lanternă și +25 Luciditate!', kind: 'success' });
       }
       return;
     }
@@ -2174,7 +2174,7 @@ export class Engine {
       this.sewer.scareRatsNear(tx, tz, this.elapsedSec);
       this.bus.emit('noiseEmitted', { x: tx, y: ty, z: tz, radius: 58, source: 'lure' });
       this.bus.emit('sfxTrigger', { id: 'crossing_bell' });
-      this.bus.emit('toast', { text: '🔔 Momeala Sonora aruncata — atrage amenintarile departe de tine!', kind: 'info' });
+      this.bus.emit('toast', { text: 'Momeală Sonoră aruncată — atrage amenințările departe de tine!', kind: 'info' });
     }
   }
 
@@ -2788,7 +2788,7 @@ export class Engine {
           this.lightPool.setGlobalBlackout(true);
           this.bus.emit('sfxTrigger', { id: 'power_down', volume: 0.9 });
           this.bus.emit('toast', {
-            text: '⚡ PANA DE CURENT IN BRANESTI! Stalpii s-au stins, semnalul 112 a cazut si nu poti dormi pana la 06:00!',
+            text: '[PANĂ DE CURENT] Stâlpii s-au stins, semnalul 112 a căzut și nu poți dormi până la 06:00!',
             kind: 'danger',
           });
           this.bus.emit('subtitle', {
@@ -3229,7 +3229,7 @@ export class Engine {
             this.vitals.heal(25);
             this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.6 });
             this.bus.emit('toast', {
-              text: `🚓 ${offName} a ajuns la tine! Ai primit +12 Cartuse 9mm, Bandaj, Baterie AA si +25 Sanatate!`,
+              text: `[112] ${offName} a ajuns la tine! Ai primit +12 Cartușe 9 mm, Bandaj, Baterie AA și +25 Sănătate!`,
               kind: 'success',
             });
           },

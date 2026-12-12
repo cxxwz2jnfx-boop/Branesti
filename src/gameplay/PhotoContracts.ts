@@ -12,18 +12,18 @@ export interface PhotoContractDef {
 }
 
 export const PHOTO_CONTRACTS: PhotoContractDef[] = [
-  { id: 'pc_01', titleRo: 'Portretul Pandarului', clientRo: 'Redactiile Ilfov', descRo: 'Capteaza o fotografie clara cu Oliver Varga Leonard.', matchTag: 'OLIVER|PANDAR', rewardLei: 140, credibilityGain: 90 },
-  { id: 'pc_02', titleRo: 'Ochiul de Sticla al Chioarei', clientRo: 'Arhiva Paranormala', descRo: 'Fotografiaza Chioara in timpul Orei Speciale.', matchTag: 'CHIOAR', rewardLei: 150, credibilityGain: 100 },
-  { id: 'pc_03', titleRo: 'Dansul Ielelor in IR', clientRo: 'Institutul de Folclor', descRo: 'Fotografiaza Ielele pe Lacul Pustnicu in modul IR [N].', matchTag: 'IELE', requireIR: true, rewardLei: 135, credibilityGain: 85 },
-  { id: 'pc_04', titleRo: 'Muma Padurii in Pustnicu', clientRo: 'Ocolul Silvic Branesti', descRo: 'Documenteaza silueta Mumei Padurii langa Canton.', matchTag: 'MUMA', rewardLei: 130, credibilityGain: 80 },
-  { id: 'pc_05', titleRo: 'Doamna Alba pe Mal', clientRo: 'Gazeta de Ilfov', descRo: 'Surprinde aparitia Doamnei Albe langa Podul Pustnicu.', matchTag: 'DOAMNA ALBA', rewardLei: 130, credibilityGain: 80 },
-  { id: 'pc_06', titleRo: 'Demascarea Dublurii (IR)', clientRo: 'Comisar-Sef Postolache', descRo: 'Fotografiaza o Dublura in modul IR pentru a-i dovedi natura.', matchTag: 'DUBLURA', requireIR: true, rewardLei: 145, credibilityGain: 95 },
-  { id: 'pc_07', titleRo: 'Capcaunul de la Halta', clientRo: 'Sindicat CFR', descRo: 'Fotografiaza colosul industrial din zona Haltei CFR.', matchTag: 'CAPCAUN', rewardLei: 160, credibilityGain: 105 },
-  { id: 'pc_08', titleRo: 'Stolul de Corbi', clientRo: 'Tanasescu David', descRo: 'Fotografiaza stolul de corbi care da alarma pe cerul eclipsei.', matchTag: 'CORB', rewardLei: 90, credibilityGain: 55 },
-  { id: 'pc_09', titleRo: 'Trenul Fantoma 03:17', clientRo: 'Manceriu Alex', descRo: 'Prinde trenul fantoma trecand prin Halta Branesti-Sat.', matchTag: 'TREN|HALTA', rewardLei: 120, credibilityGain: 75 },
-  { id: 'pc_10', titleRo: 'Pricolicii in Ceata', clientRo: 'Chirea Radu', descRo: 'Fotografiaza haita de Pricolici in Padurea Pustnicu.', matchTag: 'PRICOLIC', rewardLei: 115, credibilityGain: 70 },
-  { id: 'pc_11', titleRo: 'Patrula Politiei in Carantina', clientRo: 'Presa Nationala', descRo: 'Fotografiaza un echipaj al Politiei Romane pe DN3.', matchTag: 'POLITI', rewardLei: 80, credibilityGain: 45 },
-  { id: 'pc_12', titleRo: 'Anomalie Ascunsa IR', clientRo: 'Dosarul Pustnicu', descRo: 'Capteaza o anomalie invizibila cu senzorul IR sau Blit Xenon.', matchTag: 'ANOMALIE', rewardLei: 110, credibilityGain: 75 },
+  { id: 'pc_01', titleRo: 'Portretul Pandarului', clientRo: 'Redacțiile Ilfov', descRo: 'Capteaza o fotografie clara cu Oliver Varga Leonard.', matchTag: 'OLIVER|PÂNDAR', rewardLei: 140, credibilityGain: 90 },
+  { id: 'pc_02', titleRo: 'Ochiul de Sticlă al Chioarei', clientRo: 'Arhiva Paranormala', descRo: 'Fotografiază Chioara în timpul Orei Speciale.', matchTag: 'CHIOAR', rewardLei: 150, credibilityGain: 100 },
+  { id: 'pc_03', titleRo: 'Dansul Ielelor in IR', clientRo: 'Institutul de Folclor', descRo: 'Fotografiază Ielele pe Lacul Pustnicu in modul IR [N].', matchTag: 'IELE', requireIR: true, rewardLei: 135, credibilityGain: 85 },
+  { id: 'pc_04', titleRo: 'Muma Pădurii în Pustnicu', clientRo: 'Ocolul Silvic Brănești', descRo: 'Documentează silueta Mumei Pădurii lângă Canton.', matchTag: 'MUMA', rewardLei: 130, credibilityGain: 80 },
+  { id: 'pc_05', titleRo: 'Doamna Alba pe Mal', clientRo: 'Gazeta de Ilfov', descRo: 'Surprinde aparitia Doamnei Albe lângă Podul Pustnicu.', matchTag: 'DOAMNA ALBA', rewardLei: 130, credibilityGain: 80 },
+  { id: 'pc_06', titleRo: 'Demascarea Dublurii (IR)', clientRo: 'Comisar-Șef Postolache', descRo: 'Fotografiază o Dublura in modul IR pentru a-i dovedi natura.', matchTag: 'DUBLURA', requireIR: true, rewardLei: 145, credibilityGain: 95 },
+  { id: 'pc_07', titleRo: 'Căpcăunul de la Halta', clientRo: 'Sindicat CFR', descRo: 'Fotografiază colosul industrial din zona Haltei CFR.', matchTag: 'CAPCAUN', rewardLei: 160, credibilityGain: 105 },
+  { id: 'pc_08', titleRo: 'Stolul de Corbi', clientRo: 'Tănăsescu David', descRo: 'Fotografiază stolul de corbi care da alarma pe cerul eclipsei.', matchTag: 'CORB', rewardLei: 90, credibilityGain: 55 },
+  { id: 'pc_09', titleRo: 'Trenul Fantoma 03:17', clientRo: 'Manceriu Alex', descRo: 'Prinde trenul fantoma trecând prin Halta Brănești-Sat.', matchTag: 'TREN|HALTA', rewardLei: 120, credibilityGain: 75 },
+  { id: 'pc_10', titleRo: 'Pricolicii in Ceata', clientRo: 'Chirea Radu', descRo: 'Fotografiază haita de Pricolici in Pădurea Pustnicu.', matchTag: 'PRICOLIC', rewardLei: 115, credibilityGain: 70 },
+  { id: 'pc_11', titleRo: 'Patrula Poliției in Carantina', clientRo: 'Presa Nationala', descRo: 'Fotografiază un echipaj al Poliției Romane pe DN3.', matchTag: 'POLITI', rewardLei: 80, credibilityGain: 45 },
+  { id: 'pc_12', titleRo: 'Anomalie Ascunsă IR', clientRo: 'Dosarul Pustnicu', descRo: 'Capteaza o anomalie invizibila cu senzorul IR sau Bliț Xenon.', matchTag: 'ANOMALIE', rewardLei: 110, credibilityGain: 75 },
 ];
 
 export interface PressRankInfo {
@@ -36,7 +36,7 @@ export const PRESS_RANKS: PressRankInfo[] = [
   { rankIndex: 0, titleRo: 'Stagiar Local', minPoints: 0 },
   { rankIndex: 1, titleRo: 'Fotojurnalist Ilfov', minPoints: 150 },
   { rankIndex: 2, titleRo: 'Corespondent Special', minPoints: 350 },
-  { rankIndex: 3, titleRo: 'Reporter de Investigatie', minPoints: 600 },
+  { rankIndex: 3, titleRo: 'Reporter de Investigație', minPoints: 600 },
   { rankIndex: 4, titleRo: 'Maestru Dosarul Pustnicu', minPoints: 880 },
 ];
 
