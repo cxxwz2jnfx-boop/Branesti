@@ -777,19 +777,47 @@ export class StreetFurniture {
 
     const dummy = new THREE.Object3D();
     if (trunkCoords.length > 0) {
-      const tGeo = new THREE.CylinderGeometry(0.16, 0.24, 3.0, 6);
-      tGeo.translate(0, 1.5, 0);
-      const cGeo = new THREE.DodecahedronGeometry(1.55, 1);
-      cGeo.translate(0, 3.7, 0);
+      // Natural forked street oak & hornbeam silhouette (replaces lollipop sphere trees cleanly at 2 draw calls)
+      const trunkBase = new THREE.CylinderGeometry(0.15, 0.25, 3.4, 6);
+      trunkBase.translate(0, 1.7, 0);
+      const limbL = new THREE.CylinderGeometry(0.06, 0.13, 1.8, 5);
+      limbL.rotateZ(0.45);
+      limbL.translate(-0.45, 3.1, 0.1);
+      const limbR = new THREE.CylinderGeometry(0.06, 0.12, 1.65, 5);
+      limbR.rotateZ(-0.48);
+      limbR.rotateY(0.8);
+      limbR.translate(0.42, 3.25, -0.15);
+      const tGeo = mergeGeometries([trunkBase, limbL, limbR], false)!;
+      trunkBase.dispose();
+      limbL.dispose();
+      limbR.dispose();
+
+      const lobeA = new THREE.IcosahedronGeometry(1.38, 0);
+      lobeA.scale(1.18, 0.84, 1.08);
+      lobeA.translate(0, 4.15, 0);
+      const lobeB = new THREE.IcosahedronGeometry(1.05, 0);
+      lobeB.scale(1.1, 0.82, 0.95);
+      lobeB.translate(-0.92, 3.65, 0.38);
+      const lobeC = new THREE.IcosahedronGeometry(0.96, 0);
+      lobeC.scale(1.05, 0.78, 1.05);
+      lobeC.translate(0.88, 3.85, -0.42);
+      const lobeD = new THREE.IcosahedronGeometry(0.82, 0);
+      lobeD.translate(0.15, 4.88, 0.22);
+      const cGeo = mergeGeometries([lobeA, lobeB, lobeC, lobeD], false)!;
+      lobeA.dispose();
+      lobeB.dispose();
+      lobeC.dispose();
+      lobeD.dispose();
+
       const tMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.95 });
-      const cMat = new THREE.MeshStandardMaterial({ color: 0x1e3623, roughness: 0.94 });
+      const cMat = new THREE.MeshStandardMaterial({ color: 0x243b24, roughness: 0.94 });
       this.materials.push(tMat, cMat);
       const tInst = new THREE.InstancedMesh(tGeo, tMat, trunkCoords.length);
       const cInst = new THREE.InstancedMesh(cGeo, cMat, trunkCoords.length);
       trunkCoords.forEach((p, i) => {
         dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, (i * 1.3) % 6.28, 0);
-        dummy.scale.setScalar(p.sc);
+        dummy.rotation.set(0, (i * 1.37) % 6.28, 0);
+        dummy.scale.set(p.sc, p.sc * (0.9 + (i % 3) * 0.12), p.sc);
         dummy.updateMatrix();
         tInst.setMatrixAt(i, dummy.matrix);
         cInst.setMatrixAt(i, dummy.matrix);

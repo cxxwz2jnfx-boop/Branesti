@@ -21,6 +21,7 @@ export function createWindFoliageMaterial(colorHex: number): WindFoliageHandle {
     color: colorHex,
     roughness: 0.93,
     metalness: 0.0,
+    side: THREE.DoubleSide,
   });
 
   material.onBeforeCompile = (shader) => {

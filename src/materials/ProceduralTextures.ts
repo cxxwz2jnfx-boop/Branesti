@@ -360,25 +360,40 @@ export function createAsphaltTextures(): TexturePair {
  * Neutral-luminance organic meadow/soil grain texture that multiplies cleanly with terrain vertex colors.
  */
 export function createTerrainDetailTextures(): TexturePair {
-  const size = 256;
+  const size = 512;
   const [c, ctx] = makeCanvas(size, size);
   const [bc, bctx] = makeCanvas(size, size);
 
-  ctx.fillStyle = '#dcdcdc';
+  ctx.fillStyle = '#cfcfc6';
   ctx.fillRect(0, 0, size, size);
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 5500; i++) {
+  // Soft low-frequency organic soil patches (breaks up tiling repetition)
+  for (let p = 0; p < 48; p++) {
+    const px = seededNoise(p * 13, 41) * size;
+    const py = seededNoise(p * 29, 73) * size;
+    const r = 24 + seededNoise(p * 7, 19) * 52;
+    const dark = p % 2 === 0;
+    const grad = ctx.createRadialGradient(px, py, 2, px, py, r);
+    grad.addColorStop(0, dark ? 'rgba(135, 138, 122, 0.24)' : 'rgba(230, 228, 214, 0.2)');
+    grad.addColorStop(1, 'rgba(180, 180, 170, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+
+  // Fine organic grass blades & earth speckles (no blocky Minecraft squares)
+  for (let i = 0; i < 14000; i++) {
     const x = seededNoise(i, 301) * size;
     const y = seededNoise(i + 17, 307) * size;
-    const shade = 188 + Math.round((seededNoise(i + 29, 311) - 0.5) * 70);
-    ctx.fillStyle = `rgb(${shade},${Math.min(255, shade + 6)},${Math.max(0, shade - 8)})`;
-    ctx.fillRect(x, y, 2 + (i % 3), 2 + ((i + 1) % 4));
+    const shade = 182 + Math.round((seededNoise(i + 29, 311) - 0.5) * 62);
+    const len = 3 + (i % 5);
+    ctx.fillStyle = `rgb(${shade},${Math.min(255, shade + 7)},${Math.max(0, shade - 9)})`;
+    ctx.fillRect(x, y, 1.3, len);
 
-    const bv = 80 + Math.round(seededNoise(i + 29, 311) * 100);
+    const bv = 86 + Math.round(seededNoise(i + 29, 311) * 92);
     bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-    bctx.fillRect(x, y, 2, 3);
+    bctx.fillRect(x, y, 1.5, len);
   }
 
   return {

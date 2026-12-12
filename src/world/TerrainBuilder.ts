@@ -87,24 +87,27 @@ export class TerrainBuilder {
         const cx = (x0 + x1) * 0.5;
         const cz = (z0 + z1) * 0.5;
 
+        const dryAutumnColor = new THREE.Color(0x5d573d);
+        const pineFloorColor = new THREE.Color(0x362d23);
         for (let i = 0; i < pos.count; i++) {
           const wx = pos.getX(i) + cx;
           const wz = pos.getZ(i) + cz;
           const wy = gis.elevation.getHeight(wx, wz);
           pos.setY(i, wy);
-          uvAttr.setXY(i, wx / 14, wz / 14);
+          uvAttr.setXY(i, wx / 9.5, wz / 9.5);
 
-          // Subtle matte vertex-color splatting
+          // Rich 5-tone biome vertex splatting (meadow grass, dry autumn ochre, pine forest humus, gravel verge, wet mud)
           tmpColor.copy(grassColor);
-          const n = (hash2D(wx * 0.08, wz * 0.08, 77) - 0.5) * 0.06;
-          if (wy < CONSTANTS.WORLD.WATER_LEVEL + 0.45) {
-            const mudT = Math.min(1, Math.max(0, (CONSTANTS.WORLD.WATER_LEVEL + 0.45 - wy) / 1.4));
-            tmpColor.lerp(mudColor, mudT * 0.85);
-          } else if (isForest(wx, wz)) {
-            tmpColor.lerp(dirtColor, 0.42 + n);
-          } else if (Math.abs(wz + wx * 0.14) < 24 && Math.abs(wx) < 580) {
-            // Subtle gravel verge along DN3 spine
-            tmpColor.lerp(gravelColor, 0.16);
+          const n = (hash2D(wx * 0.06, wz * 0.06, 77) - 0.5) * 0.08;
+          const macroPatch = hash2D(wx * 0.015, wz * 0.015, 19);
+          tmpColor.lerp(dryAutumnColor, macroPatch * 0.42);
+          if (wy < CONSTANTS.WORLD.WATER_LEVEL + 0.55) {
+            const mudT = Math.min(1, Math.max(0, (CONSTANTS.WORLD.WATER_LEVEL + 0.55 - wy) / 1.5));
+            tmpColor.lerp(mudColor, mudT * 0.88);
+          } else if (isForest(wx, wz) || (wx < -220 && wz > 80)) {
+            tmpColor.lerp(dirtColor, 0.36 + n).lerp(pineFloorColor, 0.38);
+          } else if (Math.abs(wz + wx * 0.14) < 26 && Math.abs(wx) < 540) {
+            tmpColor.lerp(gravelColor, 0.24);
           }
           tmpColor.offsetHSL(0, 0, n);
           colors[i * 3] = tmpColor.r;
