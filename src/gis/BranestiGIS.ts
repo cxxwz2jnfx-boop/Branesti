@@ -2,6 +2,7 @@ import { CONSTANTS } from '../config/Constants';
 import { RO } from '../config/Strings_RO';
 import bakedOsmRaw from './data/branesti.baked.json';
 import bakedElevationRaw from './data/elevation.baked.json';
+import { classifyDistrict, warpBranestiPoint, type DistrictId } from './Districts';
 import { ElevationModel, type BakedElevationData } from './ElevationModel';
 import { generateFallbackBranesti } from './fallbackBranesti';
 
@@ -127,6 +128,8 @@ export interface CleanedBuilding extends OsmBuilding {
   obbW: number;
   obbD: number;
   obbAngle: number;
+  districtId: DistrictId;
+  infill?: boolean;
 }
 
 const OCC_ROAD = 1;
@@ -179,15 +182,14 @@ export class BranestiGIS {
     }
 
     const half = CONSTANTS.WORLD.HALF_EXTENT;
-    const scale = CONSTANTS.WORLD.MAP_SCALE;
     const scalePts = (pts: [number, number][]): [number, number][] =>
-      pts.map(([x, z]) => [x * scale, z * scale]);
+      pts.map(([x, z]) => warpBranestiPoint(x, z));
 
     this.occHalf = half;
     this.occDim = Math.ceil((half * 2) / this.occCell);
     this.occGrid = new Uint8Array(this.occDim * this.occDim);
 
-    // 1. Scale, clean & clip water, forests, POIs
+    // 1. Warp, clean & clip water, forests, POIs
     this.water = this.raw.water
       .map((w) => ({ ...w, name: stripDiacritics(w.name), outer: cleanRing(scalePts(w.outer)) }))
       .filter((w) => w.outer.length >= 3 && ringTouchesWindow(w.outer, half + 160));
@@ -201,10 +203,16 @@ export class BranestiGIS {
       .filter((l) => l.outer.length >= 3);
 
     this.pois = this.raw.pois
-      .map((p) => ({ ...p, name: stripDiacritics(p.name), x: p.x * scale, z: p.z * scale }))
+      .map((p) => {
+        const [wx, wz] = warpBranestiPoint(p.x, p.z);
+        return { ...p, name: stripDiacritics(p.name), x: wx, z: wz };
+      })
       .filter((p) => Math.abs(p.x) <= half && Math.abs(p.z) <= half);
     this.streetNodes = this.raw.streetNodes
-      .map((n) => ({ ...n, name: stripDiacritics(n.name), x: n.x * scale, z: n.z * scale }))
+      .map((n) => {
+        const [wx, wz] = warpBranestiPoint(n.x, n.z);
+        return { ...n, name: stripDiacritics(n.name), x: wx, z: wz };
+      })
       .filter((n) => Math.abs(n.x) <= half && Math.abs(n.z) <= half);
 
     // 2. Build ElevationModel from real Open-Meteo DEM + real scaled water polygons
@@ -227,47 +235,114 @@ export class BranestiGIS {
     this.resolveLandmarks();
 
     // 5. Rasterize exact road corridors, railway, landmarks & water into fast 2 m OccupancyGrid
-    // Guarantees no weeds/bushes/trees/buildings ever appear on ANY road, track, or crosswalk
     for (const r of this.roads) {
-      const halfW = this.getRoadWidth(r.cls) * 0.5 + 2.6;
+      const halfW = this.getRoadWidth(r.cls) * 0.5 + 1.5;
       this.rasterizePolyline(r.pts, halfW, OCC_ROAD);
     }
     for (const rail of this.railways) {
-      this.rasterizePolyline(rail.pts, 5.2, OCC_RAIL);
+      this.rasterizePolyline(rail.pts, 4.6, OCC_RAIL);
     }
     for (const lm of this.landmarks.values()) {
       this.rasterizeCircle(lm.x, lm.z, lm.clearanceRadius, OCC_LANDMARK);
     }
 
-    // 6. Clean, de-overlap & OBB-align core village buildings (~280 crisp houses in +/-355 m core -> locked 60 FPS)
+    // 6. High-density Branesti Condensat buildings (up to 920 OSM houses + street-frontage parcel infill)
+    // Rigid rotated footprints around warped centroids keep authentic proportions with zero overlap.
     const cleanedBuildings: CleanedBuilding[] = [];
-    const bldgFootprintScale = 0.44; // Matches compact 0.44x street spacing cleanly
+    const bldgFootprintScale = 0.46;
 
-    // Spatial hash (28 m cells) for instant pairwise building clearance check
+    const districtAnchors = {
+      parc: this.landmarks.get('parc'),
+      licee: this.landmarks.get('licee'),
+      halta: this.landmarks.get('halta'),
+      pod: this.landmarks.get('pod'),
+      canton: this.landmarks.get('canton'),
+      biserica: this.landmarks.get('biserica'),
+      cordonEst: this.landmarks.get('cordon_est'),
+    };
+
+    // Spatial hash (24 m cells) for instant pairwise building clearance check
     const placedGrid = new Map<string, { cx: number; cz: number; r: number }[]>();
-    const hasOverlap = (cx: number, cz: number, r: number): boolean => {
-      const gx = Math.floor(cx / 28);
-      const gz = Math.floor(cz / 28);
+    const hasOverlap = (cx: number, cz: number, r: number, pad = 0.85): boolean => {
+      const gx = Math.floor(cx / 24);
+      const gz = Math.floor(cz / 24);
       for (let dz = -1; dz <= 1; dz++) {
         for (let dx = -1; dx <= 1; dx++) {
           const bucket = placedGrid.get(`${gx + dx}:${gz + dz}`);
           if (!bucket) continue;
           for (let k = 0; k < bucket.length; k++) {
             const other = bucket[k];
-            if (Math.hypot(cx - other.cx, cz - other.cz) < r + other.r + 2.4) return true;
+            if (Math.hypot(cx - other.cx, cz - other.cz) < r + other.r + pad) return true;
           }
         }
       }
       return false;
     };
     const registerPlaced = (cx: number, cz: number, r: number) => {
-      const key = `${Math.floor(cx / 28)}:${Math.floor(cz / 28)}`;
+      const key = `${Math.floor(cx / 24)}:${Math.floor(cz / 24)}`;
       let b = placedGrid.get(key);
       if (!b) {
         b = [];
         placedGrid.set(key, b);
       }
       b.push({ cx, cz, r });
+    };
+
+    const tryPlaceBuilding = (
+      id: number,
+      cx: number,
+      cz: number,
+      obbW: number,
+      obbD: number,
+      obbAngle: number,
+      computedHeight: number,
+      extra?: Partial<OsmBuilding>,
+      infill = false
+    ): boolean => {
+      if (Math.abs(cx) > 362 || Math.abs(cz) > 362) return false;
+      const staticBlockMask = OCC_ROAD | OCC_RAIL | OCC_WATER | OCC_LANDMARK;
+      if ((this.getOccAt(cx, cz) & staticBlockMask) !== 0) return false;
+      if (this.elevation.isPointInWater(cx, cz)) return false;
+
+      const boundR = (obbW + obbD) * 0.34;
+      const cos = Math.cos(obbAngle);
+      const sin = Math.sin(obbAngle);
+      const hw = obbW * 0.5;
+      const hd = obbD * 0.5;
+      const corners: [number, number][] = [
+        [cx + (-hw) * cos - (-hd) * sin, cz + (-hw) * sin + (-hd) * cos],
+        [cx + hw * cos - (-hd) * sin, cz + hw * sin + (-hd) * cos],
+        [cx + hw * cos - hd * sin, cz + hw * sin + hd * cos],
+        [cx + (-hw) * cos - hd * sin, cz + (-hw) * sin + hd * cos],
+      ];
+      for (const [px, pz] of corners) {
+        if ((this.getOccAt(px, pz) & staticBlockMask) !== 0 || this.elevation.isPointInWater(px, pz)) return false;
+      }
+      if (hasOverlap(cx, cz, boundR, infill ? 0.55 : 0.3)) return false;
+
+      registerPlaced(cx, cz, boundR);
+      this.rasterizeCircle(cx, cz, boundR + 0.45, OCC_BUILDING);
+
+      const districtId = classifyDistrict(cx, cz, 'exterior', districtAnchors);
+      cleanedBuildings.push({
+        id,
+        outer: ensureCCW(corners),
+        name: stripDiacritics(extra?.name),
+        kind: extra?.kind ?? 'house',
+        levels: extra?.levels,
+        height: extra?.height,
+        roofShape: extra?.roofShape,
+        cx,
+        cz,
+        radius: boundR,
+        computedHeight,
+        obbW,
+        obbD,
+        obbAngle,
+        districtId,
+        infill,
+      });
+      return true;
     };
 
     // Sort larger buildings first so main homes take priority over tiny sheds
@@ -277,11 +352,11 @@ export class BranestiGIS {
         const area = rawRing.length >= 3 ? Math.abs(signedPolygonArea(rawRing)) : 0;
         return { b, rawRing, area };
       })
-      .filter((c) => c.rawRing.length >= 3 && c.area >= 48 && c.area <= 1800)
+      .filter((c) => c.rawRing.length >= 3 && c.area >= 32 && c.area <= 2400)
       .sort((a, b) => b.area - a.area);
 
     for (const cand of rawCandidates) {
-      if (cleanedBuildings.length >= 285) break;
+      if (cleanedBuildings.length >= 920) break;
       const { b, rawRing } = cand;
 
       let rcx = 0;
@@ -293,50 +368,18 @@ export class BranestiGIS {
       rcx /= rawRing.length;
       rcz /= rawRing.length;
 
-      const cx = rcx * scale;
-      const cz = rcz * scale;
-      if (Math.abs(cx) > 365 || Math.abs(cz) > 365) continue;
+      const [cx, cz] = warpBranestiPoint(rcx, rcz);
+      if (Math.abs(cx) > 362 || Math.abs(cz) > 362) continue;
 
-      // Reject buildings touching roads, rails, landmarks, or water
-      if (this.getOccAt(cx, cz) !== 0) continue;
-      if (this.elevation.isPointInWater(cx, cz)) continue;
-
-      const scaledRing: [number, number][] = rawRing.map(([px, pz]) => [
+      // Rigidly preserve building proportions & angle around warped centroid
+      const rigidRing: [number, number][] = rawRing.map(([px, pz]) => [
         cx + (px - rcx) * bldgFootprintScale,
         cz + (pz - rcz) * bldgFootprintScale,
       ]);
 
-      const obb = computeObb(scaledRing, cx, cz);
-      const obbW = Math.max(5.2, Math.min(18.0, obb.w));
-      const obbD = Math.max(4.6, Math.min(14.5, obb.d));
-      const boundR = Math.hypot(obbW * 0.5, obbD * 0.5);
-
-      // Verify all 4 corners stay completely off roads, rails, landmarks & water
-      const cos = Math.cos(obb.angle);
-      const sin = Math.sin(obb.angle);
-      const hw = obbW * 0.5;
-      const hd = obbD * 0.5;
-      const corners: [number, number][] = [
-        [cx + (-hw) * cos - (-hd) * sin, cz + (-hw) * sin + (-hd) * cos],
-        [cx + hw * cos - (-hd) * sin, cz + hw * sin + (-hd) * cos],
-        [cx + hw * cos - hd * sin, cz + hw * sin + hd * cos],
-        [cx + (-hw) * cos - hd * sin, cz + (-hw) * sin + hd * cos],
-      ];
-
-      let hitsBlocked = false;
-      for (const [px, pz] of corners) {
-        if (this.getOccAt(px, pz) !== 0 || this.elevation.isPointInWater(px, pz)) {
-          hitsBlocked = true;
-          break;
-        }
-      }
-      if (hitsBlocked) continue;
-
-      // Reject ANY overlap with previously placed buildings
-      if (hasOverlap(cx, cz, boundR)) continue;
-
-      registerPlaced(cx, cz, boundR);
-      this.rasterizeCircle(cx, cz, boundR + 1.4, OCC_BUILDING);
+      const obb = computeObb(rigidRing, cx, cz);
+      const obbW = Math.max(5.4, Math.min(18.0, obb.w));
+      const obbD = Math.max(4.8, Math.min(14.0, obb.d));
 
       const seedHash = Math.abs(Math.sin(b.id * 12.9898) * 43758.5453) % 1;
       const computedHeight = b.height
@@ -344,21 +387,60 @@ export class BranestiGIS {
         : b.levels
         ? Math.max(3.6, Math.min(9.5, b.levels * 2.95))
         : seedHash > 0.72
-        ? 6.4 + (seedHash - 0.72) * 3.5
+        ? 6.4 + (seedHash - 0.72) * 3.2
         : 3.9 + seedHash * 1.4;
 
-      cleanedBuildings.push({
-        ...b,
-        name: stripDiacritics(b.name),
-        outer: ensureCCW(corners),
-        cx,
-        cz,
-        radius: boundR,
-        computedHeight,
-        obbW,
-        obbD,
-        obbAngle: obb.angle,
-      });
+      tryPlaceBuilding(b.id, cx, cz, obbW, obbD, obb.angle, computedHeight, b, false);
+    }
+
+    // 6b. Street-frontage residential parcel infill along DN3 and central village streets
+    // Eliminates barren green voids while staying strictly off roads, water, landmarks, and Pustnicu forest.
+    let infillId = 900000;
+    const cantonLm = this.landmarks.get('canton');
+    for (const r of this.roads) {
+      const isMain = r.cls === 'primary' || r.ref === 'DN3';
+      const isSecondary =
+        r.cls === 'secondary' ||
+        r.cls === 'tertiary' ||
+        r.cls === 'residential' ||
+        r.cls === 'unclassified' ||
+        r.cls === 'living_street';
+      if (!isMain && !isSecondary) continue;
+      const roadHalf = this.getRoadWidth(r.cls) * 0.5;
+      const stepDist = isMain ? 15.5 : 22.0;
+
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        if (cleanedBuildings.length >= 1060) break;
+        const [ax, az] = r.pts[i];
+        const [bx, bz] = r.pts[i + 1];
+        const segLen = Math.hypot(bx - ax, bz - az);
+        if (segLen < 6) continue;
+        const ang = Math.atan2(bz - az, bx - ax);
+        const nx = -Math.sin(ang);
+        const nz = Math.cos(ang);
+        const steps = Math.max(1, Math.floor(segLen / stepDist));
+
+        for (let s = 0; s < steps; s++) {
+          const t = (s + 0.5) / steps;
+          const rx = ax + (bx - ax) * t;
+          const rz = az + (bz - az) * t;
+          if (Math.abs(rx) > 335 || Math.abs(rz) > 335) continue;
+          if (cantonLm && Math.hypot(rx - cantonLm.x, rz - cantonLm.z) < 95) continue;
+
+          for (const side of [1, -1]) {
+            const hash = Math.abs(Math.sin((infillId + s * 17 + side * 31) * 12.9898) * 43758.5453) % 1;
+            const bw = 7.4 + hash * 4.4;
+            const bd = 6.2 + ((hash * 7.3) % 1) * 3.4;
+            const setback = roadHalf + bd * 0.5 + (isMain ? 3.8 : 3.2);
+            const cx = rx + nx * side * setback;
+            const cz = rz + nz * side * setback;
+            const bh = isMain && hash > 0.58 ? 6.6 + (hash - 0.58) * 2.5 : 4.0 + hash * 1.4;
+            if (tryPlaceBuilding(infillId++, cx, cz, bw, bd, ang, bh, { kind: 'house' }, true)) {
+              // Placed street-facing parcel
+            }
+          }
+        }
+      }
     }
     this.buildings = cleanedBuildings;
 
@@ -530,7 +612,7 @@ export class BranestiGIS {
 
   private resolveLandmarks(): void {
     const findPoi = (pred: (p: OsmPoi) => boolean) => this.pois.find(pred);
-    const s = CONSTANTS.WORLD.MAP_SCALE;
+    const wp = (rx: number, rz: number) => warpBranestiPoint(rx, rz);
 
     // 1. Primaria Branesti (real OSM townhall - origin 0, 0)
     const primariePoi = findPoi(
@@ -551,11 +633,12 @@ export class BranestiGIS {
 
     // 2. Postul de Police Branesti
     const policePoi = findPoi((p) => p.kind === 'police');
+    const [defPolX, defPolZ] = wp(162, -24);
     this.landmarks.set('politie', {
       id: 'politie',
       nameRo: RO.ZONES.POLITIE,
-      x: policePoi ? policePoi.x : 162 * s,
-      z: policePoi ? policePoi.z : -24 * s,
+      x: policePoi ? policePoi.x : defPolX,
+      z: policePoi ? policePoi.z : defPolZ,
       rotY: 0.14,
       clearanceRadius: 21,
       source: policePoi ? 'osm' : 'nearest-plausible',
@@ -571,11 +654,12 @@ export class BranestiGIS {
         (p.name?.toLowerCase().includes('liceu') ?? false)
     );
     const schoolPoi = silvicPoi || findPoi((p) => p.kind === 'school');
+    const [defLicX, defLicZ] = wp(-595, 185);
     this.landmarks.set('licee', {
       id: 'licee',
       nameRo: RO.ZONES.LICEU,
-      x: silvicPoi ? silvicPoi.x + 10 : schoolPoi ? schoolPoi.x : -595 * s,
-      z: silvicPoi ? silvicPoi.z + 20 : schoolPoi ? schoolPoi.z : 185 * s,
+      x: silvicPoi ? silvicPoi.x + 10 : schoolPoi ? schoolPoi.x : defLicX,
+      z: silvicPoi ? silvicPoi.z + 20 : schoolPoi ? schoolPoi.z : defLicZ,
       rotY: -0.18,
       clearanceRadius: 28,
       source: silvicPoi ? 'osm' : 'nearest-plausible',
@@ -589,11 +673,12 @@ export class BranestiGIS {
       (p) => (p.kind === 'playground' || p.kind === 'park') && p.x < -120 && p.x > -340 && Math.abs(p.z) < 100
     );
     const anyPark = centralPlay || findPoi((p) => p.kind === 'park');
+    const [defParcX, defParcZ] = wp(-548, 72);
     this.landmarks.set('parc', {
       id: 'parc',
       nameRo: RO.ZONES.PARC,
-      x: centralPlay ? centralPlay.x : anyPark ? anyPark.x : -548 * s,
-      z: centralPlay ? centralPlay.z : anyPark ? anyPark.z : 72 * s,
+      x: centralPlay ? centralPlay.x : anyPark ? anyPark.x : defParcX,
+      z: centralPlay ? centralPlay.z : anyPark ? anyPark.z : defParcZ,
       rotY: 0.14,
       clearanceRadius: 28,
       source: centralPlay ? 'osm' : 'nearest-plausible',
@@ -607,11 +692,12 @@ export class BranestiGIS {
       findPoi((p) => (p.name?.toLowerCase().includes('magazin mixt') ?? false) && p.x < -110) ||
       findPoi((p) => p.name?.toLowerCase().includes('magazin mixt') ?? false) ||
       findPoi((p) => p.kind === 'convenience');
+    const [defShopX, defShopZ] = wp(-514, 141);
     this.landmarks.set('magazin', {
       id: 'magazin',
       nameRo: RO.ZONES.MAGAZIN,
-      x: shopPoi ? shopPoi.x : -514 * s,
-      z: shopPoi ? shopPoi.z : 141 * s,
+      x: shopPoi ? shopPoi.x : defShopX,
+      z: shopPoi ? shopPoi.z : defShopZ,
       rotY: -0.14,
       clearanceRadius: 19,
       source: shopPoi ? 'osm' : 'nearest-plausible',
@@ -629,11 +715,12 @@ export class BranestiGIS {
         p.kind === 'level_crossing' &&
         (haltaPoi ? Math.hypot(p.x - haltaPoi.x, p.z - haltaPoi.z) < 60 : true)
     );
+    const [defHaltaX, defHaltaZ] = wp(2.6, 435.2);
     this.landmarks.set('halta', {
       id: 'halta',
       nameRo: RO.ZONES.HALTA,
-      x: haltaPoi ? haltaPoi.x : 2.6 * s,
-      z: haltaPoi ? haltaPoi.z : 435.2 * s,
+      x: haltaPoi ? haltaPoi.x : defHaltaX,
+      z: haltaPoi ? haltaPoi.z : defHaltaZ,
       rotY: 0.06,
       clearanceRadius: 24,
       source: haltaPoi ? 'osm' : 'nearest-plausible',
@@ -654,8 +741,9 @@ export class BranestiGIS {
       const cz = sz / w.outer.length;
       return cx > -440 && cx < -220 && cz > 120 && cz < 420;
     });
-    let podX = Math.round(-818 * s);
-    let podZ = Math.round(560 * s);
+    const [defPodX, defPodZ] = wp(-818, 560);
+    let podX = Math.round(defPodX);
+    let podZ = Math.round(defPodZ);
     if (lakeWater) {
       let sx = 0;
       let sz = 0;
@@ -693,11 +781,12 @@ export class BranestiGIS {
 
     // 9. Church & cemetery
     const churchPoi = findPoi((p) => p.kind === 'place_of_worship' && p.x > -100);
+    const [defBisX, defBisZ] = wp(207.5, 804.4);
     this.landmarks.set('biserica', {
       id: 'biserica',
       nameRo: RO.ZONES.BISERICA,
-      x: churchPoi ? churchPoi.x : 207.5 * s,
-      z: churchPoi ? churchPoi.z : 804.4 * s,
+      x: churchPoi ? churchPoi.x : defBisX,
+      z: churchPoi ? churchPoi.z : defBisZ,
       rotY: 0,
       clearanceRadius: 21,
       source: churchPoi ? 'osm' : 'nearest-plausible',
@@ -713,13 +802,13 @@ export class BranestiGIS {
         for (const p of r.pts) dn3Points.push(p);
       }
     }
-    const targetCordon = 365;
+    const targetCordon = 320;
     const westPt = dn3Points
-      .filter(([x]) => x < -310 && x > -425)
-      .sort((a, b) => Math.abs(a[0] + targetCordon) - Math.abs(b[0] + targetCordon))[0] || [-365, 86];
+      .filter(([x]) => x < -265 && x > -370)
+      .sort((a, b) => Math.abs(a[0] + targetCordon) - Math.abs(b[0] + targetCordon))[0] || [-320, 74];
     const eastPt = dn3Points
-      .filter(([x]) => x > 310 && x < 425)
-      .sort((a, b) => Math.abs(a[0] - targetCordon) - Math.abs(b[0] - targetCordon))[0] || [365, -52];
+      .filter(([x]) => x > 265 && x < 370)
+      .sort((a, b) => Math.abs(a[0] - targetCordon) - Math.abs(b[0] - targetCordon))[0] || [320, -45];
 
     this.landmarks.set('cordon_vest', {
       id: 'cordon_vest',

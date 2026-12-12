@@ -9,6 +9,9 @@ import { DossierManager } from '../src/gameplay/DossierManager';
 import { AlertSystem } from '../src/gameplay/law/AlertSystem';
 import { StrikeSystem } from '../src/gameplay/law/StrikeSystem';
 import bakedElevation from '../src/gis/data/elevation.baked.json';
+import { BranestiGIS } from '../src/gis/BranestiGIS';
+import { DISTRICT_LIST } from '../src/gis/Districts';
+import { NavGrid } from '../src/world/NavGrid';
 import { ElevationModel, type BakedElevationData } from '../src/gis/ElevationModel';
 import { CRAFTING_RECIPES, CraftingSystem } from '../src/items/CraftingSystem';
 import { WardSystem } from '../src/items/WardSystem';
@@ -427,5 +430,54 @@ describe('Phase 0.4c Eclipse Cycle, 24m day pace migration & 06:30 police shift'
     });
     const mgr = new SettingsManager(new EventBus());
     expect(mgr.get().dayLengthMin).toBe(24);
+  });
+});
+
+describe('Phase 1.1 Branesti Condensat density, 11 districts & NavGrid connectivity', () => {
+  it('renders high-density Branesti buildings (>=650), >=55% DN3 frontage, <=12m median gap, 11 districts, and valid NavGrid paths', () => {
+    const gis = new BranestiGIS();
+    expect(DISTRICT_LIST.length).toBe(11);
+    expect(gis.buildings.length).toBeGreaterThanOrEqual(650);
+
+    // Measure actual rendered DN3 frontage
+    const dn3Pts: [number, number][] = [];
+    for (const r of gis.roads) {
+      if (r.cls === 'primary' || r.ref === 'DN3') {
+        for (const [x, z] of r.pts) {
+          if (Math.abs(x) <= 320 && Math.abs(z) <= 320) dn3Pts.push([x, z]);
+        }
+      }
+    }
+    let covered = 0;
+    for (const [px, pz] of dn3Pts) {
+      if (gis.buildings.some((b) => Math.hypot(b.cx - px, b.cz - pz) < 30)) covered++;
+    }
+    const frontagePct = dn3Pts.length ? (covered / dn3Pts.length) * 100 : 0;
+    expect(frontagePct).toBeGreaterThanOrEqual(55);
+
+    // Measure median nearest-neighbor gap across core buildings
+    const gaps: number[] = [];
+    for (let i = 0; i < gis.buildings.length; i++) {
+      const a = gis.buildings[i];
+      let best = Infinity;
+      for (let j = 0; j < gis.buildings.length; j++) {
+        if (i === j) continue;
+        const b = gis.buildings[j];
+        const edgeDist = Math.hypot(a.cx - b.cx, a.cz - b.cz) - (a.radius + b.radius) * 0.7;
+        if (edgeDist < best) best = edgeDist;
+      }
+      if (Number.isFinite(best)) gaps.push(Math.max(0, best));
+    }
+    gaps.sort((x, y) => x - y);
+    const medianGap = gaps[Math.floor(gaps.length / 2)] ?? 99;
+    expect(medianGap).toBeLessThanOrEqual(12);
+
+    // Verify NavGrid A* connectivity between iconic landmarks
+    const nav = new NavGrid(gis);
+    const parc = gis.getLandmark('parc');
+    const primarie = gis.getLandmark('primarie');
+    const halta = gis.getLandmark('halta');
+    expect(nav.findPath(parc.x, parc.z, primarie.x, primarie.z, 900).length).toBeGreaterThan(2);
+    expect(nav.findPath(primarie.x, primarie.z, halta.x, halta.z, 900).length).toBeGreaterThan(2);
   });
 });

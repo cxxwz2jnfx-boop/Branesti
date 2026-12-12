@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "check:strings": "node scripts/check-strings.mjs",
+    "measure:density": "node scripts/measure-density.mjs",
     "build": "npm run check:strings && npx tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
