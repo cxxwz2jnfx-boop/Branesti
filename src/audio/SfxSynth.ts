@@ -387,6 +387,44 @@ export class SfxSynth {
         this.noiseBurst(ctx, master, now + 0.1, 0.4, 340, 0.28);
         break;
       }
+      case 'voice_low':
+      case 'voice_mid':
+      case 'voice_high':
+      case 'voice_radio': {
+        // Stylized 3-syllable formant vocal cadence for Romanian NPC dialogue
+        const baseHz = id === 'voice_low' ? 128 : id === 'voice_high' ? 235 : 168;
+        const isRadio = id === 'voice_radio';
+        const syllables = isRadio ? 2 : 3;
+        for (let s = 0; s < syllables; s++) {
+          const t0 = now + s * 0.088;
+          const dur = 0.068;
+          const osc = ctx.createOscillator();
+          osc.type = isRadio ? 'sawtooth' : 'triangle';
+          const pitch = baseHz * (0.94 + ((s * 37) % 19) * 0.012);
+          osc.frequency.setValueAtTime(pitch, t0);
+          osc.frequency.exponentialRampToValueAtTime(pitch * (s === syllables - 1 ? 0.88 : 1.07), t0 + dur);
+          const formant = ctx.createBiquadFilter();
+          formant.type = 'bandpass';
+          formant.frequency.setValueAtTime(isRadio ? 1350 : baseHz * 4.4, t0);
+          formant.Q.value = isRadio ? 2.6 : 1.8;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.14, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(formant);
+          formant.connect(g);
+          g.connect(master);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.015);
+        }
+        if (isRadio) this.noiseBurst(ctx, master, now, 0.16, 2100, 0.08);
+        break;
+      }
+      case 'voice_gasp': {
+        this.noiseBurst(ctx, master, now, 0.14, 1550, 0.18);
+        this.tone(ctx, master, 'triangle', 260, 175, now, 0.14, 0.14);
+        break;
+      }
       default: {
         this.tone(ctx, master, 'sine', 440, 440, now, 0.06, 0.1);
       }

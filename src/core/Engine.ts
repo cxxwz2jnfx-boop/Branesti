@@ -778,6 +778,9 @@ export class Engine {
     });
 
     this.bus.on('photoCaptured', (photo) => {
+      if (!photo.nightVision && this.player.layer === 'exterior') {
+        this.npcs.reactToFlash(this.player.position, 14);
+      }
       this.uiState.setState('photo_review');
       this.photoModal.open(photo, () => {
         this.uiState.setState('playing');
@@ -1438,6 +1441,18 @@ export class Engine {
     const dir = new THREE.Vector3();
     this.camera.getWorldPosition(origin);
     this.camera.getWorldDirection(dir);
+
+    // Nearby NPCs flinch, flee gunshots & report witnessed street firearms discharge
+    if (this.player.layer === 'exterior') {
+      const gunReact = this.npcs.reactToGunshot(this.player.position, 28, true);
+      if (gunReact.witnessName && !this.police.isWanted(this.clock.day)) {
+        this.alert.addHeat(22);
+        this.bus.emit('subtitle', {
+          text: `${gunReact.witnessName}: "Focuri de arma pe strada! Alo, 112?!"`,
+          duration: 3.8,
+        });
+      }
+    }
 
     // 1. Check Monsters / Ghosts first
     const hit = this.horrorDirector.shootRay(origin, dir, shot.damage, shot.range);
@@ -2760,7 +2775,10 @@ export class Engine {
         }
 
         // Interactive Romanian NPCs, Special Hour Events, World Props & Horror Atmosphere FX
-        this.npcs.update(dt, this.elapsedSec, this.player.position);
+        this.npcs.update(dt, this.elapsedSec, this.player.position, {
+          eclipsePhase: this.weather.eclipsePhase,
+          threats: this.horrorDirector.getAllActiveCreaturePositions(),
+        });
         this.worldEvents.update(dt, this.elapsedSec, this.player.position, this.player.layer === 'exterior');
         // Unified Left-Click Action: shoots active firearm, puffs smoke, sips beer, OR uses/throws currently held hotbar item!
         if (gameplayActive && !this.dslr.isEquipped && !this.vehicle.isPlayerInside) {

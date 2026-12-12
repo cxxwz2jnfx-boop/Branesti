@@ -4,7 +4,13 @@ import type { EventBus } from '../core/EventBus';
 import type { BranestiGIS } from '../gis/BranestiGIS';
 import type { ItemId } from '../items/ItemDatabase';
 import type { InventorySystem } from '../player/InventorySystem';
-import { createHumanoidRig, type AnimatedHumanoid, type CivilianLookOptions } from '../world/HumanoidRig';
+import {
+  createHumanoidRig,
+  type AnimatedHumanoid,
+  type CivilianLookOptions,
+  type NpcAnimState,
+} from '../world/HumanoidRig';
+import type { EclipsePhaseId } from '../core/QAHooks';
 import type { HoboCampSpot } from '../world/StreetFurniture';
 
 export type NpcId = keyof typeof RO.NPCS.LIST;
@@ -39,12 +45,24 @@ export interface InteractiveNpc {
   rig: AnimatedHumanoid;
   isContrabandDealer?: boolean;
   isStreetNpc?: boolean;
+  keepExactPos?: boolean;
   wanderRadius?: number;
+  baseAnimState: NpcAnimState;
+  voiceTone: 'voice_low' | 'voice_mid' | 'voice_high' | 'voice_radio';
+  reactionState: NpcAnimState | null;
+  reactionTimer: number;
+  fleeDirX: number;
+  fleeDirZ: number;
   hp: number;
   maxHp: number;
   isDown: boolean;
   downTimer: number;
   knockVel: THREE.Vector3;
+}
+
+export interface NpcUpdateContext {
+  eclipsePhase?: EclipsePhaseId;
+  threats?: { x: number; z: number }[];
 }
 
 export interface NpcHitResult {
@@ -711,6 +729,28 @@ export class NpcSystem {
       rig.root.position.set(nx, y, nz);
       rig.root.rotation.y = sp.yaw;
 
+      const baseAnimState: NpcAnimState =
+        sp.id === 'mircea_cimpoeas'
+          ? 'shopkeeper_tend'
+          : sp.look.prop === 'cigarette'
+          ? 'smoke_idle'
+          : sp.look.prop === 'phone'
+          ? 'phone_check'
+          : sp.id === 'juglan_darius' || sp.id === 'milita_andrei' || sp.id === 'miron_constantin'
+          ? 'hobo_warm_hands'
+          : sp.id === 'mihai_postolache'
+          ? 'police_patrol'
+          : 'idle_shift';
+
+      const voiceTone: InteractiveNpc['voiceTone'] =
+        sp.id === 'bejenaru_andreea'
+          ? 'voice_high'
+          : sp.id === 'mihai_postolache' || sp.id === 'mircea_cimpoeas' || sp.id === 'chirea_radu' || sp.id === 'miron_constantin'
+          ? 'voice_low'
+          : sp.look.prop === 'radio'
+          ? 'voice_radio'
+          : 'voice_mid';
+
       this.group.add(rig.root);
       this.npcs.push({
         id: sp.id,
@@ -730,7 +770,14 @@ export class NpcSystem {
         rig,
         isContrabandDealer: sp.isContrabandDealer,
         isStreetNpc: sp.isStreetNpc,
+        keepExactPos: sp.keepExactPos,
         wanderRadius: sp.wanderRadius,
+        baseAnimState,
+        voiceTone,
+        reactionState: null,
+        reactionTimer: 0,
+        fleeDirX: 0,
+        fleeDirZ: 0,
         hp: 100,
         maxHp: 100,
         isDown: false,
@@ -751,6 +798,8 @@ export class NpcSystem {
       n.hp = n.maxHp;
       n.isDown = false;
       n.downTimer = 0;
+      n.reactionState = null;
+      n.reactionTimer = 0;
       n.knockVel.set(0, 0, 0);
       n.position.copy(n.homePos);
       n.rig.root.position.copy(n.position);
@@ -973,7 +1022,7 @@ export class NpcSystem {
         remainingSec: pendingChoices ? 16.0 : 5.5,
         choices: pendingChoices,
       };
-      this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.45 });
+      this.bus.emit('sfxTrigger', { id: npc.voiceTone, x: npc.position.x, y: npc.position.y + 1.6, z: npc.position.z, volume: 0.6 });
       return;
     }
 
@@ -1003,7 +1052,7 @@ export class NpcSystem {
       npc.completedStory = true;
     }
 
-    this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.55 });
+    this.bus.emit('sfxTrigger', { id: npc.voiceTone, x: npc.position.x, y: npc.position.y + 1.6, z: npc.position.z, volume: 0.65 });
 
     if (!npc.giftGiven && npc.giftItems && npc.giftItems.length > 0) {
       npc.giftGiven = true;
@@ -1017,7 +1066,71 @@ export class NpcSystem {
     }
   }
 
-  public update(dt: number, timeSec: number, playerPos: THREE.Vector3): void {
+  /**
+   * DSLR flash blind/flinch reaction for nearby NPCs within radius.
+   */
+  public reactToFlash(origin: THREE.Vector3, radius = 14): number {
+    let affected = 0;
+    let firstSpeaker: InteractiveNpc | null = null;
+    for (const npc of this.npcs) {
+      if (npc.isDown) continue;
+      const dist = Math.hypot(npc.position.x - origin.x, npc.position.z - origin.z);
+      if (dist <= radius) {
+        npc.reactionState = 'flinch';
+        npc.reactionTimer = 2.4;
+        affected++;
+        if (!firstSpeaker) firstSpeaker = npc;
+      }
+    }
+    if (firstSpeaker) {
+      this.bus.emit('sfxTrigger', {
+        id: 'voice_gasp',
+        x: firstSpeaker.position.x,
+        y: firstSpeaker.position.y + 1.6,
+        z: firstSpeaker.position.z,
+        volume: 0.55,
+      });
+      this.bus.emit('subtitle', {
+        text: `${firstSpeaker.nameRo}: "Au! Opreste blitul ala, m-ai orbit!"`,
+        duration: 3.4,
+      });
+    }
+    return affected;
+  }
+
+  /**
+   * Gunshot / street-crime reaction: nearby NPCs flinch, sprint away to shelter, and witness crimes.
+   */
+  public reactToGunshot(origin: THREE.Vector3, radius = 28, byPlayer = true): { affected: number; witnessName: string | null } {
+    let affected = 0;
+    let witnessName: string | null = null;
+    for (const npc of this.npcs) {
+      if (npc.isDown) continue;
+      const dx = npc.position.x - origin.x;
+      const dz = npc.position.z - origin.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= radius) {
+        affected++;
+        const len = Math.max(0.01, dist);
+        npc.fleeDirX = dx / len;
+        npc.fleeDirZ = dz / len;
+        npc.reactionState = npc.keepExactPos ? 'crouch_scared' : 'flee_sprint';
+        npc.reactionTimer = 5.5;
+        if (byPlayer && !witnessName && !npc.isContrabandDealer && dist < 24) {
+          witnessName = npc.nameRo;
+        }
+      }
+    }
+    if (affected > 0) {
+      this.bus.emit('sfxTrigger', { id: 'voice_gasp', x: origin.x, y: origin.y + 1.5, z: origin.z, volume: 0.65 });
+    }
+    return { affected, witnessName };
+  }
+
+  public update(dt: number, timeSec: number, playerPos: THREE.Vector3, ctx?: NpcUpdateContext): void {
+    const eclipsePhase: EclipsePhaseId = ctx?.eclipsePhase ?? 'TOTALITATE';
+    const threats = ctx?.threats ?? [];
+
     if (this.activeDialogue) {
       this.activeDialogue.remainingSec -= dt;
       const distSpeaker = Math.hypot(playerPos.x - this.activeDialogue.npcX, playerPos.z - this.activeDialogue.npcZ);
@@ -1055,6 +1168,8 @@ export class NpcSystem {
         if (npc.downTimer <= 0) {
           npc.isDown = false;
           npc.hp = npc.maxHp;
+          npc.reactionState = null;
+          npc.reactionTimer = 0;
           npc.position.copy(npc.homePos);
           npc.rig.root.position.copy(npc.position);
           npc.rig.root.rotation.set(0, npc.yaw, 0);
@@ -1069,39 +1184,138 @@ export class NpcSystem {
       const dist = Math.sqrt(distSq);
       npc.rig.setLodDistance?.(distSq);
 
-      let walkSpeed = 0;
-      // Gentle ambient strolling for wandering street locals when player is not right in front talking
-      if (npc.wanderRadius && dist > 4.2) {
-        const ang = timeSec * 0.22 + i * 1.9;
-        const tx = npc.homePos.x + Math.cos(ang) * npc.wanderRadius;
-        const tz = npc.homePos.z + Math.sin(ang * 0.7) * (npc.wanderRadius * 0.7);
-        const wx = tx - npc.position.x;
-        const wz = tz - npc.position.z;
-        const wd = Math.hypot(wx, wz);
-        if (wd > 0.6) {
-          const step = Math.min(wd, 1.35 * dt);
-          const nx = npc.position.x + (wx / wd) * step;
-          const nz = npc.position.z + (wz / wd) * step;
-          if (!this.gis.isRoadOrRail(nx, nz, 0.8)) {
-            npc.position.set(nx, this.gis.elevation.getWalkableHeight(nx, nz), nz);
-            npc.yaw = Math.atan2(wx, wz);
-            npc.rig.root.position.copy(npc.position);
-            npc.rig.root.rotation.y = npc.yaw;
-            walkSpeed = 1.35;
+      // Threat proximity panic check (monsters within 14m)
+      if (threats.length > 0 && npc.reactionTimer <= 0) {
+        for (let t = 0; t < threats.length; t++) {
+          const tdx = npc.position.x - threats[t].x;
+          const tdz = npc.position.z - threats[t].z;
+          const tdSq = tdx * tdx + tdz * tdz;
+          if (tdSq < 14 * 14) {
+            const td = Math.max(0.1, Math.sqrt(tdSq));
+            npc.fleeDirX = tdx / td;
+            npc.fleeDirZ = tdz / td;
+            npc.reactionState = npc.keepExactPos ? 'crouch_scared' : 'flee_sprint';
+            npc.reactionTimer = 3.2;
+            break;
           }
         }
       }
 
-      // Smoothly turn to face the player when nearby
-      if (dist < 11 && walkSpeed === 0) {
+      let walkSpeed = 0;
+      let desiredAnim: NpcAnimState = npc.baseAnimState;
+      const isSpeaking = this.activeDialogue?.npcId === npc.id;
+
+      // Active timed reaction (flinch -> flee -> crouch shelter)
+      if (npc.reactionTimer > 0) {
+        npc.reactionTimer = Math.max(0, npc.reactionTimer - dt);
+        desiredAnim = npc.reactionState ?? 'crouch_scared';
+        if (desiredAnim === 'flee_sprint' && !npc.keepExactPos) {
+          const fleeSpeed = 4.2;
+          const nx = npc.position.x + npc.fleeDirX * fleeSpeed * dt;
+          const nz = npc.position.z + npc.fleeDirZ * fleeSpeed * dt;
+          const homeDist = Math.hypot(nx - npc.homePos.x, nz - npc.homePos.z);
+          if (homeDist < 22 && !this.gis.isRoadOrRail(nx, nz, 0.7)) {
+            npc.position.set(nx, this.gis.elevation.getWalkableHeight(nx, nz), nz);
+            npc.yaw = Math.atan2(npc.fleeDirX, npc.fleeDirZ);
+            npc.rig.root.position.copy(npc.position);
+            npc.rig.root.rotation.y = npc.yaw;
+            walkSpeed = fleeSpeed;
+          } else {
+            desiredAnim = 'crouch_scared';
+          }
+        }
+        if (npc.reactionTimer <= 0) npc.reactionState = null;
+      } else if (isSpeaking) {
+        desiredAnim = 'talk_gesture';
+      } else {
+        // Eclipse-clock routine scheduling
+        const isDarkEclipse = eclipsePhase === 'TOTALITATE';
+        const isDusk = eclipsePhase === 'INTUNECARE';
+
+        // Wandering street locals stroll during PENUMBRA/ZORI, retreat home during TOTALITATE
+        if (npc.wanderRadius && dist > 4.2 && !npc.keepExactPos) {
+          const targetX = isDarkEclipse
+            ? npc.homePos.x
+            : npc.homePos.x + Math.cos(timeSec * 0.22 + i * 1.9) * npc.wanderRadius * (isDusk ? 0.5 : 1.0);
+          const targetZ = isDarkEclipse
+            ? npc.homePos.z
+            : npc.homePos.z + Math.sin((timeSec * 0.22 + i * 1.9) * 0.7) * (npc.wanderRadius * 0.7) * (isDusk ? 0.5 : 1.0);
+          const wx = targetX - npc.position.x;
+          const wz = targetZ - npc.position.z;
+          const wd = Math.hypot(wx, wz);
+          if (wd > 0.65) {
+            const stepSpd = isDarkEclipse ? 1.85 : 1.35;
+            const step = Math.min(wd, stepSpd * dt);
+            const nx = npc.position.x + (wx / wd) * step;
+            const nz = npc.position.z + (wz / wd) * step;
+            if (!this.gis.isRoadOrRail(nx, nz, 0.8)) {
+              npc.position.set(nx, this.gis.elevation.getWalkableHeight(nx, nz), nz);
+              npc.yaw = Math.atan2(wx, wz);
+              npc.rig.root.position.copy(npc.position);
+              npc.rig.root.rotation.y = npc.yaw;
+              walkSpeed = stepSpd;
+              desiredAnim = 'walk';
+            }
+          }
+        }
+
+        if (walkSpeed === 0) {
+          // Ambient character-specific pose cycles
+          if (npc.baseAnimState === 'smoke_idle') {
+            desiredAnim = ((timeSec + i * 2.3) % 9.0) < 2.6 ? 'smoke_drag' : 'smoke_idle';
+          } else if (npc.baseAnimState === 'hobo_warm_hands') {
+            desiredAnim = isDarkEclipse || isDusk ? 'hobo_warm_hands' : 'idle_shift';
+          } else if (npc.baseAnimState === 'shopkeeper_tend') {
+            desiredAnim = isDarkEclipse ? 'idle_shift' : 'shopkeeper_tend';
+          } else if (!npc.completedStory && !npc.isStreetNpc && dist > 4.2 && dist < 9.5) {
+            // Story guides wave to catch the player's attention before first talk
+            desiredAnim = 'wave';
+          } else if (npc.completedStory && npc.id === 'tanasescu_david' && dist < 5.5) {
+            desiredAnim = 'point';
+          } else if (isDarkEclipse && npc.isStreetNpc && !npc.isContrabandDealer) {
+            desiredAnim = 'hobo_warm_hands';
+          }
+        }
+      }
+
+      // >= 2.0m personal spacing separation against other NPCs (prevents overlapping clusters)
+      if (!npc.keepExactPos && dist < 45) {
+        for (let j = i + 1; j < this.npcs.length; j++) {
+          const other = this.npcs[j];
+          if (other.isDown) continue;
+          const sx = npc.position.x - other.position.x;
+          const sz = npc.position.z - other.position.z;
+          const sdSq = sx * sx + sz * sz;
+          if (sdSq > 0.0001 && sdSq < 2.15 * 2.15) {
+            const sd = Math.sqrt(sdSq);
+            const push = (2.15 - sd) * Math.min(1, dt * 3.5);
+            const px = (sx / sd) * push;
+            const pz = (sz / sd) * push;
+            const candX = npc.position.x + px;
+            const candZ = npc.position.z + pz;
+            if (!this.gis.isRoadOrRail(candX, candZ, 0.7)) {
+              npc.position.set(candX, this.gis.elevation.getWalkableHeight(candX, candZ), candZ);
+              npc.rig.root.position.copy(npc.position);
+            }
+          }
+        }
+      }
+
+      // 8m smooth look-at head tracking + natural body turn
+      let lookYawOffset = 0;
+      if (dist < 8.0 && walkSpeed === 0 && npc.reactionTimer <= 0) {
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - npc.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        npc.yaw += diff * Math.min(1, dt * 4.5);
+        lookYawOffset = Math.max(-0.78, Math.min(0.78, diff));
+        npc.yaw += diff * Math.min(1, dt * 4.2);
         npc.rig.root.rotation.y = npc.yaw;
       }
 
+      npc.rig.setTalking?.(isSpeaking);
+      npc.rig.setLookAtYaw?.(lookYawOffset);
+      npc.rig.setAnimState?.(desiredAnim);
       npc.rig.animate(timeSec + i * 1.1, walkSpeed, false);
     }
   }
