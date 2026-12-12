@@ -3530,8 +3530,26 @@ export class Engine {
         this.lightPool.setNightFactor(this.weather.lampFactor);
         this.lightPool.update(this.player.position.x, this.player.position.z, this.elapsedSec, this.clock.dread);
 
-        // Spatial audio & adaptive horror drone
-        this.audio.updateListener(this.player.position.x, this.player.position.y, this.player.position.z);
+        // Spatial audio (6-bus HRTF + per-district reverb) & adaptive horror drone
+        this.audio.updateListener(
+          this.player.position.x,
+          this.player.position.y,
+          this.player.position.z,
+          this.player.yaw,
+          this.player.pitch
+        );
+        const zId = this.zoneDetector.current.id;
+        const acEnv =
+          this.player.layer === 'sewer'
+            ? 'sewer'
+            : this.player.layer === 'interior'
+            ? 'interior'
+            : zId === 'padure' || zId === 'canton'
+            ? 'forest'
+            : zId === 'lac' || zId === 'pod'
+            ? 'lake'
+            : 'open_town';
+        this.audio.setAcousticEnvironment(acEnv);
         this.radio.update(dt, this.audio.audioContext, this.audio.ambienceDestination, {
           inVehicle: this.vehicle.isPlayerInside && gameplayActive,
           engineRunning: this.vehicle.engineRunning,

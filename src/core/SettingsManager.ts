@@ -53,7 +53,10 @@ export interface GameSettings {
 
   // Tab 3: Audio, gameplay, and controls
   masterVolume: number; // 0-100
+  musicVolume: number; // 0-100
   sfxVolume: number; // 0-100
+  voiceVolume: number; // 0-100
+  uiVolume: number; // 0-100
   ambienceVolume: number; // 0-100
   dayLengthMin: 12 | 18 | 24 | 36 | 48;
   pauseInQuickMenus: boolean;
@@ -126,7 +129,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   defaultExifStamp: true,
 
   masterVolume: 80,
+  musicVolume: 75,
   sfxVolume: 85,
+  voiceVolume: 85,
+  uiVolume: 80,
   ambienceVolume: 75,
   dayLengthMin: 24,
   pauseInQuickMenus: false,

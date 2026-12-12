@@ -370,7 +370,10 @@ export class SettingsUI {
 
     if (searchingAll || this.activeTab === 'audio') {
       addRange(RO.SETTINGS.MASTER_VOL, s.masterVolume, 0, 100, 5, '%', (v) => this.settings.update({ masterVolume: v }));
+      addRange('Volum Muzică Adaptivă', s.musicVolume, 0, 100, 5, '%', (v) => this.settings.update({ musicVolume: v }));
       addRange(RO.SETTINGS.SFX_VOL, s.sfxVolume, 0, 100, 5, '%', (v) => this.settings.update({ sfxVolume: v }));
+      addRange('Volum Voci & Dialoguri', s.voiceVolume, 0, 100, 5, '%', (v) => this.settings.update({ voiceVolume: v }));
+      addRange('Volum Interfață UI', s.uiVolume, 0, 100, 5, '%', (v) => this.settings.update({ uiVolume: v }));
       addRange(RO.SETTINGS.AMBIENCE_VOL, s.ambienceVolume, 0, 100, 5, '%', (v) =>
         this.settings.update({ ambienceVolume: v })
       );
