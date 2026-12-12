@@ -72,6 +72,12 @@ export interface HudRenderState {
   lei?: number;
   screenWaypoint?: ScreenWaypointMarker | null;
   customPinMarker?: ScreenWaypointMarker | null;
+  hudMode?: 'minimal' | 'standard' | 'complet' | 'hidden';
+  hudScale?: number;
+  hudOpacity?: number;
+  hudShowObjective?: boolean;
+  hudShowVitals?: boolean;
+  hudShowCompass?: boolean;
 }
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 12;
@@ -116,8 +122,13 @@ export class HUD {
   private hitmarkerEl: HTMLDivElement;
   private waypointEl: HTMLDivElement;
   private customPinEl: HTMLDivElement;
+  private dmgArcEl: HTMLDivElement;
+  private compassEl: HTMLDivElement;
   private hitmarkerTimer = 0;
   private bloodSplashTimer = 0;
+  private dmgArcTimer = 0;
+  private dmgArcAngleDeg = 0;
+  private objectiveRevealTimer = 0;
   private buffsEl: HTMLDivElement;
   private lastQuickSignature = '';
   private lastBuffSignature = '';
@@ -143,6 +154,11 @@ export class HUD {
     this.root.innerHTML = `
       <div class="hud-danger-vignette" data-danger></div>
       <div class="hud-blood-splash" data-blood-splash></div>
+      <div class="hud-dmg-arc hidden" data-dmg-arc>
+        <svg viewBox="0 0 220 220" width="220" height="220">
+          <path d="M 65 24 A 92 92 0 0 1 155 24" fill="none" stroke="#ff2a3c" stroke-width="9" stroke-linecap="round"/>
+        </svg>
+      </div>
       <div class="hud-3d-wp hidden" data-wp-mission></div>
       <div class="hud-3d-wp hidden" data-wp-pin></div>
 
@@ -151,6 +167,7 @@ export class HUD {
       <div class="hud-debug-box hidden" data-debug></div>
 
       <div class="hud-top-center">
+        <div class="hud-compass-ribbon hidden" data-compass></div>
         <div class="hud-zone-clean" data-zone>${RO.ZONES.PARC}</div>
         <div data-status-banners></div>
         <div class="hud-special-event hidden" data-special-event></div>
@@ -235,6 +252,8 @@ export class HUD {
     this.hitmarkerEl = this.root.querySelector('[data-hitmarker]')!;
     this.waypointEl = this.root.querySelector('[data-wp-mission]')!;
     this.customPinEl = this.root.querySelector('[data-wp-pin]')!;
+    this.dmgArcEl = this.root.querySelector('[data-dmg-arc]')!;
+    this.compassEl = this.root.querySelector('[data-compass]')!;
     this.buffsEl = this.root.querySelector('[data-buffs]')!;
 
     this.dialogueEl.addEventListener('click', (e) => {
@@ -266,22 +285,68 @@ export class HUD {
     this.bloodSplashOverlay.style.opacity = '0.85';
   }
 
+  public flashDamageFrom(relativeAngleRad: number): void {
+    this.dmgArcAngleDeg = (relativeAngleRad * 180) / Math.PI;
+    this.dmgArcTimer = 1.05;
+    this.dmgArcEl.classList.remove('hidden');
+    this.dmgArcEl.style.transform = `translate(-50%, -50%) rotate(${this.dmgArcAngleDeg.toFixed(1)}deg)`;
+    this.dmgArcEl.style.opacity = '0.95';
+  }
+
   public update(s: HudRenderState): void {
     this.root.classList.toggle('hidden', !s.visible);
     if (!s.visible) return;
 
+    const mode = s.hudMode ?? 'minimal';
+    const isMinimal = mode === 'minimal';
+    const isComplet = mode === 'complet';
+    const scale = Math.max(0.75, Math.min(1.5, (s.hudScale ?? 100) / 100));
+    const opacity = Math.max(0.4, Math.min(1.0, (s.hudOpacity ?? 92) / 100));
+    this.root.style.setProperty('--hud-scale', scale.toFixed(2));
+    this.root.style.setProperty('--hud-opacity', opacity.toFixed(2));
+    this.root.dataset.hudMode = mode;
+
+    // Compass ribbon (Standard / Complet when toggled on; hidden in Minimal to stay <=4 elements)
+    const showCompass = !isMinimal && (s.hudShowCompass ?? true);
+    this.compassEl.classList.toggle('hidden', !showCompass);
+    if (showCompass) {
+      const deg = Math.round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360);
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SV', 'V', 'NV'];
+      const card = dirs[Math.round(deg / 45) % 8];
+      const lm = s.nearestLandmarkHint ? ` · ${s.nearestLandmarkHint}` : '';
+      this.compassEl.textContent = `${card} ${String(deg).padStart(3, '0')}°${lm}`;
+    }
+
+    this.zoneEl.classList.toggle('hidden', isMinimal);
     this.zoneEl.textContent = s.zoneName;
 
-    // Compact single-line mission objective top-left (zero essay wall)
+    // Compact single-line mission objective top-left (auto-hides in Minimal after 6s fade-in)
     const shortObj = s.objectiveText.split('—')[0].trim();
     if (shortObj !== this.lastObjective) {
       this.lastObjective = shortObj;
+      this.objectiveRevealTimer = 6.0;
       this.objectiveEl.innerHTML = `<span class="hud-obj-star">★</span><span>${shortObj}</span>`;
     }
+    if (this.objectiveRevealTimer > 0) {
+      this.objectiveRevealTimer = Math.max(0, this.objectiveRevealTimer - 0.016);
+    }
+    const showObj = (s.hudShowObjective ?? true) && (!isMinimal || this.objectiveRevealTimer > 0);
+    this.objectiveEl.classList.toggle('hidden', !showObj);
     this.objectiveEl.style.top = s.showFps ? '44px' : '14px';
 
-    // Crisp minimal top-right clock above rotating minimap
-    this.clockEl.textContent = `ZIUA ${s.day} · ${s.timeStr}`;
+    // Crisp minimal top-right clock (includes Cordon Level in Complet, zone hint in Minimal)
+    this.clockEl.textContent = isComplet
+      ? `ZIUA ${s.day} · ${s.timeStr} · CL${s.cordonLevel} · ${s.phase}`
+      : isMinimal
+      ? `Z${s.day} · ${s.timeStr} · ${s.zoneName}`
+      : `ZIUA ${s.day} · ${s.timeStr}`;
+
+    // Directional damage indicator decay
+    if (this.dmgArcTimer > 0) {
+      this.dmgArcTimer = Math.max(0, this.dmgArcTimer - 0.016);
+      this.dmgArcEl.style.opacity = Math.min(0.95, (this.dmgArcTimer / 1.05) * 0.95).toFixed(2);
+      if (this.dmgArcTimer <= 0) this.dmgArcEl.classList.add('hidden');
+    }
 
     const hp = Math.round(s.health);
     const san = Math.round(s.sanity);
@@ -304,8 +369,10 @@ export class HUD {
       this.bloodSplashOverlay.style.opacity = '0';
     }
 
-    const allHigh = hp > 85 && san > 85 && hun > 85 && s.wardIntegrity === null;
-    this.vitalsWrap.style.opacity = allHigh ? '0.82' : '1.0';
+    const showVitals = s.hudShowVitals ?? true;
+    this.vitalsWrap.classList.toggle('hidden', !showVitals);
+    const allHigh = hp > 85 && san > 85 && hun > 85 && s.wardIntegrity === null && stam >= 98;
+    this.vitalsWrap.style.opacity = isComplet ? '1.0' : allHigh ? (isMinimal ? '0.18' : '0.68') : '1.0';
 
     if (s.wardIntegrity !== null) {
       this.wardRow.classList.remove('hidden');

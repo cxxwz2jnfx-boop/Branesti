@@ -241,7 +241,8 @@ export class Engine {
   private fpsSmoothed = 60;
   private frameMsSmoothed = 16.6;
   private showDebug = false;
-  private hudMode: HudModeId = 'standard';
+  private hudMode: HudModeId = 'minimal';
+  private qaHudOverride: HudModeId | null = null;
   private consoleErrorCount = 0;
   private pandarScrambledUntil = 0;
   private vipPassUntil = 0;
@@ -2521,6 +2522,43 @@ export class Engine {
     this.selectHotbarSlot(idx);
   }
 
+  private computeRelativeAngleTo(tx: number, tz: number): number {
+    const dx = tx - this.player.position.x;
+    const dz = tz - this.player.position.z;
+    const fwd = this.player.getForwardDirection();
+    const fwdAngle = Math.atan2(fwd.x, fwd.z);
+    const targetAngle = Math.atan2(dx, dz);
+    return targetAngle - fwdAngle;
+  }
+
+  private triggerDirectionalDamageFromNearestCreature(): void {
+    const creatures = this.horrorDirector.getAllActiveCreaturePositions();
+    let bestD = Infinity;
+    let best: { x: number; z: number } | null = null;
+    for (const c of creatures) {
+      const d = Math.hypot(c.x - this.player.position.x, c.z - this.player.position.z);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    this.hud.flashDamageFrom(best ? this.computeRelativeAngleTo(best.x, best.z) : 0);
+  }
+
+  private triggerDirectionalDamageFromNearestOfficer(): void {
+    let bestD = Infinity;
+    let best: { x: number; z: number } | null = null;
+    for (const o of this.police.officers) {
+      if (!o.active || o.isDown) continue;
+      const d = Math.hypot(o.position.x - this.player.position.x, o.position.z - this.player.position.z);
+      if (d < bestD) {
+        bestD = d;
+        best = o.position;
+      }
+    }
+    this.hud.flashDamageFrom(best ? this.computeRelativeAngleTo(best.x, best.z) : 0);
+  }
+
   private projectWorldMarker(wx: number, wy: number, wz: number, label: string, color: string): ScreenWaypointMarker | null {
     const distM = Math.round(Math.hypot(wx - this.player.position.x, wz - this.player.position.z));
     const v = new THREE.Vector3(wx, wy, wz);
@@ -3184,6 +3222,7 @@ export class Engine {
             damagePlayer: (amt, src) => {
               this.vitals.damage(amt, src);
               this.player.addShake(0.45);
+              this.triggerDirectionalDamageFromNearestCreature();
             },
           },
           this.player.getForwardDirection(),
@@ -3285,6 +3324,7 @@ export class Engine {
             this.vitals.damage(dmg, officerName);
             this.player.addShake(0.32);
             this.hud.flashBloodSplash();
+            this.triggerDirectionalDamageFromNearestOfficer();
           },
         });
 
@@ -3563,8 +3603,17 @@ export class Engine {
       activeBuffs.push({ icon: '', label: `${stage} ${Math.ceil(this.drunkTimer)}s`, color: '#f5b841' });
     }
 
+    const activeHudMode: HudModeId = this.qaHudOverride ?? sCfg.hudMode;
+    this.hudMode = activeHudMode;
+
     this.hud.update({
-      visible: this.hudMode !== 'hidden' && (state === 'playing' || state === 'phone' || state === 'inventory') && !aimingDslr,
+      visible: activeHudMode !== 'hidden' && (state === 'playing' || state === 'phone' || state === 'inventory') && !aimingDslr,
+      hudMode: activeHudMode,
+      hudScale: sCfg.hudScale,
+      hudOpacity: sCfg.hudOpacity,
+      hudShowObjective: sCfg.hudShowObjective,
+      hudShowVitals: sCfg.hudShowVitals,
+      hudShowCompass: sCfg.hudShowCompass,
       yaw: this.player.yaw,
       zoneName: this.zoneDetector.current.nameRo,
       nearestLandmarkHint: this.computeNearestLandmarkHint(),
@@ -3649,9 +3698,14 @@ export class Engine {
           : null,
     });
 
-    // Heading-up rotating radar Minimap HUD (always visible in gameplay, hides cleanly during DSLR viewfinder / menu)
+    // Heading-up rotating radar Minimap HUD (respects Minimal HUD mode & per-element toggle)
     this.minimap.update({
-      visible: this.hudMode !== 'hidden' && this.hudMode !== 'minimal' && state === 'playing' && !aimingDslr,
+      visible:
+        activeHudMode !== 'hidden' &&
+        activeHudMode !== 'minimal' &&
+        sCfg.hudShowMinimap &&
+        state === 'playing' &&
+        !aimingDslr,
       playerX: this.player.position.x,
       playerZ: this.player.position.z,
       playerYaw: this.player.yaw,
@@ -4457,6 +4511,7 @@ export class Engine {
         return false;
       },
       hud: (mode: HudModeId) => {
+        this.qaHudOverride = mode;
         this.hudMode = mode;
       },
       stats,

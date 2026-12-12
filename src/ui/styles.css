@@ -3012,3 +3012,45 @@ body,
 .btn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
+
+/* Phase 5.2 HUD declutter, scale/opacity customization & directional damage indicator */
+.hud-root {
+  opacity: var(--hud-opacity, 0.92);
+}
+
+.hud-top-right-clean,
+.hud-bottom-left-clean,
+.hud-bottom-center-mc,
+.hud-objective-clean,
+.hud-top-center {
+  zoom: var(--hud-scale, 1);
+}
+
+.hud-bottom-left-clean {
+  transition: opacity 0.35s ease;
+}
+
+.hud-compass-ribbon {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #cbd8e8;
+  background: rgba(8, 12, 20, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 3px 12px;
+  border-radius: 3px;
+  margin-bottom: 4px;
+}
+
+.hud-dmg-arc {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 220px;
+  pointer-events: none;
+  transform-origin: center center;
+  filter: drop-shadow(0 0 12px rgba(255, 32, 48, 0.85));
+  z-index: 26;
+  transition: opacity 0.12s linear;
+}

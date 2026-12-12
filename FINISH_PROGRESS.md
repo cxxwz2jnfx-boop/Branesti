@@ -43,7 +43,7 @@
 
 ## Phase 5 — UI/UX Overhaul & Diacritics Restoration (P0)
 - [x] **[P0] 5.1** VERIFIED — Bundled local Latin-ext `@fontsource/barlow-condensed` & `@fontsource/jetbrains-mono` offline via Vite, created `UiIcons.ts` (50 tactical SVG icons, 0 UI emojis remaining), restored 4,021 proper comma-below Romanian diacritics (`ă â î ș ț`, 0 cedillas) across 30+ UI/story files, polished DSLR viewfinder labels (`AF BLOCAT · SUBIECT: ...`), and inverted `scripts/check-strings.mjs` (24/24 pass)
-- [ ] **[P0] 5.2** HUD declutter: Minimal default (<=4 permanent elements), Standard, Complet modes; contextual fade bars; small interaction labels; directional damage indicators; HUD scale 75–150%, opacity & per-element toggles
+- [x] **[P0] 5.2** VERIFIED — Decluttered HUD with `Minimal` default (<=4 permanent elements, contextual auto-fading vitals, brief 6s objective reveal), `Standard` & `Complet` modes, directional red damage indicator arcs pointing toward attackers (`hud.flashDamageFrom`), HUD scale (75–150%), HUD opacity (40–100%), and per-element toggles (`hudShowMinimap`/`Objective`/`Vitals`/`Compass`) wired live in `SettingsManager`, `HUD` & `Engine` (24/24 pass)
 - [ ] **[P0] 5.3** Main Menu cinematic redesign (black eclipse over park, letterboxed, `BRĂNEȘTI` lockup, reactive hover flicker, new-game flow w/ Moarte Permanentă, loading tips) + redesigned Pause, Settings (7 tabs w/ search & live preview), Inventory, Vector Map w/ fog-of-war & filters, Accessibility (Reduce Motion, Reduce Flashing, No-Jumpscare, colorblind, subtitle size)
 
 ## Phase 6 — Audio & Horror Direction (P0)

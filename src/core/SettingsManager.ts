@@ -60,6 +60,14 @@ export interface GameSettings {
   mouseSensitivity: number; // 0.2 - 3.0
   invertY: boolean;
   reduceMotion: boolean;
+  // Tab 5: HUD customization
+  hudMode: 'minimal' | 'standard' | 'complet';
+  hudScale: number; // 75 - 150
+  hudOpacity: number; // 40 - 100
+  hudShowMinimap: boolean;
+  hudShowObjective: boolean;
+  hudShowVitals: boolean;
+  hudShowCompass: boolean;
   keybinds: Record<ActionName, string>;
 }
 
@@ -120,6 +128,13 @@ export const DEFAULT_SETTINGS: GameSettings = {
   mouseSensitivity: 1.0,
   invertY: false,
   reduceMotion: false,
+  hudMode: 'minimal',
+  hudScale: 100,
+  hudOpacity: 92,
+  hudShowMinimap: true,
+  hudShowObjective: true,
+  hudShowVitals: true,
+  hudShowCompass: true,
   keybinds: { ...DEFAULT_KEYBINDS },
 };
 
