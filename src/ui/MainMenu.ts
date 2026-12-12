@@ -16,7 +16,8 @@ export interface MainMenuCallbacks {
     mode: GameModeId,
     difficulty: DifficultyId,
     exploreOpts: { creaturesEnabled: boolean; policeEnabled: boolean },
-    slot: number
+    slot: number,
+    permadeath?: boolean
   ) => void;
   onOpenSettings: () => void;
   onOpenGallery: () => void;
@@ -42,9 +43,10 @@ export class MainMenu {
   private selectedMode: GameModeId = 'infinite';
   private selectedDiff: DifficultyId = 'normal';
   private selectedSlot = 0;
+  private permadeath = false;
   private exploreCreatures = false;
   private explorePolice = false;
-  private activeView: MenuCameraView = 'logan';
+  private activeView: MenuCameraView = 'park';
 
   public mouseNormX = 0;
   public mouseNormY = 0;
@@ -60,6 +62,8 @@ export class MainMenu {
     const ruleRows = RO.MENU.GUIDE_RULES.map((r) => `<div class="guide-rule">- ${r}</div>`).join('');
 
     this.root.innerHTML = `
+      <div class="menu-letterbox-top"></div>
+      <div class="menu-letterbox-bot"></div>
       <div class="menu-film-grain"></div>
       <div class="main-menu-layout">
         <div class="main-menu-col">
@@ -126,8 +130,8 @@ export class MainMenu {
           <div class="menu-survivor-stamp" data-survivor-stamp></div>
           <div class="menu-cam-switcher" data-cam-switcher>
             <span class="menu-cam-label">CAMERA LIVE</span>
-            <button class="menu-cam-btn active" data-view="logan">Dacia Logan</button>
-            <button class="menu-cam-btn" data-view="park">Parc</button>
+            <button class="menu-cam-btn" data-view="logan">Dacia Logan</button>
+            <button class="menu-cam-btn active" data-view="park">Parc &amp; Eclipsă</button>
             <button class="menu-cam-btn" data-view="police">Poliție</button>
             <button class="menu-cam-btn" data-view="lake">Lacul Pustnicu</button>
           </div>
@@ -212,18 +216,8 @@ export class MainMenu {
   }
 
   public show(): void {
-    const cleanAscii = (v: string) =>
-      v
-        .replace(/[\u0103\u00e2]/g, 'a')
-        .replace(/[\u0102\u00c2]/g, 'A')
-        .replace(/\u00ee/g, 'i')
-        .replace(/\u00ce/g, 'I')
-        .replace(/[\u0219\u015f]/g, 's')
-        .replace(/[\u0218\u015e]/g, 'S')
-        .replace(/[\u021b\u0163]/g, 't')
-        .replace(/[\u021a\u0162]/g, 'T');
     const ach = this.cb.getAchievementSummary();
-    const charName = cleanAscii(this.cb.getCharacterName());
+    const charName = this.cb.getCharacterName();
     const charLbl = this.root.querySelector('[data-char-label]');
     if (charLbl) {
       charLbl.textContent = `Personaj & Realizări (${ach.unlocked}/${ach.total})`;
@@ -247,7 +241,7 @@ export class MainMenu {
         .map(
           (s) => `
           <button class="menu-slot-chip" data-load-slot="${s.slot}">
-            <span>Lumea ${s.slot + 1} · Z${s.day} (${s.timeStr}) · ${cleanAscii(s.zoneName)}</span>
+            <span>Lumea ${s.slot + 1} · Z${s.day} (${s.timeStr}) · ${s.zoneName}</span>
             <span class="slot-clues">${s.cluesCount}/7 dovezi</span>
           </button>`
         )
@@ -333,6 +327,14 @@ export class MainMenu {
       <div class="guide-header">${RO.MENU.SELECT_DIFFICULTY}</div>
       <div style="display:flex;gap:7px;">${diffHtml}</div>
       <div style="font-size:12px;color:#9aa7b8;">${RO.MENU.DIFFICULTIES[this.selectedDiff].desc}</div>
+      ${
+        this.selectedMode === 'infinite'
+          ? `<label style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid rgba(224,49,49,0.4);background:rgba(120,16,24,0.22);border-radius:6px;font-size:12px;color:#ffd0d0;cursor:pointer;">
+              <input type="checkbox" data-permadeath ${this.permadeath ? 'checked' : ''} />
+              <span><strong>Moarte Permanentă</strong> — salvarea se șterge definitiv dacă mori</span>
+            </label>`
+          : ''
+      }
       <div style="display:flex;gap:10px;margin-top:4px;">
         <button class="btn btn-primary" data-start-go style="flex:1;">${RO.MENU.START_RUN}</button>
         <button class="btn" data-new-back>${RO.MENU.BACK}</button>
@@ -366,6 +368,9 @@ export class MainMenu {
     this.newGamePanel.querySelector('[data-exp-pol]')?.addEventListener('change', (e) => {
       this.explorePolice = (e.target as HTMLInputElement).checked;
     });
+    this.newGamePanel.querySelector('[data-permadeath]')?.addEventListener('change', (e) => {
+      this.permadeath = (e.target as HTMLInputElement).checked;
+    });
 
     this.newGamePanel.querySelector('[data-start-go]')!.addEventListener('click', () => {
       this.cb.onStartNew(
@@ -375,7 +380,8 @@ export class MainMenu {
           creaturesEnabled: this.exploreCreatures,
           policeEnabled: this.explorePolice,
         },
-        this.selectedSlot
+        this.selectedSlot,
+        this.permadeath
       );
     });
 

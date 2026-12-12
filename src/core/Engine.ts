@@ -254,6 +254,8 @@ export class Engine {
   private blackoutCheckedDay = 0;
   private policeCallCooldown = 0;
   private lei = 120;
+  private permadeath = false;
+  private discoveredCells = new Set<string>();
   private highTimer = 0;
   private drunkTimer = 0;
   private activeContrabandNpcId: string | null = null;
@@ -722,12 +724,12 @@ export class Engine {
       }),
       onOpenCharacterCreator: () => this.openCharacterCreator(true),
       onContinue: (slot) => this.continueSavedGame(slot),
-      onStartNew: (mode, diff, exp, slot) => {
+      onStartNew: (mode, diff, exp, slot, permadeath) => {
         if (!this.profileManager.hasCreatedProfile()) {
-          this.openCharacterCreator(true, () => this.startNewGame(mode, diff, exp, false, slot));
+          this.openCharacterCreator(true, () => this.startNewGame(mode, diff, exp, false, slot, Boolean(permadeath)));
           return;
         }
-        this.startNewGame(mode, diff, exp, false, slot);
+        this.startNewGame(mode, diff, exp, false, slot, Boolean(permadeath));
       },
       onOpenSettings: () => this.openSettings(),
       onOpenGallery: () => this.openGallery(),
@@ -1009,6 +1011,13 @@ export class Engine {
     });
 
     this.bus.on('playerDied', () => {
+      if (this.permadeath) {
+        this.saveManager.clear(this.saveManager.activeSlot);
+        this.bus.emit('toast', {
+          text: 'MOARTE PERMANENTĂ: Salvarea acestei lumi a fost ștearsă definitiv.',
+          kind: 'danger',
+        });
+      }
       this.showEndScreen('death');
     });
 
@@ -1035,6 +1044,9 @@ export class Engine {
     this.camera.fov = s.fov;
     this.camera.updateProjectionMatrix();
     this.furniture.setVolumetricOpacity(s.volumetricFog === 'low' ? 0.05 : s.volumetricFog === 'high' ? 0.14 : 0.1);
+    this.jumpscares.setAccessibility(s.reduceFlashing, s.noJumpscare);
+    this.subtitles.setSize(s.subtitleSize);
+    this.applyColorblindFilter(s.colorblindMode);
     const desktopApi = getDesktopAPI();
     if (desktopApi?.isDesktop && desktopApi.setFullscreen) {
       desktopApi.setFullscreen(s.fullscreen);
@@ -1059,9 +1071,12 @@ export class Engine {
     difficulty: DifficultyId,
     exploreOpts?: { creaturesEnabled: boolean; policeEnabled: boolean },
     skipIntro = false,
-    slot = this.saveManager.activeSlot
+    slot = this.saveManager.activeSlot,
+    permadeath = false
   ): void {
     this.saveManager.activeSlot = slot;
+    this.permadeath = permadeath;
+    this.discoveredCells.clear();
     this.runSeed = ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || CONSTANTS.WORLD.DEFAULT_SEED;
     this.characterCreatorUI.close();
     this.mainMenu.hide();
@@ -1193,6 +1208,8 @@ export class Engine {
     this.police.wantedUntilDay = save.wantedUntilDay ?? 0;
     this.isBlackoutNight = Boolean(save.isBlackoutNight);
     this.lei = typeof save.lei === 'number' ? Math.max(0, Math.round(save.lei)) : 120;
+    this.permadeath = Boolean(save.permadeath);
+    this.discoveredCells = new Set(Array.isArray(save.discoveredCells) ? save.discoveredCells : []);
     this.progression.deserialize(save.progression);
     this.highTimer = 0;
     this.drunkTimer = 0;
@@ -1237,16 +1254,30 @@ export class Engine {
     this.worldLoadingEl = document.createElement('div');
     this.worldLoadingEl.className = 'world-loading-screen hidden';
     this.worldLoadingEl.innerHTML = `
-      <div class="world-loading-title">SE INCARCA BRANESTI...</div>
-      <div class="world-loading-status" data-wl-status>Pregatire harta 3D si iluminat nocturn...</div>
+      <div class="world-loading-title">SE ÎNCARCĂ BRĂNEȘTI...</div>
+      <div class="world-loading-status" data-wl-status>Pregătire hartă 3D și iluminat nocturn...</div>
       <div class="world-loading-bar-wrap"><div class="world-loading-bar-fill" data-wl-bar></div></div>
-      <div class="world-loading-tip">
-        Sfat: Esti complet in siguranta cat timp harta se incarca pe placa video. Apasa [H] oricand in joc pentru Ghid, [Esc] pentru Meniu & Setari, iar Casele Sigure ⌂ au pat pentru somn si salvare!
+      <div class="world-loading-tip" data-wl-tip>
+        Sfat: Ești complet în siguranță cât timp harta se încarcă pe placa video.
       </div>
     `;
     this.worldLoadingStatus = this.worldLoadingEl.querySelector('[data-wl-status]')!;
     this.worldLoadingBar = this.worldLoadingEl.querySelector('[data-wl-bar]')!;
     this.uiRoot.appendChild(this.worldLoadingEl);
+  }
+
+  private pickLoadingTipRo(): string {
+    const tips = [
+      'Sfat: Casele Sigure au bec galben la ușă — intră cu [E], setează ACASĂ la Seif și salvează la pat!',
+      'Sfat: Blițul camerei DSLR [B] orbește creaturile 3,5 secunde și risipește stolurile de Corbi!',
+      'Sfat: Filtrul Infraroșu [N] de pe DSLR demască Dublurile (+40% daune) și dezvăluie cele 20 de anomalii ascunse.',
+      'Sfat: Doamna Albă de pe Podul Pustnicu îngheață când o privești direct — folosește blițul DSLR ca să o disipezi!',
+      'Sfat: În Nopțile cu Pană de Curent stâlpii se sting, semnalul 112 cade și nu poți dormi până la ora 06:00.',
+      'Sfat: Apasă [U] sau [Tab] pentru Telefon: poți chema Poliția Română pe 112 sau să îți verifici cele 30 de misiuni și Codexul.',
+      'Sfat: În Dacia Logan IF 07 BRN ai portbagaj persistent de 16 sloturi și 3 posturi Radio Brănești pe tasta [G].',
+      'Sfat: La fiecare 3–4 nopți, Casa ta ACASĂ poate fi asediată — construiește Șanț de Sare și Baricade din Seif!',
+    ];
+    return tips[Math.floor(Math.random() * tips.length)];
   }
 
   /**
@@ -1258,6 +1289,8 @@ export class Engine {
     this.isWarmingUp = true;
     this.uiState.setState('loading');
     this.worldLoadingEl.classList.remove('hidden');
+    const tipEl = this.worldLoadingEl.querySelector('[data-wl-tip]');
+    if (tipEl) tipEl.textContent = this.pickLoadingTipRo();
     this.worldLoadingBar.style.width = '10%';
     this.worldLoadingStatus.textContent = '10% · Pregatire harta 3D Branesti si pozitie...';
 
@@ -1399,6 +1432,8 @@ export class Engine {
       npcChoices: this.npcs.serializeChoices(),
       isBlackoutNight: this.isBlackoutNight,
       lei: this.lei,
+      permadeath: this.permadeath,
+      discoveredCells: Array.from(this.discoveredCells),
       progression: this.progression.serialize(),
     };
     this.saveManager.save(data, this.saveManager.activeSlot);
@@ -1805,12 +1840,34 @@ export class Engine {
     }
   }
 
-  private openSettings(tab: 'video' | 'dslr' | 'audio' = 'video'): void {
+  private openSettings(tab: 'video' | 'dslr' | 'lens' | 'audio' | 'gameplay' | 'hud' | 'controls' | 'accessibility' = 'video'): void {
     this.uiState.setState('settings');
     this.settingsUI.open(() => {
       this.uiState.closeSettings();
       if (this.uiState.state === 'paused') this.pauseMenu.show();
     }, tab);
+  }
+
+  private applyColorblindFilter(mode: 'off' | 'protanopia' | 'deuteranopia' | 'tritanopia'): void {
+    const root = document.getElementById('game-root');
+    if (!root) return;
+    if (mode === 'off') {
+      root.style.filter = '';
+      return;
+    }
+    if (!document.getElementById('cb-svg-defs')) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = 'cb-svg-defs';
+      svg.setAttribute('style', 'position:absolute;width:0;height:0;pointer-events:none;');
+      svg.innerHTML = `
+        <defs>
+          <filter id="cb-protanopia"><feColorMatrix type="matrix" values="0.567 0.433 0 0 0 0.558 0.442 0 0 0 0 0.242 0.758 0 0 0 0 0 1 0"/></filter>
+          <filter id="cb-deuteranopia"><feColorMatrix type="matrix" values="0.625 0.375 0 0 0 0.700 0.300 0 0 0 0 0.300 0.700 0 0 0 0 0 1 0"/></filter>
+          <filter id="cb-tritanopia"><feColorMatrix type="matrix" values="0.950 0.050 0 0 0 0 0.433 0.567 0 0 0 0.475 0.525 0 0 0 0 0 1 0"/></filter>
+        </defs>`;
+      document.body.appendChild(svg);
+    }
+    root.style.filter = `url(#cb-${mode})`;
   }
 
   private openGallery(): void {
@@ -2651,6 +2708,7 @@ export class Engine {
       pressCredibility: this.photoContracts.credibility,
       anomaliesCaptured: this.anomalies.getCapturedCount(),
       anomaliesTotal: this.anomalies.spots.length,
+      discoveredCells: Array.from(this.discoveredCells),
       progression: {
         level: this.progression.level,
         xp: this.progression.xp,
@@ -3490,6 +3548,11 @@ export class Engine {
           nearestCreatureDist,
           false
         );
+
+        // Stamp Fog-of-War exploration tiles (60m grid)
+        const fGx = Math.round(this.player.position.x / 60);
+        const fGz = Math.round(this.player.position.z / 60);
+        this.discoveredCells.add(`${fGx},${fGz}`);
 
         // Live GPS update if smartphone or full map is open
         if (this.smartphoneUI.isOpen) {

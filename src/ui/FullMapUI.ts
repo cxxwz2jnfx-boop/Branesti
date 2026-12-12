@@ -31,6 +31,8 @@ export class FullMapUI {
     npcs: true,
     police: true,
     manholes: true,
+    landmarks: true,
+    fogOfWar: true,
     streets: true,
   };
 
@@ -377,7 +379,7 @@ export class FullMapUI {
     const quickLandmarks = [
       { id: 'parc', label: 'Parcul Brănești' },
       { id: 'primarie', label: 'Primaria Brănești' },
-      { id: 'poliție', label: 'Postul de Poliție' },
+      { id: 'politie', label: 'Postul de Poliție' },
       { id: 'magazin', label: 'Magazin Mixt' },
       { id: 'biserica', label: 'Biserica & Cimitir' },
       { id: 'halta', label: 'Halta CFR' },
@@ -390,12 +392,14 @@ export class FullMapUI {
       : 'Click pe harta ca să pui un Pin GPS';
 
     this.sideEl.innerHTML = `
-      <div class="fm-sec-title">STRATURI HARTA</div>
+      <div class="fm-sec-title">STRATURI HARTĂ</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
         ${toggleBtn('safeHouses', 'Case Sigure ⌂', '#ffd43b')}
         ${toggleBtn('npcs', 'Localnici NPC', '#4ce8ff')}
-        ${toggleBtn('police', 'Politie Romana', '#4c8bff')}
+        ${toggleBtn('police', 'Poliția Română', '#4c8bff')}
         ${toggleBtn('manholes', 'Canalizare', '#c8d4e0')}
+        ${toggleBtn('landmarks', 'Repere Brănești', '#ff9b3d')}
+        ${toggleBtn('fogOfWar', 'Ceață Explorare', '#94a3b8')}
       </div>
 
       <div class="fm-sec-title" style="margin-top:10px;">LEGENDA BRĂNEȘTI</div>
@@ -525,41 +529,77 @@ export class FullMapUI {
       }
     }
 
-    // 4. Crisp non-overlapping Landmark Pills (custom per-landmark offsets so dense center stays crystal-clear)
-    const lmMeta: Record<string, { text: string; dx: number; dy: number }> = {
-      parc: { text: 'PARCUL BRĂNEȘTI', dx: -18, dy: -26 },
-      licee: { text: 'ZONA LICEELOR', dx: -44, dy: 24 },
-      magazin: { text: 'MAGAZIN MIXT', dx: 48, dy: 20 },
-      primarie: { text: 'PRIMARIA BRĂNEȘTI', dx: -42, dy: -26 },
-      politie: { text: 'POSTUL DE POLIȚIE', dx: 46, dy: -26 },
-      halta: { text: 'HALTA BRĂNEȘTI-SAT CFR', dx: 0, dy: -22 },
-      pod: { text: 'PODUL PUSTNICU', dx: 26, dy: -20 },
-      canton: { text: 'CANTONUL SILVIC', dx: -24, dy: -22 },
-      biserica: { text: 'BISERICA & CIMITIR', dx: 0, dy: -22 },
-      cordon_vest: { text: 'CORDON DN3 VEST', dx: -22, dy: -22 },
-      cordon_est: { text: 'CORDON DN3 EST', dx: 0, dy: -22 },
-      gura_evacuare: { text: 'GURA DE EVACUARE', dx: 0, dy: -22 },
-    };
-    ctx.font = '800 10.5px Bahnschrift, "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    for (const lm of this.gis.landmarks.values()) {
-      const [px, py] = this.worldToPx(lm.x, lm.z);
-      if (px < -40 || px > w + 40 || py < -20 || py > h + 20) continue;
-      ctx.fillStyle = '#74c0fc';
-      ctx.beginPath();
-      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      const meta = lmMeta[lm.id] ?? { text: lm.nameRo.split('·')[0].trim(), dx: 0, dy: -22 };
-      const tx = px + meta.dx;
-      const ty = py + meta.dy;
-      const tw = ctx.measureText(meta.text).width + 10;
-      ctx.fillStyle = 'rgba(7, 11, 18, 0.9)';
-      ctx.fillRect(tx - tw * 0.5, ty - 11, tw, 15);
-      ctx.strokeStyle = 'rgba(116, 192, 252, 0.5)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(tx - tw * 0.5, ty - 11, tw, 15);
-      ctx.fillStyle = '#eef5ff';
-      ctx.fillText(meta.text, tx, ty);
+    // 4. Crisp non-overlapping Landmark Pills (respects Landmarks filter chip)
+    if (this.layers.landmarks) {
+      const lmMeta: Record<string, { text: string; dx: number; dy: number }> = {
+        parc: { text: 'PARCUL BRĂNEȘTI', dx: -18, dy: -26 },
+        licee: { text: 'ZONA LICEELOR', dx: -44, dy: 24 },
+        magazin: { text: 'MAGAZIN MIXT', dx: 48, dy: 20 },
+        primarie: { text: 'PRIMĂRIA BRĂNEȘTI', dx: -42, dy: -26 },
+        politie: { text: 'POSTUL DE POLIȚIE', dx: 46, dy: -26 },
+        halta: { text: 'HALTA BRĂNEȘTI-SAT CFR', dx: 0, dy: -22 },
+        pod: { text: 'PODUL PUSTNICU', dx: 26, dy: -20 },
+        canton: { text: 'CANTONUL SILVIC', dx: -24, dy: -22 },
+        biserica: { text: 'BISERICA & CIMITIR', dx: 0, dy: -22 },
+        cordon_vest: { text: 'CORDON DN3 VEST', dx: -22, dy: -22 },
+        cordon_est: { text: 'CORDON DN3 EST', dx: 0, dy: -22 },
+        gura_evacuare: { text: 'GURA DE EVACUARE', dx: 0, dy: -22 },
+      };
+      ctx.font = '800 10.5px "Barlow Condensed", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      for (const lm of this.gis.landmarks.values()) {
+        const [px, py] = this.worldToPx(lm.x, lm.z);
+        if (px < -40 || px > w + 40 || py < -20 || py > h + 20) continue;
+        ctx.fillStyle = '#74c0fc';
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        const meta = lmMeta[lm.id] ?? { text: lm.nameRo.split('·')[0].trim(), dx: 0, dy: -22 };
+        const tx = px + meta.dx;
+        const ty = py + meta.dy;
+        const tw = ctx.measureText(meta.text).width + 10;
+        ctx.fillStyle = 'rgba(7, 11, 18, 0.9)';
+        ctx.fillRect(tx - tw * 0.5, ty - 11, tw, 15);
+        ctx.strokeStyle = 'rgba(116, 192, 252, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx - tw * 0.5, ty - 11, tw, 15);
+        ctx.fillStyle = '#eef5ff';
+        ctx.fillText(meta.text, tx, ty);
+      }
+    }
+
+    // 4b. Fog-of-War shroud over unexplored districts (feathered punch-out over discovered 60m cells + player)
+    if (this.layers.fogOfWar && !data.showAllLandmarks) {
+      const fogCanvas = document.createElement('canvas');
+      fogCanvas.width = w;
+      fogCanvas.height = h;
+      const fctx = fogCanvas.getContext('2d');
+      if (fctx) {
+        fctx.fillStyle = 'rgba(5, 8, 15, 0.68)';
+        fctx.fillRect(0, 0, w, h);
+        fctx.globalCompositeOperation = 'destination-out';
+        const pxPerM = Math.abs(this.worldToPx(60, 0)[0] - this.worldToPx(0, 0)[0]) / 60;
+        const revealR = Math.max(26, 95 * pxPerM);
+        const punch = (wx: number, wz: number, r: number) => {
+          const [cx, cy] = this.worldToPx(wx, wz);
+          if (cx < -r || cx > w + r || cy < -r || cy > h + r) return;
+          const g = fctx.createRadialGradient(cx, cy, r * 0.25, cx, cy, r);
+          g.addColorStop(0, 'rgba(0,0,0,1)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          fctx.fillStyle = g;
+          fctx.beginPath();
+          fctx.arc(cx, cy, r, 0, Math.PI * 2);
+          fctx.fill();
+        };
+        punch(data.playerX, data.playerZ, revealR * 1.15);
+        for (const key of data.discoveredCells ?? []) {
+          const [gx, gz] = key.split(',').map(Number);
+          if (Number.isFinite(gx) && Number.isFinite(gz)) {
+            punch(gx * 60, gz * 60, revealR);
+          }
+        }
+        ctx.drawImage(fogCanvas, 0, 0);
+      }
     }
 
     // 5. Friend NPCs

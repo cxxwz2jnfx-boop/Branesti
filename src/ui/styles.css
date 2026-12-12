@@ -3054,3 +3054,45 @@ body,
   z-index: 26;
   transition: opacity 0.12s linear;
 }
+
+/* Phase 5.3 Cinematic Menu letterboxing, reactive hover flicker & Settings preview strip */
+.menu-letterbox-top,
+.menu-letterbox-bot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: clamp(22px, 4.2vh, 42px);
+  background: linear-gradient(180deg, #020306 0%, rgba(2, 3, 6, 0.92) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+.menu-letterbox-top { top: 0; border-bottom: 1px solid rgba(255, 155, 61, 0.16); }
+.menu-letterbox-bot { bottom: 0; border-top: 1px solid rgba(255, 155, 61, 0.16); }
+
+@keyframes menuHoverFlicker {
+  0%, 100% { opacity: 1; }
+  30% { opacity: 0.82; }
+  45% { opacity: 1; }
+  65% { opacity: 0.88; }
+}
+
+.menu-rail-item:hover {
+  animation: menuHoverFlicker 0.22s steps(2, end) 1;
+}
+
+.settings-preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: rgba(12, 18, 28, 0.85);
+  border: 1px solid rgba(255, 155, 61, 0.28);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #b7c8dc;
+}
+.settings-preview-strip strong {
+  color: #ffb86c;
+}

@@ -68,6 +68,11 @@ export interface GameSettings {
   hudShowObjective: boolean;
   hudShowVitals: boolean;
   hudShowCompass: boolean;
+  // Tab 7: Accessibility
+  reduceFlashing: boolean;
+  noJumpscare: boolean;
+  colorblindMode: 'off' | 'protanopia' | 'deuteranopia' | 'tritanopia';
+  subtitleSize: 'small' | 'medium' | 'large';
   keybinds: Record<ActionName, string>;
 }
 
@@ -135,6 +140,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   hudShowObjective: true,
   hudShowVitals: true,
   hudShowCompass: true,
+  reduceFlashing: false,
+  noJumpscare: false,
+  colorblindMode: 'off',
+  subtitleSize: 'medium',
   keybinds: { ...DEFAULT_KEYBINDS },
 };
 

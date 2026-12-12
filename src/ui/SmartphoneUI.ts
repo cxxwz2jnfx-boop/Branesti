@@ -53,6 +53,7 @@ export interface SmartphoneRenderData {
   pressCredibility?: number;
   anomaliesCaptured?: number;
   anomaliesTotal?: number;
+  discoveredCells?: string[];
   progression?: {
     level: number;
     xp: number;

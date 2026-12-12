@@ -17,6 +17,8 @@ export class JumpscareSystem {
   private chioaraCooldown = 0;
   private ambientScareTimer = 48;
   private budget: ScareBudget | null = null;
+  private reduceFlashing = false;
+  private noJumpscare = false;
 
   constructor(
     uiRoot: HTMLElement,
@@ -29,6 +31,11 @@ export class JumpscareSystem {
 
   public setScareBudget(budget: ScareBudget): void {
     this.budget = budget;
+  }
+
+  public setAccessibility(reduceFlashing: boolean, noJumpscare: boolean): void {
+    this.reduceFlashing = reduceFlashing;
+    this.noJumpscare = noJumpscare;
   }
 
   public reset(): void {
@@ -54,19 +61,29 @@ export class JumpscareSystem {
       }
     }
 
+    if (this.noJumpscare) {
+      this.activeKind = 'shadow_flicker';
+      this.activeDuration = 0.25;
+      this.activeTimer = 0.25;
+      this.bus.emit('sfxTrigger', { id: 'ghost_whisper', volume: 0.45 });
+      this.overlayEl.innerHTML = `<div class="js-flash js-flash-dark" style="opacity:0.2;"></div>`;
+      this.overlayEl.classList.remove('hidden');
+      return true;
+    }
+
     this.activeKind = kind;
     if (kind === 'pandar') {
       this.activeDuration = 0.52;
       this.activeTimer = 0.52;
       this.pandarCooldown = 34;
-      onShake?.(0.75);
+      onShake?.(this.reduceFlashing ? 0.25 : 0.75);
       this.bus.emit('sfxTrigger', { id: 'jumpscare_stinger', volume: 0.92 });
       this.renderGraphic('pandar');
     } else if (kind === 'chioara') {
       this.activeDuration = 0.42;
       this.activeTimer = 0.42;
       this.chioaraCooldown = 12;
-      onShake?.(0.5);
+      onShake?.(this.reduceFlashing ? 0.2 : 0.5);
       this.bus.emit('sfxTrigger', { id: 'chioara_giggle', volume: 0.88 });
       this.renderGraphic('chioara');
     } else {
@@ -76,6 +93,9 @@ export class JumpscareSystem {
       const sounds = ['ghost_whisper', 'metal_scrape', 'distant_scream'];
       this.bus.emit('sfxTrigger', { id: sounds[Math.floor(Math.random() * sounds.length)], volume: 0.72 });
       this.renderGraphic('shadow_flicker');
+    }
+    if (this.reduceFlashing) {
+      this.overlayEl.querySelectorAll('.js-flash').forEach((f) => ((f as HTMLElement).style.opacity = '0.12'));
     }
     this.overlayEl.classList.remove('hidden');
     return true;
@@ -119,6 +139,7 @@ export class JumpscareSystem {
    * Returns 0..2.2 dynamic strobe multiplier for the player's flashlight during a horror scare
    */
   public getFlashlightStrobeMultiplier(timeSec: number): number {
+    if (this.reduceFlashing) return 1.0;
     if (this.activeTimer <= 0 || !this.activeKind) return 1.0;
     const wave = Math.sin(timeSec * 68);
     if (this.activeKind === 'shadow_flicker') {

@@ -56,6 +56,8 @@ export interface SaveFileV2 {
   npcChoices?: Record<string, string>;
   isBlackoutNight?: boolean;
   lei?: number;
+  permadeath?: boolean;
+  discoveredCells?: string[];
   progression?: SerializedProgression;
 }
 

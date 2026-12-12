@@ -22,6 +22,10 @@ export class SubtitleSystem {
     this.box.classList.toggle('hidden', this.suppressed || this.hideTimer <= 0);
   }
 
+  public setSize(size: 'small' | 'medium' | 'large'): void {
+    this.box.style.fontSize = size === 'small' ? '13px' : size === 'large' ? '20px' : '16px';
+  }
+
   public update(dt: number): void {
     if (this.hideTimer > 0) {
       this.hideTimer -= dt;

@@ -4,60 +4,73 @@ import type { InputManager } from '../core/InputManager';
 import type { ActionName, SettingsManager } from '../core/SettingsManager';
 import { getDesktopAPI } from './PhotoFullscreenModal';
 
+export type SettingsTabId = 'video' | 'lens' | 'audio' | 'gameplay' | 'hud' | 'controls' | 'accessibility';
+
 const ACTION_LABELS_RO: Record<ActionName, string> = {
-  moveForward: 'Inainte',
+  moveForward: 'Înainte',
   moveBackward: 'Înapoi',
-  moveLeft: 'Stanga',
+  moveLeft: 'Stânga',
   moveRight: 'Dreapta',
   sprint: 'Sprint',
   crouch: 'Ghemuire',
-  jump: 'Saritura / Frana de mana',
-  interact: 'Interacțiune / Urca în mașină',
-  flashlight: 'Lanterna',
+  jump: 'Săritură / Frână de mână',
+  interact: 'Interacțiune / Urcă în mașină',
+  flashlight: 'Lanternă',
   cameraToggle: 'Ridică / Coboară Cameră DSLR',
   nightVision: 'Viziune Nocturnă IR',
-  reloadBattery: 'Schimba Bateria (AA)',
-  throwItem: 'Aruncă obiect (Momeala / Fumigena)',
+  reloadBattery: 'Schimbă Bateria (AA)',
+  throwItem: 'Aruncă obiect (Momeală / Fumigenă)',
   phone: 'Telefon (Hartă GPS & Dosar)',
   phoneCalls: 'Apeluri 112 & Contacte',
   map: 'Hartă GPS Brănești',
   dossier: 'Dosarul Pustnicu',
   inventory: 'Rucsac & Atelier',
   gallery: 'Galerie Foto',
-  rest: 'Odihna / Asteptare',
-  horn: 'Claxon (Masina)',
-  headlights: 'Faruri (Masina)',
-  carCamera: 'Camera Capota / Urmărire',
-  carRadio: 'Radio Masina',
+  rest: 'Odihnă / Așteptare',
+  horn: 'Claxon (Mașină)',
+  headlights: 'Faruri (Mașină)',
+  carCamera: 'Cameră Capotă / Urmărire',
+  carRadio: 'Radio Mașină',
 };
 
 /**
- * Complete Complex PC Settings UI:
- * - Tab 1: Video & Grafica (Display Mode, Render Scale + live pixel readout, Quality Preset, AA, Shadows, Draw Distance, Vegetation, Volumetric Fog, SSAO, Bloom, FOV, FPS counter)
- * - Tab 2: Stil Vizual & Lentila DSLR (Standard / DSLR 35mm / Bodycam / VHS, DoF, Film Grain, Chromatic Aberration, Vignette, Head-Bob, Default EXIF)
- * - Tab 3: Audio, Gameplay & Controale (Master / SFX / Ambience volumes, Day Length, Pause in Quick Menus, Mouse Sensitivity, Invert Y, Keybind rebinding)
+ * 7-Tab PC Settings Modal (Phase 5.3):
+ * Video, Lentilă, Audio, Gameplay, HUD, Controale, Accesibilitate
+ * with instant cross-tab search filtering and live telemetry preview bar.
  */
 export class SettingsUI {
   private root: HTMLDivElement;
   private bodyEl: HTMLDivElement;
+  private previewEl: HTMLDivElement;
+  private searchInput: HTMLInputElement;
   private tabButtons: NodeListOf<HTMLButtonElement>;
-  private activeTab: 'video' | 'dslr' | 'audio' = 'video';
+  private activeTab: SettingsTabId = 'video';
+  private searchQuery = '';
   private onCloseCb: (() => void) | null = null;
 
   constructor(uiRoot: HTMLElement, private settings: SettingsManager, private input: InputManager) {
     this.root = document.createElement('div');
     this.root.className = 'modal-backdrop hidden';
     this.root.innerHTML = `
-      <div class="panel-card settings-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div class="panel-card settings-card" style="width:min(860px,95vw);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div style="font-size:20px;font-weight:800;letter-spacing:0.08em;">${RO.SETTINGS.TITLE}</div>
-          <button class="btn" data-reset-btn>${RO.SETTINGS.RESET_DEFAULTS}</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="text" data-settings-search placeholder="Caută setare..." style="background:rgba(12,18,28,0.9);border:1px solid rgba(180,198,220,0.25);color:#eef4fa;padding:6px 10px;border-radius:6px;font-size:12.5px;width:190px;outline:none;" />
+            <button class="btn" data-reset-btn>${RO.SETTINGS.RESET_DEFAULTS}</button>
+          </div>
         </div>
 
-        <div class="settings-tabs">
-          <button class="btn settings-tab-btn active" data-tab="video">${RO.SETTINGS.TAB_VIDEO}</button>
-          <button class="btn settings-tab-btn" data-tab="dslr">${RO.SETTINGS.TAB_DSLR}</button>
-          <button class="btn settings-tab-btn" data-tab="audio">${RO.SETTINGS.TAB_AUDIO}</button>
+        <div class="settings-preview-strip" data-settings-preview></div>
+
+        <div class="settings-tabs" style="flex-wrap:wrap;gap:6px;">
+          <button class="btn settings-tab-btn active" data-tab="video">Video</button>
+          <button class="btn settings-tab-btn" data-tab="lens">Lentilă</button>
+          <button class="btn settings-tab-btn" data-tab="audio">Audio</button>
+          <button class="btn settings-tab-btn" data-tab="gameplay">Gameplay</button>
+          <button class="btn settings-tab-btn" data-tab="hud">HUD</button>
+          <button class="btn settings-tab-btn" data-tab="controls">Controale</button>
+          <button class="btn settings-tab-btn" data-tab="accessibility">Accesibilitate</button>
         </div>
 
         <div class="settings-body" data-settings-body></div>
@@ -69,14 +82,23 @@ export class SettingsUI {
     `;
 
     this.bodyEl = this.root.querySelector('[data-settings-body]')!;
+    this.previewEl = this.root.querySelector('[data-settings-preview]')!;
+    this.searchInput = this.root.querySelector('[data-settings-search]')!;
     this.tabButtons = this.root.querySelectorAll('[data-tab]');
 
     this.tabButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.activeTab = btn.dataset.tab as 'video' | 'dslr' | 'audio';
+        this.activeTab = btn.dataset.tab as SettingsTabId;
+        this.searchQuery = '';
+        this.searchInput.value = '';
         this.tabButtons.forEach((b) => b.classList.toggle('active', b === btn));
         this.renderTab();
       });
+    });
+
+    this.searchInput.addEventListener('input', () => {
+      this.searchQuery = this.searchInput.value.trim().toLowerCase();
+      this.renderTab();
     });
 
     this.root.querySelector('[data-reset-btn]')!.addEventListener('click', () => {
@@ -88,10 +110,12 @@ export class SettingsUI {
     uiRoot.appendChild(this.root);
   }
 
-  public open(onClose: () => void, tab: 'video' | 'dslr' | 'audio' = 'video'): void {
+  public open(onClose: () => void, tab: SettingsTabId | 'dslr' = 'video'): void {
     this.onCloseCb = onClose;
-    this.activeTab = tab;
-    this.tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    this.activeTab = tab === 'dslr' ? 'lens' : tab;
+    this.searchQuery = '';
+    this.searchInput.value = '';
+    this.tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === this.activeTab));
     this.renderTab();
     this.root.classList.remove('hidden');
   }
@@ -105,9 +129,25 @@ export class SettingsUI {
     cb?.();
   }
 
+  private updatePreview(): void {
+    const s = this.settings.get();
+    const rw = Math.round((window.innerWidth * s.renderScale) / 100);
+    const rh = Math.round((window.innerHeight * s.renderScale) / 100);
+    this.previewEl.innerHTML = `
+      <span>PREVIEW LIVE: <strong>${RO.SETTINGS.PRESETS[s.qualityPreset].toUpperCase()}</strong></span>
+      <span>${rw}×${rh} px (${s.renderScale}%) · AA: ${s.antiAliasing.toUpperCase()}</span>
+      <span>HUD: <strong>${s.hudMode.toUpperCase()}</strong> (${s.hudScale}%)</span>
+      <span>Zi: ${s.dayLengthMin}m · Lentilă: ${s.lensProfile.toUpperCase()}</span>
+    `;
+  }
+
   private renderTab(): void {
     const s = this.settings.get();
+    this.updatePreview();
     this.bodyEl.innerHTML = '';
+    const q = this.searchQuery;
+    const searchingAll = q.length >= 2;
+    const match = (label: string) => !searchingAll || label.toLowerCase().includes(q);
 
     const addSelect = (
       label: string,
@@ -115,6 +155,7 @@ export class SettingsUI {
       options: [string, string][],
       onChange: (val: string) => void
     ) => {
+      if (!match(label)) return;
       const row = document.createElement('div');
       row.className = 'setting-row';
       const opts = options
@@ -123,6 +164,7 @@ export class SettingsUI {
       row.innerHTML = `<span>${label}</span><select>${opts}</select>`;
       row.querySelector('select')!.addEventListener('change', (e) => {
         onChange((e.target as HTMLSelectElement).value);
+        this.updatePreview();
       });
       this.bodyEl.appendChild(row);
     };
@@ -136,6 +178,7 @@ export class SettingsUI {
       suffix: string,
       onChange: (val: number) => void
     ) => {
+      if (!match(label)) return;
       const row = document.createElement('div');
       row.className = 'setting-row';
       row.innerHTML = `<span>${label}: <strong data-rv>${value}${suffix}</strong></span><input type="range" min="${min}" max="${max}" step="${step}" value="${value}" style="width:220px;" />`;
@@ -144,11 +187,13 @@ export class SettingsUI {
         const v = Number((e.target as HTMLInputElement).value);
         rv.textContent = `${v}${suffix}`;
         onChange(v);
+        this.updatePreview();
       });
       this.bodyEl.appendChild(row);
     };
 
     const addToggle = (label: string, value: boolean, onChange: (v: boolean) => void) => {
+      if (!match(label)) return;
       const row = document.createElement('div');
       row.className = 'setting-row';
       row.innerHTML = `<span>${label}</span><button class="btn" style="min-width:96px;">${value ? RO.SETTINGS.ON : RO.SETTINGS.OFF}</button>`;
@@ -158,11 +203,12 @@ export class SettingsUI {
         value = next;
         btn.textContent = next ? RO.SETTINGS.ON : RO.SETTINGS.OFF;
         onChange(next);
+        this.updatePreview();
       });
       this.bodyEl.appendChild(row);
     };
 
-    if (this.activeTab === 'video') {
+    if (searchingAll || this.activeTab === 'video') {
       const rw = Math.round((window.innerWidth * s.renderScale) / 100);
       const rh = Math.round((window.innerHeight * s.renderScale) / 100);
 
@@ -294,7 +340,9 @@ export class SettingsUI {
 
       addRange(RO.SETTINGS.FOV, s.fov, 60, 110, 1, '°', (v) => this.settings.update({ fov: v }));
       addToggle(RO.SETTINGS.SHOW_FPS, s.showFps, (v) => this.settings.update({ showFps: v }));
-    } else if (this.activeTab === 'dslr') {
+    }
+
+    if (searchingAll || this.activeTab === 'lens') {
       addSelect(
         RO.SETTINGS.LENS_PROFILE,
         s.lensProfile,
@@ -318,13 +366,17 @@ export class SettingsUI {
       addRange(RO.SETTINGS.VIGNETTE, s.vignette, 0, 100, 1, '%', (v) => this.settings.update({ vignette: v }));
       addRange(RO.SETTINGS.HEAD_BOB, s.headBob, 0, 100, 5, '%', (v) => this.settings.update({ headBob: v }));
       addToggle(RO.SETTINGS.DEFAULT_EXIF, s.defaultExifStamp, (v) => this.settings.update({ defaultExifStamp: v }));
-    } else {
+    }
+
+    if (searchingAll || this.activeTab === 'audio') {
       addRange(RO.SETTINGS.MASTER_VOL, s.masterVolume, 0, 100, 5, '%', (v) => this.settings.update({ masterVolume: v }));
       addRange(RO.SETTINGS.SFX_VOL, s.sfxVolume, 0, 100, 5, '%', (v) => this.settings.update({ sfxVolume: v }));
       addRange(RO.SETTINGS.AMBIENCE_VOL, s.ambienceVolume, 0, 100, 5, '%', (v) =>
         this.settings.update({ ambienceVolume: v })
       );
+    }
 
+    if (searchingAll || this.activeTab === 'gameplay') {
       addSelect(
         RO.SETTINGS.DAY_LENGTH,
         String(s.dayLengthMin),
@@ -337,7 +389,6 @@ export class SettingsUI {
         ],
         (v) => this.settings.update({ dayLengthMin: Number(v) as 12 | 18 | 24 | 36 | 48 })
       );
-
       addToggle(RO.SETTINGS.PAUSE_QUICK_MENUS, s.pauseInQuickMenus, (v) =>
         this.settings.update({ pauseInQuickMenus: v })
       );
@@ -345,16 +396,40 @@ export class SettingsUI {
         this.settings.update({ mouseSensitivity: v / 100 })
       );
       addToggle(RO.SETTINGS.INVERT_Y, s.invertY, (v) => this.settings.update({ invertY: v }));
+    }
 
-      const kbHeader = document.createElement('div');
-      kbHeader.style.cssText = 'font-weight:800;letter-spacing:0.1em;color:#ff9b3d;margin-top:8px;';
-      kbHeader.textContent = RO.SETTINGS.KEYBINDS;
-      this.bodyEl.appendChild(kbHeader);
+    if (searchingAll || this.activeTab === 'hud') {
+      addSelect(
+        'Mod Interfață HUD',
+        s.hudMode,
+        [
+          ['minimal', 'Minimal (Implicit · ≤4 elemente)'],
+          ['standard', 'Standard (Echilibrat + Minimapa)'],
+          ['complet', 'Complet (Toate elementele & telemetrie)'],
+        ],
+        (v) => this.settings.update({ hudMode: v as 'minimal' | 'standard' | 'complet' })
+      );
+      addRange('Scalare HUD', s.hudScale, 75, 150, 5, '%', (v) => this.settings.update({ hudScale: v }));
+      addRange('Opacitate HUD', s.hudOpacity, 40, 100, 5, '%', (v) => this.settings.update({ hudOpacity: v }));
+      addToggle('Afișează Minimapă (Standard/Complet)', s.hudShowMinimap, (v) =>
+        this.settings.update({ hudShowMinimap: v })
+      );
+      addToggle('Afișează Obiectiv Activ', s.hudShowObjective, (v) =>
+        this.settings.update({ hudShowObjective: v })
+      );
+      addToggle('Afișează Bare Vitale', s.hudShowVitals, (v) => this.settings.update({ hudShowVitals: v }));
+      addToggle('Afișează Busolă & Repere', s.hudShowCompass, (v) =>
+        this.settings.update({ hudShowCompass: v })
+      );
+    }
 
+    if (searchingAll || this.activeTab === 'controls') {
       (Object.keys(ACTION_LABELS_RO) as ActionName[]).forEach((action) => {
+        const label = ACTION_LABELS_RO[action];
+        if (!match(label)) return;
         const row = document.createElement('div');
         row.className = 'setting-row';
-        row.innerHTML = `<span>${ACTION_LABELS_RO[action]}</span><button class="btn" style="min-width:120px;font-family:var(--font-mono);">${s.keybinds[action]}</button>`;
+        row.innerHTML = `<span>${label}</span><button class="btn" style="min-width:120px;font-family:var(--font-mono);">${s.keybinds[action]}</button>`;
         const btn = row.querySelector('button')!;
         btn.addEventListener('click', () => {
           btn.textContent = RO.SETTINGS.PRESS_KEY;
@@ -365,6 +440,46 @@ export class SettingsUI {
         });
         this.bodyEl.appendChild(row);
       });
+    }
+
+    if (searchingAll || this.activeTab === 'accessibility') {
+      addToggle('Reduce Mișcarea Camerei (Reduce Motion)', s.reduceMotion, (v) =>
+        this.settings.update({ reduceMotion: v })
+      );
+      addToggle('Reduce Efectele Stroboscopice (Reduce Flashing)', s.reduceFlashing, (v) =>
+        this.settings.update({ reduceFlashing: v })
+      );
+      addToggle('Fără Jumpscare-uri Bruște (No-Jumpscare)', s.noJumpscare, (v) =>
+        this.settings.update({ noJumpscare: v })
+      );
+      addSelect(
+        'Filtru Daltonism (Colorblind)',
+        s.colorblindMode,
+        [
+          ['off', 'Oprit'],
+          ['protanopia', 'Protanopie (Roșu-Verde)'],
+          ['deuteranopia', 'Deuteranopie (Verde-Roșu)'],
+          ['tritanopia', 'Tritanopie (Albastru-Galben)'],
+        ],
+        (v) =>
+          this.settings.update({
+            colorblindMode: v as 'off' | 'protanopia' | 'deuteranopia' | 'tritanopia',
+          })
+      );
+      addSelect(
+        'Mărime Subtitrări',
+        s.subtitleSize,
+        [
+          ['small', 'Mică (13 px)'],
+          ['medium', 'Medie (16 px)'],
+          ['large', 'Mare (20 px)'],
+        ],
+        (v) => this.settings.update({ subtitleSize: v as 'small' | 'medium' | 'large' })
+      );
+    }
+
+    if (this.bodyEl.children.length === 0) {
+      this.bodyEl.innerHTML = `<div style="padding:20px;text-align:center;color:#93a6bc;">Nicio setare găsită pentru „${this.searchQuery}”.</div>`;
     }
   }
 
