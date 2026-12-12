@@ -515,8 +515,10 @@ export class Engine {
       this.pricolici,
       this.gis,
       this.wards,
-      this.bus
+      this.bus,
+      this.perception
     );
+    this.exteriorWorld.add(this.horrorDirector.folklore.group);
 
     const halta = this.gis.getLandmark('halta');
     this.trainEvent = new TrainEvent(this.roads.mainRailPath, halta, this.gis.elevation, this.landmarks, this.bus);
@@ -1518,8 +1520,9 @@ export class Engine {
     this.camera.getWorldPosition(origin);
     this.camera.getWorldDirection(dir);
 
-    // Nearby NPCs flinch, flee gunshots & report witnessed street firearms discharge
+    // Nearby NPCs flinch, flee gunshots & report witnessed street firearms discharge; gunshots scatter Corbii
     if (this.player.layer === 'exterior') {
+      this.horrorDirector.folklore.scatterCorbiiAndRats(this.player.position.x, this.player.position.z, 45);
       const gunReact = this.npcs.reactToGunshot(this.player.position, 28, true);
       if (gunReact.witnessName && !this.police.isWanted(this.clock.day)) {
         this.alert.addHeat(22);
@@ -1962,10 +1965,16 @@ export class Engine {
 
     if (itemId === 'fumigena') {
       const scared = this.pricolici.scareWithFlare(tx, tz, 36);
+      const burnedMuma = this.horrorDirector.folklore.burnOrSaltMuma(tx, tz, 24);
+      this.horrorDirector.folklore.scatterCorbiiAndRats(tx, tz, 32);
       this.spawnSmokeCloud(tx, ty, tz);
       this.bus.emit('sfxTrigger', { id: 'warning_shot' });
       this.bus.emit('toast', {
-        text: scared > 0 ? '🧨 Fumigena a speriat Pricolicii si a creat perdea de fum (15 s)!' : '🧨 Perdea de fum densa activa — orbeste patrulele 15 s!',
+        text: burnedMuma
+          ? 'Fumigena a ars-o si a paralizat-o pe Muma Padurii (6 s)!'
+          : scared > 0
+          ? 'Fumigena a speriat Pricolicii si a creat perdea de fum (15 s)!'
+          : 'Perdea de fum densa activa — orbeste patrulele 15 s!',
         kind: 'success',
       });
     } else if (itemId === 'apa_sfintita') {

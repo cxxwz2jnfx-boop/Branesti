@@ -7,10 +7,12 @@ import type { BranestiGIS } from '../gis/BranestiGIS';
 import type { WardSystem } from '../items/WardSystem';
 import type { SubjectRecognitionCandidate } from '../player/HandheldCameraSystem';
 import type { IeleSystem } from './creatures/IeleSystem';
+import { FolkloreEntitySuite, type FolkloreEntityId } from './creatures/FolkloreEntities';
 import type { CreatureContext, PandarAI } from './creatures/PandarAI';
 import type { PricoliciAI } from './creatures/PricoliciAI';
 import type { RevenantAI } from './creatures/RevenantAI';
 import type { SmilerAI } from './creatures/SmilerAI';
+import type { Perception } from './Perception';
 
 export type PacingPhase = 'CALM' | 'BUILD' | 'PEAK' | 'RELIEF';
 
@@ -48,6 +50,7 @@ export class HorrorDirector {
   public readonly revenants: RevenantAI;
   public readonly iele: IeleSystem;
   public readonly pricolici: PricoliciAI;
+  public readonly folklore: FolkloreEntitySuite;
   private gis: BranestiGIS;
   private wards: WardSystem;
   private bus: EventBus;
@@ -60,7 +63,8 @@ export class HorrorDirector {
     pricolici: PricoliciAI,
     gis: BranestiGIS,
     wards: WardSystem,
-    bus: EventBus
+    bus: EventBus,
+    perception?: Perception
   ) {
     this.pandar = pandar;
     this.smilers = smilers;
@@ -70,6 +74,11 @@ export class HorrorDirector {
     this.gis = gis;
     this.wards = wards;
     this.bus = bus;
+    this.folklore = new FolkloreEntitySuite(
+      gis.elevation,
+      perception ?? ({ canSeeTarget: () => false, getLoudestHeardNoise: () => null } as unknown as Perception),
+      bus
+    );
   }
 
   public getNearestCreatureDistance(x: number, z: number): number {
@@ -86,6 +95,9 @@ export class HorrorDirector {
     for (const u of this.pricolici.units) {
       if (u.active) best = Math.min(best, Math.hypot(u.position.x - x, u.position.z - z));
     }
+    for (const f of this.folklore.getAllPositions()) {
+      best = Math.min(best, Math.hypot(f.x - x, f.z - z));
+    }
     return best;
   }
 
@@ -95,6 +107,7 @@ export class HorrorDirector {
     for (const u of this.smilers.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Cei de Afara' });
     for (const u of this.revenants.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Strigoii' });
     for (const u of this.pricolici.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Pricolicii' });
+    out.push(...this.folklore.getAllPositions());
     return out;
   }
 
@@ -105,6 +118,7 @@ export class HorrorDirector {
       revenant: this.revenants.activeCount(),
       iele: this.iele.active ? this.iele.positions.length : 0,
       pricolici: this.pricolici.activeCount(),
+      ...this.folklore.getEntityCounts(),
     };
   }
 
@@ -129,6 +143,17 @@ export class HorrorDirector {
       this.iele.active = true;
       this.iele.group.visible = true;
       return true;
+    }
+    const folkloreIds: FolkloreEntityId[] = [
+      'muma_padurii',
+      'corbii',
+      'dublura',
+      'doamna_alba',
+      'sobolanii',
+      'capcaunul',
+    ];
+    if ((folkloreIds as string[]).includes(key)) {
+      return this.folklore.spawnById(key as FolkloreEntityId, x, z, hpScale);
     }
     return false;
   }
@@ -184,6 +209,7 @@ export class HorrorDirector {
         });
       }
     }
+    this.folklore.collectCameraCandidates(out);
   }
 
   /**
@@ -240,7 +266,7 @@ export class HorrorDirector {
       if (u.active) testCandidate('pricolici', i, u.position, 0.65, 0.78);
     });
 
-    if (!bestHit) return null;
+    if (!bestHit) return this.folklore.shootRay(origin, dir, damage, maxRange);
     const hitInfo = bestHit as {
       kind: 'pandar' | 'smiler' | 'revenant' | 'pricolici';
       idx: number;
@@ -347,6 +373,7 @@ export class HorrorDirector {
         hits.push({ hit: true, killed, targetName: 'Pricolici', isBoss: false, hp: u.hp, maxHp: u.maxHp, position: pos });
       }
     }
+    hits.push(...this.folklore.applyVehicleRamming(carPos, carSpeed));
     return hits;
   }
 
@@ -375,6 +402,7 @@ export class HorrorDirector {
         hits++;
       }
     }
+    hits += this.folklore.damageNear(x, z, radius, damage);
     return hits;
   }
 
@@ -390,6 +418,7 @@ export class HorrorDirector {
     this.smilers.despawnAll();
     this.revenants.despawnAll();
     this.pricolici.despawnAll();
+    this.folklore.despawnAll();
     this.siegeActive = false;
     this.siegeInteriorId = null;
   }
@@ -495,13 +524,43 @@ export class HorrorDirector {
         const pt = this.pickBehindFrustumPoint(ctx.playerPos, cameraDir, 58, 80);
         this.pricolici.spawnPack(pt.x, pt.z, Math.min(3, Math.max(2, Math.round((this.currentDay >= 20 ? 3 : 2) * this.spawnCountScale))), hpScale);
       }
+
+      // 5. Six Territorial Folklore Entities (never spawned inside player camera LOS)
+      const canton = this.gis.getLandmark('canton');
+      const pod = this.gis.getLandmark('pod');
+      const halta = this.gis.getLandmark('halta');
+      if (inForestZone && !this.folklore.mumaActive && Math.hypot(ctx.playerPos.x - canton.x, ctx.playerPos.z - canton.z) < 145) {
+        const pt = this.pickBehindFrustumPoint(ctx.playerPos, cameraDir, 50, 72);
+        this.folklore.spawnById('muma_padurii', pt.x, pt.z, hpScale);
+      }
+      if (!this.folklore.corbiiActive && this.pacingPhase !== 'CALM' && distFromParc > 78) {
+        const pt = this.pickBehindFrustumPoint(ctx.playerPos, cameraDir, 46, 65);
+        this.folklore.spawnById('corbii', pt.x, pt.z, hpScale);
+      }
+      if (ctx.cordonLevel >= 2 && !this.folklore.dubluraActive && distFromParc > 82 && isWindowActive(20.0, 5.0)) {
+        const pt = this.pickBehindFrustumPoint(ctx.playerPos, cameraDir, 52, 74);
+        this.folklore.spawnById('dublura', pt.x, pt.z, hpScale);
+      }
+      if (!this.folklore.doamnaActive && Math.hypot(ctx.playerPos.x - pod.x, ctx.playerPos.z - pod.z) < 115 && isWindowActive(21.0, 5.0)) {
+        const pt = this.pickBehindFrustumPoint(ctx.playerPos, cameraDir, 44, 62);
+        this.folklore.spawnById('doamna_alba', pt.x, pt.z, hpScale);
+      }
+      if (!this.folklore.sobolaniiActive && distFromParc > 85 && this.pacingPhase === 'BUILD') {
+        const pt = this.pickBehindFrustumPoint(ctx.playerPos, cameraDir, 42, 58);
+        this.folklore.spawnById('sobolanii', pt.x, pt.z, hpScale);
+      }
+      if (ctx.cordonLevel >= 3 && !this.folklore.capcaunActive && Math.hypot(ctx.playerPos.x - halta.x, ctx.playerPos.z - halta.z) < 120 && isWindowActive(22.0, 5.0)) {
+        const pt = this.pickBehindFrustumPoint(ctx.playerPos, cameraDir, 55, 76);
+        this.folklore.spawnById('capcaunul', pt.x, pt.z, hpScale);
+      }
     }
 
-    // Update all creature AIs
+    // Update all creature AIs (including 6 folklore entities)
     this.pandar.update(ctx);
     this.smilers.update(ctx);
     this.revenants.update(ctx);
     this.pricolici.update(ctx);
+    this.folklore.update(ctx, cameraDir, irOrViewfinder, adjustSanity);
     const ieleSpeedMult = this.iele.update(
       ctx.dt,
       ctx.timeSec,

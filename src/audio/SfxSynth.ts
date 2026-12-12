@@ -438,6 +438,33 @@ export class SfxSynth {
         this.tone(ctx, master, 'sawtooth', 1120, 740, now, 0.32, 0.08);
         break;
       }
+      case 'crow_caw': {
+        for (let i = 0; i < 2; i++) {
+          const t0 = now + i * 0.24;
+          this.tone(ctx, master, 'sawtooth', 760, 490, t0, 0.17, 0.22);
+          this.noiseBurst(ctx, master, t0, 0.16, 1750, 0.14);
+        }
+        break;
+      }
+      case 'ghost_weep': {
+        this.tone(ctx, master, 'sine', 640, 410, now, 0.65, 0.16);
+        this.tone(ctx, master, 'triangle', 960, 580, now + 0.08, 0.52, 0.09);
+        break;
+      }
+      case 'rat_skitter': {
+        for (let i = 0; i < 4; i++) {
+          const t0 = now + i * 0.065;
+          this.tone(ctx, master, 'sine', 2400 + i * 220, 1750, t0, 0.045, 0.12);
+          this.noiseBurst(ctx, master, t0, 0.04, 3400, 0.08);
+        }
+        break;
+      }
+      case 'giant_stomp': {
+        this.tone(ctx, master, 'sine', 78, 28, now, 0.36, 0.45);
+        this.noiseBurst(ctx, master, now, 0.24, 320, 0.3);
+        this.tone(ctx, master, 'square', 420, 260, now + 0.05, 0.18, 0.08);
+        break;
+      }
       default: {
         this.tone(ctx, master, 'sine', 440, 440, now, 0.06, 0.1);
       }

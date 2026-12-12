@@ -7,7 +7,22 @@ import type { InputManager } from '../core/InputManager';
 import type { InventorySystem } from './InventorySystem';
 
 export interface SubjectRecognitionCandidate {
-  kind: 'pandar' | 'smiler' | 'revenant' | 'iele' | 'pricolici' | 'police' | 'ghost_train' | 'clue' | 'landmark';
+  kind:
+    | 'pandar'
+    | 'smiler'
+    | 'revenant'
+    | 'iele'
+    | 'pricolici'
+    | 'muma_padurii'
+    | 'corbii'
+    | 'dublura'
+    | 'doamna_alba'
+    | 'sobolanii'
+    | 'capcaunul'
+    | 'police'
+    | 'ghost_train'
+    | 'clue'
+    | 'landmark';
   id: string;
   labelRo: string;
   position: THREE.Vector3;
@@ -480,7 +495,13 @@ export class HandheldCameraSystem {
       pandar: 100,
       ghost_train: 95,
       clue: 90,
+      capcaunul: 89,
+      muma_padurii: 88,
+      doamna_alba: 87,
+      dublura: 86,
       iele: 85,
+      corbii: 82,
+      sobolanii: 81,
       smiler: 80,
       revenant: 78,
       pricolici: 76,
