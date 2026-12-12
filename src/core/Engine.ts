@@ -869,6 +869,18 @@ export class Engine {
 
     this.bus.on('morning', ({ nightsSurvived }) => {
       this.quests.recordProgress('survive_eclipse', this.clock.day, undefined, true);
+      if (this.homeBase.hasUpgrade('filtru_ploaie')) {
+        this.inventory.addItem('apa_minerala', 1);
+      }
+      if (this.homeBase.isSiegeNight(Math.max(1, this.clock.day - 1))) {
+        this.homeBase.siegesSurvived++;
+        this.lei += 120;
+        this.inventory.addItem('piese_upgrade', 2);
+        this.bus.emit('toast', {
+          text: 'Ai supravietuit Noptii de Asediu ACASA! Bonus: +120 Lei & +2 Piese Upgrade!',
+          kind: 'success',
+        });
+      }
       this.lei += 60;
       if (this.isBlackoutNight) {
         this.isBlackoutNight = false;
@@ -1462,13 +1474,26 @@ export class Engine {
       () => {
         if (door) {
           this.homeBase.setHome(cellId, cellTitle, door.exteriorPos.x, door.exteriorPos.z);
+          this.quests.recordProgress('ward_safehouse', 1);
           this.achievements.unlock('acasa_dulce_acasa');
           this.saveCurrentGame();
         }
       },
       () => {
         if (this.uiState.state === 'rest_modal') this.uiState.setState('playing');
-      }
+      },
+      (upgId) => {
+        const res = this.homeBase.installUpgrade(upgId, this.lei, this.inventory);
+        if (!res.ok) {
+          if (res.reason) this.bus.emit('toast', { text: res.reason, kind: 'warn' });
+          return false;
+        }
+        this.lei -= res.leiSpent;
+        this.quests.recordProgress('ward_safehouse', 1);
+        this.saveCurrentGame();
+        return true;
+      },
+      () => this.lei
     );
   }
 

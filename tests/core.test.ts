@@ -20,6 +20,8 @@ import { InventorySystem } from '../src/player/InventorySystem';
 import { VitalsSystem } from '../src/player/VitalsSystem';
 import { SurvivalClock } from '../src/time/SurvivalClock';
 import { computeEclipseState } from '../src/time/TimeWeatherSystem';
+import { DYNAMIC_WORLD_EVENTS } from '../src/gameplay/DynamicEventsCatalog';
+import { HOME_BASE_UPGRADES, HomeBaseSystem } from '../src/gameplay/HomeBaseSystem';
 import { PHOTO_CONTRACTS, PhotoContractSystem } from '../src/gameplay/PhotoContracts';
 import { SIDE_QUESTS, QuestSystem } from '../src/gameplay/QuestSystem';
 import { ScareBudget } from '../src/gameplay/ScareBudget';
@@ -590,5 +592,30 @@ describe('Phase 4.2 Side Quests (30), Photo Contracts (12) & Press Credibility',
     expect(pc.completed.size).toBe(2);
     expect(pc.credibility).toBeGreaterThanOrEqual(185);
     expect(pc.getPressRank().rankIndex).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('Phase 4.3 Home Base Upgrades (12), Crafting (26 recipes) & Dynamic Events (16)', () => {
+  it('supports 12 Home Base upgrades, siege defense math, 26 3-station recipes, and 16 dynamic world events', () => {
+    expect(HOME_BASE_UPGRADES.length).toBeGreaterThanOrEqual(12);
+    expect(CRAFTING_RECIPES.length).toBeGreaterThanOrEqual(25);
+    const stations = new Set(CRAFTING_RECIPES.map((r) => r.station));
+    expect(stations.has('atelier') && stations.has('bucatarie') && stations.has('medical')).toBe(true);
+    expect(DYNAMIC_WORLD_EVENTS.length).toBeGreaterThanOrEqual(16);
+    const kinds = new Set(DYNAMIC_WORLD_EVENTS.map((e) => e.kind));
+    expect(kinds.has('anca_balloons') && kinds.has('fa_i_poza_chioarei') && kinds.has('postolache_surge') && kinds.has('supply_drop')).toBe(true);
+
+    const bus = new EventBus();
+    const hb = new HomeBaseSystem(bus);
+    const inv = new InventorySystem(bus);
+    inv.addItem('piese_upgrade', 6);
+    hb.setHome('house_1', 'Casa Test', 10, 10);
+    expect(hb.isSiegeNight(3)).toBe(true);
+    const res = hb.installUpgrade('dulap_extins', 300, inv);
+    expect(res.ok).toBe(true);
+    expect(hb.maxVaultSlots).toBe(50);
+    const defRes = hb.installUpgrade('sant_sare', 300, inv);
+    expect(defRes.ok).toBe(true);
+    expect(hb.getSiegeDefenseMultiplier()).toBeLessThan(0.7);
   });
 });

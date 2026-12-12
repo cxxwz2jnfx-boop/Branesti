@@ -6,7 +6,9 @@ import type { SubjectRecognitionCandidate } from '../player/HandheldCameraSystem
 import type { InventorySystem } from '../player/InventorySystem';
 import { createHumanoidRig, type AnimatedHumanoid } from '../world/HumanoidRig';
 
-export type SpecialEventKind = 'anca_balloons' | 'fa_i_poza_chioarei' | 'postolache_surge' | 'supply_drop';
+import { DYNAMIC_WORLD_EVENTS, type DynamicEventKind } from './DynamicEventsCatalog';
+
+export type SpecialEventKind = DynamicEventKind;
 
 export interface ActiveSpecialEventHud {
   kind: SpecialEventKind;
@@ -81,7 +83,7 @@ export class WorldEventSystem {
   private timeRemaining = 0;
   private nextSpawnCooldown = 26;
   private spawnCycleIndex = 0;
-  private eventOrder: SpecialEventKind[] = ['anca_balloons', 'fa_i_poza_chioarei', 'postolache_surge', 'supply_drop'];
+  private eventOrder: SpecialEventKind[] = DYNAMIC_WORLD_EVENTS.map((e) => e.kind);
   private lastZoneIdx = -1;
 
   // Reusable zero-allocation 3D visual nodes
@@ -348,7 +350,7 @@ export class WorldEventSystem {
     this.completedCount = 0;
     this.completedMilestones.clear();
     this.allMilestonesRewarded = false;
-    this.eventOrder = ['anca_balloons', 'fa_i_poza_chioarei', 'postolache_surge', 'supply_drop'];
+    this.eventOrder = DYNAMIC_WORLD_EVENTS.map((e) => e.kind);
     if (seed !== undefined) {
       // Deterministic Fisher-Yates shuffle per run seed so every run has a fresh event sequence
       let s = (seed >>> 0) || 1;
@@ -441,7 +443,7 @@ export class WorldEventSystem {
       progressText = 'Deschide cutia [Tine E]';
       this.supplyGroup.position.set(this.eventX, this.eventY, this.eventZ);
       this.supplyGroup.visible = true;
-    } else {
+    } else if (kind === 'postolache_surge') {
       accentHex = 0x4c96ff;
       accentCss = '#5ea2ff';
       icon = 'VIP';
@@ -450,6 +452,21 @@ export class WorldEventSystem {
       progressText = 'Stabilizeaza releul [Tine E]';
       this.relayGroup.position.set(this.eventX, this.eventY, this.eventZ);
       this.relayGroup.visible = true;
+    } else {
+      const tpl = DYNAMIC_WORLD_EVENTS.find((e) => e.kind === kind) ?? DYNAMIC_WORLD_EVENTS[3];
+      accentHex = tpl.accentHex;
+      accentCss = tpl.accentCss;
+      icon = tpl.mode === 'supply' ? 'LADA' : 'RELEU';
+      titleRo = tpl.titleRo;
+      descRo = tpl.descRo;
+      progressText = tpl.mode === 'supply' ? 'Deschide containerul [Tine E]' : 'Activeaza dispozitivul [Tine E]';
+      if (tpl.mode === 'supply') {
+        this.supplyGroup.position.set(this.eventX, this.eventY, this.eventZ);
+        this.supplyGroup.visible = true;
+      } else {
+        this.relayGroup.position.set(this.eventX, this.eventY, this.eventZ);
+        this.relayGroup.visible = true;
+      }
     }
 
     this.beaconMat.color.setHex(accentHex);
@@ -562,6 +579,16 @@ export class WorldEventSystem {
         key: 'special_relay',
         label: '[Tine E] Stabilizeaza Releul lui Comisar-Sef Mihai Postolache',
         holdDuration: 1.5,
+        dist: dist - 0.6,
+        action: () => this.completeActiveEvent(),
+      };
+    }
+    const tpl = DYNAMIC_WORLD_EVENTS.find((e) => e.kind === this.activeKind);
+    if (tpl) {
+      return {
+        key: `special_dyn_${tpl.kind}`,
+        label: `[Tine E] ${tpl.titleRo}`,
+        holdDuration: 1.4,
         dist: dist - 0.6,
         action: () => this.completeActiveEvent(),
       };
@@ -745,6 +772,18 @@ export class WorldEventSystem {
       this.callbacks.onClearAlertAndCalm();
       this.bus.emit('toast', { text: RO.SPECIAL_EVENTS.RELAY_WIN, kind: 'success' });
       this.bus.emit('subtitle', { text: RO.SPECIAL_EVENTS.RELAY_WIN, duration: 5.5 });
+    } else {
+      const tpl = DYNAMIC_WORLD_EVENTS.find((e) => e.kind === kind);
+      if (tpl) {
+        for (const r of tpl.rewardItems) {
+          this.inventory.addItem(r.itemId, r.qty);
+        }
+        if (tpl.mode === 'relay') {
+          this.callbacks.onRestoreAreaLights(this.eventX, this.eventZ);
+        }
+        this.callbacks.onGrantSanity(15);
+        this.bus.emit('toast', { text: `Eveniment complet: ${tpl.titleRo}! Provizii adaugate in Rucsac.`, kind: 'success' });
+      }
     }
 
     if (!this.allMilestonesRewarded && this.completedMilestones.size >= 4) {
