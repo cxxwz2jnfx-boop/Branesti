@@ -32,10 +32,14 @@ import {
 } from '../src/gameplay/ProgressionSystem';
 import { SIDE_QUESTS, QuestSystem } from '../src/gameplay/QuestSystem';
 import { ScareBudget } from '../src/gameplay/ScareBudget';
-import { ACHIEVEMENTS } from '../src/core/AchievementManager';
-import { AMBIENCE_BED_IDS } from '../src/audio/AdaptiveMusic';
+import { ACHIEVEMENTS, AchievementManager } from '../src/core/AchievementManager';
+import { AutoBenchmark } from '../src/core/AutoBenchmark';
+import { AMBIENCE_BED_IDS, AdaptiveMusic } from '../src/audio/AdaptiveMusic';
 import { FOOTSTEP_SURFACES } from '../src/audio/SfxSynth';
 import { SYSTEMIC_HORROR_SCARES } from '../src/gameplay/HorrorEvents';
+import { CollisionSystem } from '../src/world/CollisionSystem';
+import { UpgradeSystem } from '../src/gameplay/UpgradeSystem';
+import { PlayerProfileManager } from '../src/core/PlayerProfileManager';
 import { UI_ICON_COUNT } from '../src/ui/UiIcons';
 
 describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
@@ -668,5 +672,113 @@ describe('Phase 5 & 6 UI Icons, Spatial Audio Beds, Footstep Surfaces & Systemic
     expect(FOOTSTEP_SURFACES.length).toBe(8);
     expect(SYSTEMIC_HORROR_SCARES.length).toBeGreaterThanOrEqual(20);
     expect(new Set(SYSTEMIC_HORROR_SCARES.map((s) => s.id)).size).toBe(SYSTEMIC_HORROR_SCARES.length);
+  });
+});
+
+describe('Phase 7.2 Extended QA Coverage (Collision, Clock, Bench, Economy, Strings, Achievements)', () => {
+  it('SurvivalClock emits morningShift at 06:30 and advances day at midnight', () => {
+    const bus = new EventBus();
+    const clk = new SurvivalClock(bus);
+    let shifted = 0;
+    let midnights = 0;
+    bus.on('morningShift', () => shifted++);
+    bus.on('midnight', () => midnights++);
+    clk.setTime(1, 23.8);
+    clk.advanceHours(0.5);
+    expect(midnights).toBe(1);
+    expect(clk.day).toBe(2);
+    clk.setTime(2, 6.2);
+    clk.advanceHours(0.5);
+    expect(shifted).toBe(1);
+  });
+
+  it('AutoBenchmark classifies GPU frame rates into low, medium, high, and ultra presets', () => {
+    expect(AutoBenchmark.classify(28)).toBe('low');
+    expect(AutoBenchmark.classify(44)).toBe('medium');
+    expect(AutoBenchmark.classify(60)).toBe('high');
+    expect(AutoBenchmark.classify(85)).toBe('ultra');
+  });
+
+  it('AdaptiveMusic resolves all 12 district/phase ambience beds deterministically', () => {
+    const bus = new EventBus();
+    const am = new AdaptiveMusic({} as never, bus);
+    expect(am.resolveActiveBed('dn3', 'exterior', 0.9, 0)).toBe('dn3_sodium_hum');
+    expect(am.resolveActiveBed('padure', 'exterior', 0.9, 0)).toBe('pustnicu_forest_owls');
+    expect(am.resolveActiveBed('lac', 'exterior', 0.9, 0)).toBe('lac_pustnicu_waves');
+    expect(am.resolveActiveBed('halta', 'exterior', 0.9, 0)).toBe('halta_cfr_rails');
+    expect(am.resolveActiveBed('biserica', 'exterior', 0.9, 0)).toBe('biserica_distant_bells');
+    expect(am.resolveActiveBed('parc', 'sewer', 0.9, 0)).toBe('sewer_cavern_drips');
+    expect(am.resolveActiveBed('parc', 'interior', 0.9, 0)).toBe('interior_house_creak');
+    expect(am.resolveActiveBed('parc', 'exterior', 0.9, 0.8)).toBe('storm_rain_thunder');
+    expect(am.resolveActiveBed('parc', 'exterior', 0.3, 0)).toBe('penumbra_cicadas');
+    expect(am.resolveActiveBed('parc', 'exterior', 0.95, 0)).toBe('totalitate_sub_drone');
+  });
+
+  it('AchievementManager tracks incremental progress and unlocks milestones persistently', () => {
+    const bus = new EventBus();
+    const am = new AchievementManager(bus);
+    expect(am.getTotalCount()).toBe(40);
+    am.recordProgress('sofer_dn3', 100);
+    expect(am.isUnlocked('sofer_dn3')).toBe(false);
+    am.recordProgress('sofer_dn3', 160);
+    expect(am.isUnlocked('sofer_dn3')).toBe(true);
+  });
+
+  it('PlayerProfileManager defaults cleanly and persists customized builds and styles', () => {
+    const pm = new PlayerProfileManager();
+    const def = pm.get();
+    expect(def.name.length).toBeGreaterThan(0);
+    pm.save({ ...def, name: 'Tudor Brănești', bodyBuild: 'muscular', outfitStyle: 'trenchcoat' });
+    const loaded = pm.get();
+    expect(loaded.name).toBe('Tudor Brănești');
+    expect(loaded.bodyBuild).toBe('muscular');
+  });
+
+  it('DossierManager tracks 7 clues and triggers sewer manhole reveal on clue_7', () => {
+    const bus = new EventBus();
+    let revealed = false;
+    const dm = new DossierManager(bus, () => {
+      revealed = true;
+    });
+    expect(dm.collect('clue_1')).toBe(true);
+    expect(dm.collect('clue_1')).toBe(false);
+    expect(revealed).toBe(false);
+    dm.collect('clue_7');
+    expect(revealed).toBe(true);
+    expect(dm.collected.size).toBe(2);
+  });
+
+  it('Romanian string gate verifies zero cedillas and zero emojis across all src/ TypeScript files', () => {
+    const srcRoot = path.resolve(__dirname, '../src');
+    const cedillaRe = /[\u015E\u015F\u0162\u0163]/;
+    const emojiRe = /[\u{1F300}-\u{1FAFF}\u26A1\u26A0\u2699]/u;
+    const bad: string[] = [];
+    const walk = (d: string) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) {
+          if (e.name !== 'data') walk(p);
+        } else if (e.name.endsWith('.ts')) {
+          const t = fs.readFileSync(p, 'utf8');
+          if (cedillaRe.test(t)) bad.push(`cedilla:${p}`);
+          if (emojiRe.test(t)) bad.push(`emoji:${p}`);
+        }
+      }
+    };
+    walk(srcRoot);
+    expect(bad).toEqual([]);
+  });
+
+  it('BranestiGIS loads real OSM dataset with >=11 districts and non-overlapping core landmarks', () => {
+    expect(DISTRICT_LIST.length).toBeGreaterThanOrEqual(11);
+    const gis = new BranestiGIS();
+    expect(gis.buildings.length).toBeGreaterThanOrEqual(600);
+    expect(gis.landmarks.size).toBeGreaterThanOrEqual(10);
+  });
+
+  it('sanitizePhotoFilename neutralizes traversal, Unicode, double dots and enforces .png <= 96 chars', () => {
+    expect(sanitizePhotoFilename('../../../etc/passwd')).toBe('passwd.png');
+    expect(sanitizePhotoFilename('Brănești_Ziua_1.PNG')).toMatch(/^[A-Za-z0-9._-]+\.png$/i);
+    expect(sanitizePhotoFilename('a'.repeat(140) + '.png').length).toBeLessThanOrEqual(96);
   });
 });

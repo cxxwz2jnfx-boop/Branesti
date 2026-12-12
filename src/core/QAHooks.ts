@@ -77,9 +77,9 @@ export interface BranestiQAInterface {
   setCameraView: (equipped: boolean, aiming: boolean, nightVision?: boolean, zoom?: number) => void;
   captureTestPhoto: () => void;
   closePhotoModal: () => void;
-  openSettings: (tab?: 'video' | 'dslr' | 'audio') => void;
+  openSettings: (tab?: 'video' | 'dslr' | 'lens' | 'audio' | 'gameplay' | 'hud' | 'controls' | 'accessibility') => void;
   closeSettings: () => void;
-  openPhone: (tab?: 'map' | 'dossier' | 'gallery' | 'calls') => void;
+  openPhone: (tab?: 'map' | 'dossier' | 'gallery' | 'calls' | 'quests' | 'codex') => void;
   closePhone: () => void;
   openInventory: () => void;
   closeInventory: () => void;
@@ -130,6 +130,12 @@ export interface BranestiQAInterface {
   askNearestOfficerHelp: () => void;
   triggerJumpscareTest: (kind?: 'pandar' | 'chioara') => void;
   popAllBalloonsTest: () => void;
+  enterSewerTest: () => void;
+  showEndingTest: (outcome: 'ending_truth' | 'ending_blind' | 'ending_police' | 'ending_ritual' | 'ending_friends') => void;
+  hideEndScreenTest: () => void;
+  openInterrogationTest: () => void;
+  closeInterrogationTest: () => void;
+  discoverAllBestiaryTest: () => void;
   getMetrics: () => QAMetrics;
 }
 

@@ -4468,6 +4468,47 @@ export class Engine {
       popAllBalloonsTest: () => {
         for (let i = 0; i < 6; i++) this.worldEvents.popBalloon(i);
       },
+      enterSewerTest: () => {
+        const mh = this.sewer.manholes[0];
+        if (!mh) return;
+        this.sewer.enterSewer(mh, (pos) => {
+          this.exteriorWorld.visible = false;
+          this.interiors.forceHideActiveForSewer();
+          this.player.setLayer('sewer', undefined, pos.y);
+          this.player.teleport(pos.x, pos.y, pos.z, 0);
+        });
+      },
+      showEndingTest: (outcome) => {
+        this.showEndScreen(outcome, 'S');
+      },
+      hideEndScreenTest: () => {
+        this.endScreens.hide();
+        this.endings.reset();
+        this.uiState.setState('playing');
+      },
+      openInterrogationTest: () => {
+        this.uiState.setState('rest_modal');
+        this.interrogationUI.open(
+          {
+            officerName: 'Agent Alexandru Gogoașă (Poliția Română)',
+            hasPermitOrHighTrust: true,
+            lei: this.lei,
+            bribeCost: 120,
+            strikes: this.strikes.strikes,
+          },
+          () => {
+            this.uiState.setState('playing');
+          }
+        );
+      },
+      closeInterrogationTest: () => {
+        this.interrogationUI.close();
+        this.uiState.setState('playing');
+      },
+      discoverAllBestiaryTest: () => {
+        const ids = ['pandar', 'smiler', 'revenant', 'iele', 'pricolici', 'muma_padurii', 'corbii', 'dublura', 'doamna_alba', 'sobolanii', 'capcaunul'];
+        for (const id of ids) this.progression.discoverCreature(id);
+      },
       getMetrics: () => ({
         fps: Math.round(this.fpsSmoothed),
         frameMs: Number(this.frameMsSmoothed.toFixed(2)),

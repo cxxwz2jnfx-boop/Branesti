@@ -17,6 +17,9 @@ function sanitizePhotoFilename(raw) {
 }
 
 function getPhotosFolder() {
+  if (process.env.BRANESTI_PHOTO_DIR && process.env.BRANESTI_PHOTO_DIR.trim().length > 0) {
+    return path.resolve(process.env.BRANESTI_PHOTO_DIR.trim());
+  }
   return path.join(app.getPath('desktop'), 'Branesti_Poze');
 }
 
