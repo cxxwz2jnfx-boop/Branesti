@@ -111,12 +111,12 @@ export class StylizedPalette {
 
     this.asphaltMat = trackMat(
       new THREE.MeshStandardMaterial({
-        color: 0xb6beca,
+        color: 0x9aa2ad,
         map: asphaltPair.map,
         bumpMap: asphaltPair.bumpMap,
-        bumpScale: 0.12,
-        roughness: 0.31, // Glossy wet midnight asphalt reflecting warm sodium streetlamps
-        metalness: 0.22,
+        bumpScale: 0.14,
+        roughness: 0.56, // Authentic matte damp asphalt (roughness >= 0.45, zero plastic mirror glare)
+        metalness: 0.05,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2,

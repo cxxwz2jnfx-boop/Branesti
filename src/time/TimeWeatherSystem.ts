@@ -35,6 +35,7 @@ export class TimeWeatherSystem {
   private bus: EventBus;
   private fogQualityScale = 1.0;
   private drawDistanceFogScale = 1.0;
+  public godRaysEnabled = true;
 
   private topCol = new THREE.Color();
   private horCol = new THREE.Color();
@@ -110,6 +111,7 @@ export class TimeWeatherSystem {
 
   public setVolumetricFogQuality(q: 'low' | 'medium' | 'high'): void {
     this.fogQualityScale = q === 'low' ? 0.82 : q === 'high' ? 1.12 : 1.0;
+    this.godRaysEnabled = q !== 'low';
   }
 
   public setDrawDistance(dist: number): void {
@@ -200,9 +202,9 @@ export class TimeWeatherSystem {
     }
     this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.8);
 
-    // 3. Eclipsed Sun / Corona directional arc with texel-snapped shadow frustum
-    const arcAngle = ((hour - 6) / 12) * Math.PI * 0.72 + 0.35;
-    const elevAngle = 0.42 + penumbraWeight * 0.42;
+    // 3. Eclipsed Black Sun & Corona directional arc positioned dramatically above Branesti skyline
+    const arcAngle = -Math.PI * 0.62 + ((hour - 12) / 24) * Math.PI * 0.48;
+    const elevAngle = 0.25 + penumbraWeight * 0.14;
     const dirX = Math.cos(arcAngle) * Math.cos(elevAngle);
     const dirY = Math.sin(elevAngle);
     const dirZ = Math.sin(arcAngle) * Math.cos(elevAngle);
@@ -267,7 +269,7 @@ export class TimeWeatherSystem {
     // 6. Push to Sky dome, Lake water shader, and StylizedPalette
     const starStrength = Math.max(0, (this.eclipseFactor - 0.55) / 0.45 - (this.isRaining || this.isFoggy ? 0.45 : 0.08));
     const cloudDens = this.weather === 'senin' ? 0.58 : this.isRaining || this.isFoggy ? 0.94 : 0.78;
-    sky.update(timeSec, playerPos, this.topCol, this.horCol, starStrength, cloudDens, this.moonDir);
+    sky.update(timeSec, playerPos, this.topCol, this.horCol, starStrength, cloudDens, this.moonDir, this.eclipseFactor, this.godRaysEnabled);
     water.update(timeSec, this.horCol, this.fogCol, this.fogDensity, this.eclipseFactor);
     palette.updateDreadAndNight(dread, this.lampFactor, this.blackoutActive);
   }

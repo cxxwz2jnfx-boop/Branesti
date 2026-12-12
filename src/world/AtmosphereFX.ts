@@ -168,10 +168,13 @@ export class AtmosphereFX {
     playerPos: THREE.Vector3,
     cameraDir: THREE.Vector3,
     isExterior: boolean,
-    creaturesEnabled: boolean
+    creaturesEnabled: boolean,
+    eclipseFactor = 1.0
   ): void {
     this.group.visible = isExterior;
     if (!isExterior) return;
+    // Keep dust motes subtle in Penumbra daylight and eerie during Totality night
+    this.ashMat.opacity = 0.1 + Math.max(0, (eclipseFactor - 0.35) / 0.65) * 0.32;
 
     // 1. Drift ash / cold mist specks gently around player
     this.ashPoints.position.set(playerPos.x, playerPos.y, playerPos.z);

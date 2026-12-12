@@ -15,6 +15,8 @@ export class SkyAndFog {
     uTime: { value: number };
     uCloudDensity: { value: number };
     uMoonDir: { value: THREE.Vector3 };
+    uEclipseFactor: { value: number };
+    uGodRays: { value: number };
   };
 
   private domeGeo: THREE.SphereGeometry;
@@ -32,7 +34,9 @@ export class SkyAndFog {
       uStarIntensity: { value: 0.0 },
       uTime: { value: 0.0 },
       uCloudDensity: { value: 0.35 },
-      uMoonDir: { value: new THREE.Vector3(0.4, 0.55, 0.72).normalize() },
+      uMoonDir: { value: new THREE.Vector3(0.4, 0.36, -0.78).normalize() },
+      uEclipseFactor: { value: 0.65 },
+      uGodRays: { value: 1.0 },
     };
 
     this.domeGeo = new THREE.SphereGeometry(2400, 32, 20);
@@ -55,6 +59,8 @@ export class SkyAndFog {
         uniform float uTime;
         uniform float uCloudDensity;
         uniform vec3 uMoonDir;
+        uniform float uEclipseFactor;
+        uniform float uGodRays;
         varying vec3 vWorldDir;
 
         float hash21(vec2 p) {
@@ -77,29 +83,56 @@ export class SkyAndFog {
         void main() {
           vec3 dir = normalize(vWorldDir);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.58));
+          vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.56));
 
-          // Heavy brooding storm-cloud ceiling (atmospheric overcast horror!)
+          // Brooding storm-cloud ceiling
           float cloudMask = 0.0;
           if (h > 0.02) {
             vec2 uv = dir.xz / (h + 0.22) * 1.65 + vec2(uTime * 0.012, uTime * 0.005);
             float c = noise(uv) * 0.6 + noise(uv * 2.3 + 3.7) * 0.4;
             cloudMask = smoothstep(0.42 - uCloudDensity * 0.22, 0.82, c) * smoothstep(0.02, 0.24, h);
-            vec3 darkCloud = mix(uTopColor * 0.58, uHorizonColor * 0.92, 0.44);
-            col = mix(col, darkCloud, cloudMask * 0.68 * uCloudDensity);
+            vec3 darkCloud = mix(uTopColor * 0.56, uHorizonColor * 0.9, 0.44);
+            col = mix(col, darkCloud, cloudMask * 0.64 * uCloudDensity);
           }
 
-          // Eerie misty lunar halo glowing through midnight clouds
-          float moonDot = max(dot(dir, normalize(uMoonDir)), 0.0);
-          float moonGlow = pow(moonDot, 16.0) * 0.22 + pow(moonDot, 96.0) * 0.32;
-          col += vec3(0.62, 0.76, 0.95) * moonGlow * (1.0 - cloudMask * 0.45);
+          // Iconic Branesti Eclipsed Black Sun + Crimson-Gold Corona + Radial God Rays
+          vec3 sunDir = normalize(uMoonDir);
+          float sunDot = clamp(dot(dir, sunDir), -1.0, 1.0);
+          float ang = acos(sunDot);
+          float discRadius = 0.052;
+          vec3 coronaGold = vec3(1.0, 0.64, 0.26);
+          vec3 coronaCrimson = vec3(0.92, 0.22, 0.26);
+          vec3 coronaTint = mix(coronaGold, coronaCrimson, clamp((uEclipseFactor - 0.35) / 0.65, 0.0, 1.0));
 
-          // Subtle sparse pinpoint stars, naturally veiled behind night clouds
+          // Sharp fiery corona ring right outside the black solar disc + wide atmospheric halo
+          float ringDist = abs(ang - discRadius);
+          float ringGlow = exp(-ringDist * 68.0) * 1.45 + exp(-max(0.0, ang - discRadius) * 14.0) * 0.42;
+          float outerHalo = pow(max(sunDot, 0.0), 12.0) * 0.26;
+
+          // Radial volumetric god rays radiating out through the clouds (High+)
+          float rayBoost = 0.0;
+          if (uGodRays > 0.5 && sunDot > 0.55) {
+            vec3 upRef = abs(sunDir.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+            vec3 sRight = normalize(cross(upRef, sunDir));
+            vec3 sUp = cross(sunDir, sRight);
+            float rayAng = atan(dot(dir, sUp), dot(dir, sRight));
+            float rays = 0.5 + 0.5 * sin(rayAng * 12.0 + uTime * 0.14) * cos(rayAng * 5.0 - uTime * 0.08);
+            float rayFade = smoothstep(0.55, 0.985, sunDot) * smoothstep(discRadius * 0.9, discRadius * 2.1, ang);
+            rayBoost = rays * rayFade * 0.32 * (1.0 - cloudMask * 0.35);
+          }
+
+          col += coronaTint * (ringGlow + outerHalo + rayBoost) * (1.0 - cloudMask * 0.28);
+
+          // Pitch-black occulted sun core
+          float discMask = 1.0 - smoothstep(discRadius - 0.004, discRadius + 0.003, ang);
+          col = mix(col, vec3(0.012, 0.012, 0.018), discMask);
+
+          // Subtle pinpoint stars visible during Totality
           if (uStarIntensity > 0.02 && h > 0.12) {
             vec2 starUv = floor(dir.xz / (h + 0.18) * 155.0);
             float s = hash21(starUv);
             float twinkle = 0.65 + 0.35 * sin(uTime * 1.9 + s * 60.0);
-            float star = step(0.9978, s) * twinkle * smoothstep(0.12, 0.42, h) * (1.0 - cloudMask * 0.88);
+            float star = step(0.9978, s) * twinkle * smoothstep(0.12, 0.42, h) * (1.0 - cloudMask * 0.88) * (1.0 - discMask);
             col += vec3(0.76, 0.84, 0.96) * star * uStarIntensity * 0.62;
           }
 
@@ -118,6 +151,7 @@ export class SkyAndFog {
       fog: false,
     });
     this.moonMesh = new THREE.Mesh(this.moonGeo, this.moonMat);
+    this.moonMesh.visible = false;
     this.group.add(this.moonMesh);
   }
 
@@ -136,7 +170,9 @@ export class SkyAndFog {
     horizonColor: THREE.Color,
     starIntensity: number,
     cloudDensity: number,
-    moonDir: THREE.Vector3
+    moonDir: THREE.Vector3,
+    eclipseFactor = 0.65,
+    godRays = true
   ): void {
     this.group.position.set(playerPos.x, 0, playerPos.z);
     this.uniforms.uTime.value = timeSec;
@@ -145,9 +181,11 @@ export class SkyAndFog {
     this.uniforms.uStarIntensity.value = starIntensity;
     this.uniforms.uCloudDensity.value = cloudDensity;
     this.uniforms.uMoonDir.value.copy(moonDir).normalize();
+    this.uniforms.uEclipseFactor.value = eclipseFactor;
+    this.uniforms.uGodRays.value = godRays ? 1.0 : 0.0;
 
     this.moonMesh.position.copy(moonDir).multiplyScalar(this.moonOrbitRadius);
-    this.moonMesh.visible = moonDir.y > -0.05 && starIntensity > 0.05;
+    this.moonMesh.visible = false;
   }
 
   public dispose(): void {

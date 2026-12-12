@@ -2797,7 +2797,8 @@ export class Engine {
           this.player.position,
           this.player.getForwardDirection(),
           this.player.layer === 'exterior',
-          this.rules.creaturesEnabled
+          this.rules.creaturesEnabled,
+          this.weather.eclipseFactor
         );
 
         // Perception, Stealth, Creatures & Police
