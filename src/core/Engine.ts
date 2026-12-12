@@ -229,6 +229,7 @@ export class Engine {
   private subtitles!: SubtitleSystem;
   private toasts!: Toasts;
   private restModalEl!: HTMLDivElement;
+  private sanityShadowEl!: HTMLDivElement;
   private worldLoadingEl!: HTMLDivElement;
   private worldLoadingBar!: HTMLDivElement;
   private worldLoadingStatus!: HTMLDivElement;
@@ -725,6 +726,9 @@ export class Engine {
     this.exteriorWorld.add(this.cinematic.group);
 
     this.buildRestModal();
+    this.sanityShadowEl = document.createElement('div');
+    this.sanityShadowEl.className = 'sanity-shadow-overlay';
+    this.uiRoot.appendChild(this.sanityShadowEl);
     this.buildWorldLoadingScreen();
 
     this.characterCreatorUI = new CharacterCreatorUI(this.uiRoot, this.profileManager, this.achievements);
@@ -3474,15 +3478,24 @@ export class Engine {
 
         // World environmental animations & events
         this.trainEvent.update(dt, this.elapsedSec, this.clock.day, this.clock.hour);
-        this.horrorEvents.update(
-          this.elapsedSec,
-          this.clock.day,
-          this.clock.hour,
-          this.player.position,
-          this.clock.isNight,
-          this.rules.creaturesEnabled,
-          (drop) => this.vitals.adjustSanity(-drop)
-        );
+        this.horrorEvents.update({
+          timeSec: this.elapsedSec,
+          day: this.clock.day,
+          hour: this.clock.hour,
+          playerPos: this.player.position,
+          playerLayer: this.player.layer,
+          inVehicle: this.vehicle.isPlayerInside,
+          isNight: this.clock.isNight,
+          creaturesEnabled: this.rules.creaturesEnabled,
+          sanity: this.vitals.sanity,
+          reduceFlashing: this.settings.get().reduceFlashing,
+          noJumpscare: this.settings.get().noJumpscare,
+          scareBudget: this.horrorDirector.scareBudget,
+          onSanityDrop: (drop) => this.vitals.adjustSanity(-drop),
+          onPeripheralShadow: (intensity) => {
+            this.sanityShadowEl.style.opacity = Math.max(0, Math.min(0.82, intensity)).toFixed(2);
+          },
+        });
         this.cordon.update(this.elapsedSec, this.player.position.x, this.player.position.z);
         this.landmarks.setIrVisibility(this.dslr.nightVisionOn, this.weather.nightFactor);
         this.anomalies.update(dt, this.elapsedSec, this.dslr.isEquipped && this.dslr.nightVisionOn, this.camera.position);

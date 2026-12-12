@@ -33,6 +33,10 @@ import {
 import { SIDE_QUESTS, QuestSystem } from '../src/gameplay/QuestSystem';
 import { ScareBudget } from '../src/gameplay/ScareBudget';
 import { ACHIEVEMENTS } from '../src/core/AchievementManager';
+import { AMBIENCE_BED_IDS } from '../src/audio/AdaptiveMusic';
+import { FOOTSTEP_SURFACES } from '../src/audio/SfxSynth';
+import { SYSTEMIC_HORROR_SCARES } from '../src/gameplay/HorrorEvents';
+import { UI_ICON_COUNT } from '../src/ui/UiIcons';
 
 describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
   it('returns finite non-NaN elevations across a 100x100 dense grid and extreme inputs', () => {
@@ -654,5 +658,15 @@ describe('Phase 4.4 Progression, 12 Perks, 4 Reputations, 40 Achievements, Codex
     expect(restored.hasPerk('negociator_ilfov')).toBe(true);
     expect(restored.collectibles.has('ziar_01')).toBe(true);
     expect(restored.discoveredCreatures.has('muma_padurii')).toBe(true);
+  });
+});
+
+describe('Phase 5 & 6 UI Icons, Spatial Audio Beds, Footstep Surfaces & Systemic Scares', () => {
+  it('provides >=40 SVG UI icons, >=12 ambience beds, 8 footstep surfaces and >=20 systemic horror scares', () => {
+    expect(UI_ICON_COUNT).toBeGreaterThanOrEqual(40);
+    expect(AMBIENCE_BED_IDS.length).toBeGreaterThanOrEqual(12);
+    expect(FOOTSTEP_SURFACES.length).toBe(8);
+    expect(SYSTEMIC_HORROR_SCARES.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(SYSTEMIC_HORROR_SCARES.map((s) => s.id)).size).toBe(SYSTEMIC_HORROR_SCARES.length);
   });
 });

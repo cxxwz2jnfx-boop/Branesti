@@ -52,6 +52,7 @@ export class HandheldCameraSystem {
   public autofocusLocked = false;
   public lockedSubjectLabel = '';
   public photos: PhotoCapturedEvent[] = [];
+  private nightPhotoCount = 0;
 
   private equipLerp = 0; // 0 = lowered, 1 = raised
   private lensBarrelGroup: THREE.Group;
@@ -449,8 +450,15 @@ export class HandheldCameraSystem {
     }
     this.bus.emit('sfxTrigger', { id: 'camera_shutter' });
 
-    // 2. Capture crisp full-resolution WebGL frame
-    const dataUrl = this.captureFrameFn();
+    // 2. Capture crisp full-resolution WebGL frame (+ 1-in-12 Totalitate Phantom Photo Layer!)
+    let dataUrl = this.captureFrameFn();
+    let phantomEmbedded = false;
+    if (phase === 'NOAPTE') {
+      this.nightPhotoCount++;
+      if (this.nightPhotoCount % 12 === 0) {
+        phantomEmbedded = true;
+      }
+    }
 
     // 3. Auto subject recognition
     const hit = this.recognizeSubject(candidates);
@@ -461,28 +469,91 @@ export class HandheldCameraSystem {
         ? RO.CAMERA.SUBJECTS.DEFAULT_DUSK
         : RO.CAMERA.SUBJECTS.DEFAULT_DAY;
 
+    const entityKinds = [
+      'pandar',
+      'smiler',
+      'revenant',
+      'iele',
+      'pricolici',
+      'muma_padurii',
+      'corbii',
+      'dublura',
+      'doamna_alba',
+      'sobolanii',
+      'capcaunul',
+      'police',
+      'ghost_train',
+    ];
+    const baseTag = hit ? hit.labelRo : defaultTag;
+
     const photo: PhotoCapturedEvent = {
       id: `photo_${Date.now()}_${this.photos.length + 1}`,
       dataUrl,
-      subjectTag: hit ? hit.labelRo : defaultTag,
+      subjectTag: phantomEmbedded ? `${baseTag} · [SILUETĂ FANTOMĂ ÎN CADRU]` : baseTag,
       zoneName,
       day,
       timeStr,
       focalMm: this.focalMm,
       iso: this.nightVisionOn || phase === 'NOAPTE' ? 3200 : 400,
       nightVision: this.nightVisionOn,
-      detectedEntity:
-        hit && ['pandar', 'smiler', 'revenant', 'iele', 'pricolici', 'police', 'ghost_train'].includes(hit.kind)
-          ? hit.kind
-          : undefined,
+      detectedEntity: hit && entityKinds.includes(hit.kind) ? hit.kind : undefined,
       detectedClueId: hit && hit.kind === 'clue' ? hit.id : undefined,
       detectedLandmarkId: hit && hit.kind === 'landmark' ? hit.id : undefined,
       timestamp: Date.now(),
     };
 
+    if (phantomEmbedded && dataUrl.startsWith('data:image/')) {
+      this.compositePhantomLayerOntoPhoto(photo);
+    }
+
     this.photos.unshift(photo);
     this.bus.emit('photoCaptured', photo);
     return photo;
+  }
+
+  /**
+   * 1-in-12 Night Phantom Photo Layer (Phase 6.3):
+   * Subtly composites a translucent spectral figure with faint pale eyes into the background edge of the captured PNG.
+   */
+  private compositePhantomLayerOntoPhoto(photo: PhotoCapturedEvent): void {
+    try {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width || 1280;
+        c.height = img.height || 720;
+        const ctx = c.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const px = c.width * (0.22 + (this.nightPhotoCount % 3) * 0.28);
+        const py = c.height * 0.54;
+        const h = c.height * 0.34;
+        ctx.save();
+        ctx.globalAlpha = 0.24;
+        const grad = ctx.createRadialGradient(px, py, h * 0.08, px, py, h * 0.65);
+        grad.addColorStop(0, 'rgba(6, 10, 16, 0.95)');
+        grad.addColorStop(0.7, 'rgba(12, 18, 26, 0.45)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(px, py + h * 0.12, h * 0.26, h * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(px, py - h * 0.36, h * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.52;
+        ctx.fillStyle = '#d4f6ff';
+        ctx.beginPath();
+        ctx.arc(px - h * 0.045, py - h * 0.37, Math.max(2, h * 0.015), 0, Math.PI * 2);
+        ctx.arc(px + h * 0.045, py - h * 0.37, Math.max(2, h * 0.015), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        photo.dataUrl = c.toDataURL('image/png');
+      };
+      img.src = photo.dataUrl;
+    } catch {
+      // Safe fallback in headless/non-canvas environments
+    }
   }
 
   private recognizeSubject(candidates: SubjectRecognitionCandidate[]): SubjectRecognitionCandidate | null {
