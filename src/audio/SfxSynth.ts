@@ -1,7 +1,20 @@
+export const FOOTSTEP_SURFACES = [
+  'asphalt',
+  'gravel',
+  'grass',
+  'mud',
+  'wood',
+  'water',
+  'metal',
+  'concrete',
+] as const;
+
+export type FootstepSurface = (typeof FOOTSTEP_SURFACES)[number];
+
 /**
  * Procedural Web Audio SFX Synthesizer - no external audio files
- * Synthesizes DSLR camera foley, surface footsteps, sirens, bells, RO-ALERT, heartbeat,
- * thunder, warning shots, handcuffs, lamp bulb pop & glass knocking.
+ * Synthesizes DSLR camera foley, 8-surface footsteps, sirens, bells, RO-ALERT, heartbeat,
+ * breathing, tinnitus, 4-state creature formants, thunder, firearms & horror tells.
  */
 export class SfxSynth {
   private noiseBuffer: AudioBuffer | null = null;
@@ -72,16 +85,48 @@ export class SfxSynth {
         break;
       }
       case 'footstep_asphalt': {
-        this.noiseBurst(ctx, master, now, 0.06, 650, 0.16);
-        this.tone(ctx, master, 'sine', 110, 52, now, 0.06, 0.15);
+        this.noiseBurst(ctx, master, now, 0.055, 720, 0.16);
+        this.tone(ctx, master, 'sine', 112, 50, now, 0.055, 0.15);
+        break;
+      }
+      case 'footstep_gravel': {
+        this.noiseBurst(ctx, master, now, 0.085, 2900, 0.2);
+        this.noiseBurst(ctx, master, now + 0.025, 0.06, 4400, 0.14);
+        this.tone(ctx, master, 'triangle', 140, 75, now, 0.04, 0.08);
+        break;
+      }
+      case 'footstep_grass': {
+        this.noiseBurst(ctx, master, now, 0.095, 1650, 0.13);
+        this.noiseBurst(ctx, master, now + 0.02, 0.07, 2600, 0.09);
+        break;
+      }
+      case 'footstep_mud': {
+        this.noiseBurst(ctx, master, now, 0.11, 540, 0.22);
+        this.tone(ctx, master, 'sine', 175, 85, now + 0.02, 0.09, 0.16);
+        this.noiseBurst(ctx, master, now + 0.05, 0.07, 1300, 0.11);
         break;
       }
       case 'footstep_wood': {
-        this.tone(ctx, master, 'triangle', 160, 75, now, 0.08, 0.22);
+        this.tone(ctx, master, 'triangle', 165, 72, now, 0.085, 0.24);
+        this.noiseBurst(ctx, master, now, 0.045, 920, 0.1);
         break;
       }
+      case 'footstep_water':
       case 'footstep_sewer': {
-        this.noiseBurst(ctx, master, now, 0.14, 1450, 0.26);
+        this.noiseBurst(ctx, master, now, 0.15, 1450, 0.26);
+        this.noiseBurst(ctx, master, now + 0.03, 0.12, 3200, 0.14);
+        this.tone(ctx, master, 'sine', 320, 140, now, 0.08, 0.1);
+        break;
+      }
+      case 'footstep_metal': {
+        this.tone(ctx, master, 'square', 460, 290, now, 0.09, 0.11);
+        this.tone(ctx, master, 'triangle', 1180, 820, now, 0.11, 0.09);
+        this.noiseBurst(ctx, master, now, 0.05, 2800, 0.14);
+        break;
+      }
+      case 'footstep_concrete': {
+        this.noiseBurst(ctx, master, now, 0.045, 1150, 0.18);
+        this.tone(ctx, master, 'sine', 135, 62, now, 0.05, 0.17);
         break;
       }
       case 'footstep_land': {
@@ -463,6 +508,81 @@ export class SfxSynth {
         this.tone(ctx, master, 'sine', 78, 28, now, 0.36, 0.45);
         this.noiseBurst(ctx, master, now, 0.24, 320, 0.3);
         this.tone(ctx, master, 'square', 420, 260, now + 0.05, 0.18, 0.08);
+        break;
+      }
+      case 'breathing_heavy': {
+        this.noiseBurst(ctx, master, now, 0.34, 620, 0.16);
+        this.noiseBurst(ctx, master, now + 0.42, 0.38, 480, 0.14);
+        break;
+      }
+      case 'tinnitus_ring': {
+        this.tone(ctx, master, 'sine', 4250, 4180, now, 1.8, 0.065);
+        break;
+      }
+      case 'branch_snap': {
+        this.noiseBurst(ctx, master, now, 0.045, 2400, 0.38);
+        this.tone(ctx, master, 'sawtooth', 420, 140, now, 0.04, 0.22);
+        break;
+      }
+      case 'tv_static': {
+        this.noiseBurst(ctx, master, now, 0.72, 3400, 0.26);
+        this.tone(ctx, master, 'sine', 60, 60, now, 0.7, 0.09);
+        break;
+      }
+      case 'distant_siren': {
+        this.tone(ctx, master, 'sine', 540, 860, now, 0.75, 0.09);
+        this.tone(ctx, master, 'sine', 860, 520, now + 0.75, 0.85, 0.08);
+        break;
+      }
+      case 'car_roof_knock': {
+        for (let i = 0; i < 3; i++) {
+          const t0 = now + i * 0.19;
+          this.tone(ctx, master, 'triangle', 175, 68, t0, 0.09, 0.36);
+          this.noiseBurst(ctx, master, t0, 0.06, 620, 0.24);
+        }
+        break;
+      }
+      case 'child_giggle': {
+        [680, 790, 720, 880].forEach((f, idx) => {
+          this.tone(ctx, master, 'sine', f, f * 0.86, now + idx * 0.11, 0.09, 0.13);
+        });
+        break;
+      }
+      case 'cloth_rustle': {
+        this.noiseBurst(ctx, master, now, 0.14, 1500, 0.11);
+        break;
+      }
+      case 'creature_voice_idle':
+      case 'creature_voice_stalk':
+      case 'creature_voice_alert':
+      case 'creature_voice_attack': {
+        // 4-state formant creature vocalizer (idle growl / stalk hiss / alert shriek / attack roar)
+        const cfg =
+          id === 'creature_voice_attack'
+            ? { f0: 140, f1: 72, formant: 950, dur: 0.48, vol: 0.34, hiss: 0.28 }
+            : id === 'creature_voice_alert'
+            ? { f0: 290, f1: 420, formant: 1650, dur: 0.38, vol: 0.26, hiss: 0.18 }
+            : id === 'creature_voice_stalk'
+            ? { f0: 115, f1: 95, formant: 1250, dur: 0.52, vol: 0.15, hiss: 0.22 }
+            : { f0: 88, f1: 76, formant: 520, dur: 0.62, vol: 0.12, hiss: 0.1 };
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(cfg.f0, now);
+        osc.frequency.exponentialRampToValueAtTime(cfg.f1, now + cfg.dur);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(cfg.formant, now);
+        bp.Q.value = 3.2;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(cfg.vol, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + cfg.dur);
+        osc.connect(bp);
+        bp.connect(g);
+        g.connect(master);
+        osc.start(now);
+        osc.stop(now + cfg.dur + 0.03);
+        this.noiseBurst(ctx, master, now, cfg.dur * 0.85, cfg.formant * 1.4, cfg.hiss);
         break;
       }
       default: {

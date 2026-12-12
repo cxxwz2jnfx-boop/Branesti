@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONSTANTS } from '../config/Constants';
+import type { FootstepSurface } from '../audio/SfxSynth';
 import type { EventBus } from '../core/EventBus';
 import type { InputManager } from '../core/InputManager';
 import type { SettingsManager } from '../core/SettingsManager';
@@ -32,6 +33,7 @@ export class FirstPersonController {
   public floorYOverride: number | null = null;
   public cameraShake = 0;
   public cameraRoll = 0;
+  public surfaceResolver: ((x: number, z: number, layer: 'exterior' | 'interior' | 'sewer') => FootstepSurface) | null = null;
 
   private eyeHeight = CONSTANTS.PLAYER.EYE_HEIGHT_STAND;
   private bobPhase = 0;
@@ -233,7 +235,13 @@ export class FirstPersonController {
           source: 'player',
           isInterior: this.layer !== 'exterior',
         });
-        const surface = this.layer === 'sewer' ? 'sewer' : this.layer === 'interior' ? 'wood' : 'asphalt';
+        const surface: FootstepSurface = this.surfaceResolver
+          ? this.surfaceResolver(this.position.x, this.position.z, this.layer)
+          : this.layer === 'sewer'
+          ? 'water'
+          : this.layer === 'interior'
+          ? 'wood'
+          : 'asphalt';
         this.bus.emit('sfxTrigger', { id: `footstep_${surface}` });
       }
       this.bobPhase += dt * (this.isSprinting ? 12.5 : this.isCrouching ? 5.5 : 8.5);

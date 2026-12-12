@@ -48,7 +48,7 @@
 
 ## Phase 6 — Audio & Horror Direction (P0)
 - [x] **[P0] 6.1** VERIFIED — Upgraded `SpatialAudioEngine.ts` to 6 independent mixing buses (`master`/`music`/`sfx`/`voice`/`ui`/`ambience`) + master brickwall `DynamicsCompressorNode` limiter, real 3D HRTF `PannerNode` spatialization w/ listener yaw/pitch orientation, 5 algorithmic stereo `ConvolverNode` reverb environments (`open_town`/`forest`/`interior`/`sewer`/`lake`), indoor/underwater lowpass occlusion & 24-voice cap pool; wired all 6 bus volumes into `SettingsManager` & `SettingsUI` (24/24 pass)
-- [ ] **[P0] 6.2** >=12 layered district/phase ambience beds + 8-surface footsteps + foley + heartbeat/breathing/tinnitus + formant creature voices (4 states per entity) + adaptive 4-state dark-ambient music + Home Base & ending themes
+- [x] **[P0] 6.2** VERIFIED — Implemented 12 layered district/phase ambience beds (`AMBIENCE_BED_IDS`), 8-surface footsteps (`asphalt`/`gravel`/`grass`/`mud`/`wood`/`water`/`metal`/`concrete`) resolved dynamically by district/layer/weather, physiological breathing/heartbeat/tinnitus, 4-state formant creature vocalizer (`idle`/`stalk`/`alert`/`attack`), and 4-state adaptive dark-ambient score (`calm`/`unease`/`chase`/`safe_home` warm chords + ending motifs) (24/24 pass)
 - [ ] **[P0] 6.3** >=20 systemic scares (lamp wave, window silhouette, self-opening door, phantom photo layer in 1/12 night photos, driverless car, crow tracking, etc.) respecting scare budget + Reduce Flashing / No-Jumpscare fallbacks + Sanity <40/<15 effects
 
 ## Phase 7 — Performance, QA, Docs & Release (P0)

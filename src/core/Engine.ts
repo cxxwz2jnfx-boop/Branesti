@@ -420,6 +420,20 @@ export class Engine {
       this.vitals,
       this.bus
     );
+    this.player.surfaceResolver = (x, z, layer) => {
+      if (layer === 'sewer') return 'water';
+      if (layer === 'interior') return 'wood';
+      const zId = this.zoneDetector.current.id;
+      if (zId === 'pod') return 'metal';
+      if (zId === 'lac') return 'water';
+      if (zId === 'halta') return 'gravel';
+      if (zId === 'padure' || zId === 'canton') return this.weather.isRaining ? 'mud' : 'grass';
+      if (zId === 'parc') return 'grass';
+      if (zId === 'primarie' || zId === 'licee' || zId === 'politie') return 'concrete';
+      // Check if directly on DN3/road centerline vs gravel verge
+      if (Math.abs(z - 18) < 16) return 'asphalt';
+      return this.weather.isRaining ? 'mud' : 'gravel';
+    };
     this.flashlight = new FlashlightSystem(this.camera, this.scene, this.bus, this.inventory);
     this.hands = new FirstPersonHands(this.camera);
     this.hands.setHeldItem(null);
@@ -1896,6 +1910,9 @@ export class Engine {
     ) {
       this.achievements.unlock('evadare_branesti');
       this.progression.recordEnding(outcome);
+      this.music.playEndingTheme(true);
+    } else {
+      this.music.playEndingTheme(false);
     }
     this.uiState.setState('end_screen');
     this.endScreens.show(outcome, {
@@ -3564,7 +3581,17 @@ export class Engine {
           this.weather.nightFactor,
           this.weather.rainIntensity,
           nearestCreatureDist,
-          false
+          false,
+          {
+            zoneId: this.zoneDetector.current.id,
+            layer: this.player.layer,
+            inHomeBase:
+              this.player.layer === 'interior' &&
+              this.homeBase.isHome(this.interiors.currentInteriorId),
+            sanity: this.vitals.sanity,
+            stamina: this.vitals.stamina,
+            isSprinting: this.player.isSprinting,
+          }
         );
 
         // Stamp Fog-of-War exploration tiles (60m grid)
