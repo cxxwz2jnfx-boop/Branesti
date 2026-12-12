@@ -1,0 +1,61 @@
+# FINISH v3 — Live Execution Progress
+
+## Baseline
+- **Start Tag**: `pre-finish-v3` (`72e27cc`)
+- **Baseline Checks**: `npx tsc --noEmit` exit 0; `npm test` 10/10 passed; `npm run build` exit 0 (`1.85 MB` dist); `17` baseline screenshots copied to `qa/baseline/`.
+- **Rule**: All P0 across Phases 0–7 first, then P1, then P2. Every task verified in build + tests + running browser before commit (`phaseN: task`).
+
+---
+
+## Phase 0 — Baseline, QA Hooks, Removals, Defects (P0)
+- [x] **[P0] 0.1** VERIFIED — Created `pre-finish-v3` tag (`72e27cc`), copied 17 baseline screenshots to `qa/baseline/`, verified green baseline (`tsc`, `vitest`, `build`)
+- [ ] **[P0] 0.2** Build `window.__QA__` (gated by `?qa=1` or dev server; stripped in prod) + document in `docs/QA_HOOKS.md`
+- [ ] **[P0] 0.3** Remove Day 8 Ruptura & Campaign mode completely (shatter overlay, sequence, 90s storm, strings, achievements, docs), migrate old Campaign saves to Infinite (`Supravietuire`), add anti-leftover test
+- [ ] **[P0] 0.4a** Fix Antialiasing pipeline (`scene -> AO/bloom/DoF -> lens/IR -> SMAA/FXAA -> output`) so all 4 lens filters + IR work under every AA option (SMAA default)
+- [ ] **[P0] 0.4b** Fix `drawDistance` (far plane + fog + chunk/instance culling), wire `rest` keybind, make presets non-destructive overlays with `Personalizat` state, make SSAO/DoF real (viewfinder-only DoF, real AO at High+), add zero-dead-settings unit test
+- [ ] **[P0] 0.4c** Replace permanent identical night with Eclipse Cycle (`eclipseFactor 0.35..1.0`: `TOTALITATE`/`ZORI ROSII`/`PENUMBRA`/`INTUNECARE`), migrate default day length to 24m (`12/18/24/36/48`), scale drain/timers by in-game hours, wire `06:30 Schimbul de Dimineata` shift
+- [ ] **[P0] 0.5** Produce `docs/AUDIT_V3.md` (<=600 words): measured FPS avg/min at DN3/Parc/Lac/Cantonul/Halta in Penumbra & Totalitate, draw calls, tris, density metrics, 5 existing monster spawn check, settings reality check, console errors, >=25 visual bugs
+
+## Phase 1 — World (Branesti Condensat, Landmarks, Houses, Nature, Eclipse Sky) (P0)
+- [ ] **[P0] 1.1** Branesti Condensat projection warp (<=0.6 km2 core, landmark distances 120–300m, bearings <=15 deg, rigid rotated footprints), residential parcel infill, 11 district definitions, `scripts/measure-density.mjs`, re-validate NavGrid/spawns/doors/sewer/minimap
+- [ ] **[P0] 1.2** Rebuild 6 priority landmarks cleanly (Halta CFR, Cantonul Silvic + >=150 trees & climbable watch tower, Pod & Lac animated water + mist, Zona Liceelor 2 volumes + marked court, Parcul Branesti readable props, Primaria & Magazin Mixt dressing)
+- [ ] **[P0] 1.3** Houses & interiors upgrade: >=10 house archetypes, >=40 exterior dressing props (8+ slots/house), 26 Safe Houses upgraded (3–6 rooms, >=30 decor objects, switchable lamps, hiding spots, 26 micro-stories), zero unreadable black cubes, subtle rim highlight on interactables
+- [ ] **[P0] 1.4** Nature & terrain upgrade: >=5 tree silhouettes (oak, hornbeam, pine, birch, dead tree), >=1 tree per 30 m2 in forest zones, undergrowth/ferns/rocks/mushrooms, wind grass blades, 3+ terrain tones & height noise
+- [ ] **[P0] 1.5** Eclipse sky & materials: black sun disc + crimson-gold corona following `eclipseFactor`, teal-violet sky gradient, radial god rays (High+), matte wet asphalt (roughness >= 0.45), baked vertex AO + real AO (High+), phase color grading + luminance ratio test (>=2.5x 13:00 vs 23:00)
+
+## Phase 2 — People, Animation, Vehicles (P0)
+- [ ] **[P0] 2.1** Character Kit v2 (7.5-head stylized humanoid, eyes/brows/nose/ears/mouth talk shapes, >=10 hair styles, >=14 garments, 6 skin tones, 4 body types, all 22 named NPCs distinct at 15m, updated Character Creator, redesigned FP arms/gloves, merged/LOD beyond 30m)
+- [ ] **[P0] 2.2** NPC skeletal state machine (>=20 animations incl. smoking/talking/sitting/police/gendarme), eclipse-clock routines & >=2m spacing, reactions (8m look-at, flash/gunshot flinch, shelter flee, crime reporting), dialogue framing + syllable voice blips
+- [ ] **[P0] 2.3** >=14 blended first-person animations (0.8s car enter/exit with door swing & wheel hands, smoking pack/lighter/drag/exhale/cough, drink/eat/bandage/battery/flare/throw/weapon/crowbar/door/pickup/phone/lighter-flame/ladder/wardrobe/fall) respecting Reduce Motion
+- [ ] **[P0] 2.4** Vehicles upgrade: Dacia Logan damage states, lit dashboard/mirror, trunk storage, suspension/tyre/skid sounds, Radio Branesti (3 procedural stations + Cordon bulletins), Police Logan/van/gendarme truck + abandoned cars with lootable trunks
+
+## Phase 3 — Threats & AI Ecology (P0)
+- [ ] **[P0] 3.1** Wire `NavGrid.findPath()` across all creatures & police; audit & differentiate existing 5 monster types + Oliver Varga Leonard + Police; create `docs/BESTIARY.md`
+- [ ] **[P0] 3.2** Add 6 new entities with unique models, >=3 behaviors, audio+visual tells, counterplay, spawn rules & Bestiary unlocks: `Muma Padurii`, `Corbii`, `Dublura`, `Doamna Alba`, `Sobolanii`, `Capcaunul`
+- [ ] **[P0] 3.3** Ecology & Hunting Director: scaled vision/hearing perception, territories/dens, entity-vs-police conflict, scare budget (1 major/4m, minor/60–120s, 90s calm, no double jumpscare/3m, never spawn in LOS), <=12 full-rate AI cap + F3 AI debug overlay
+- [ ] **[P0] 3.4** Weekly Cordon Level escalation without Ruptura cinematic (radio bulletin + toast every 7 days) + Law upgrades (shield team, checkpoint guards, interrogation choices, evidence heist, sewer chase, 06:30 shift)
+
+## Phase 4 — Content Depth & Story Bible (P0)
+- [ ] **[P0] 4.1** Write `docs/STORY_BIBLE.md` (<=1,500 words, strict `Dosarul Pustnicu` canon + test banning `Dosarul Pustnicului`), rework 7 clues into 3-step distinct chains across Acts I–III, add 20–40s epilogues + `Continua sa supravietuiesti` to all 5 endings
+- [ ] **[P0] 4.2** >=30 side quests across 10 templates tracked in phone Quest Log + >=12 Photo Contracts + >=20 IR/Flash Anomalies + Press Credibility rank
+- [ ] **[P0] 4.3** Home Base >=12 upgrades + every 3–4 nights Siege waves + >=25 crafting/cooking/repair recipes (workbench, kitchen, medical table) + >=16 dynamic events (keep 4 existing + add 12 new)
+- [ ] **[P0] 4.4** Economy balance for 2+h runs, >=12 XP perks, 4 reputation tracks (Localnici, Politie, Contrabandisti, Presa), 40 achievements (expand from 19), Stats screen, Codex, >=60 collectibles, post-ending endless loop
+
+## Phase 5 — UI/UX Overhaul & Diacritics Restoration (P0)
+- [ ] **[P0] 5.1** Design language + `@fontsource` Latin-ext condensed & mono fonts + 40+ inline SVG icons (no emoji) + restore proper comma-below Romanian diacritics (`ă â î ș ț`) everywhere + invert `scripts/check-strings.mjs` + fix awkward viewfinder labels
+- [ ] **[P0] 5.2** HUD declutter: Minimal default (<=4 permanent elements), Standard, Complet modes; contextual fade bars; small interaction labels; directional damage indicators; HUD scale 75–150%, opacity & per-element toggles
+- [ ] **[P0] 5.3** Main Menu cinematic redesign (black eclipse over park, letterboxed, `BRĂNEȘTI` lockup, reactive hover flicker, new-game flow w/ Moarte Permanentă, loading tips) + redesigned Pause, Settings (7 tabs w/ search & live preview), Inventory, Vector Map w/ fog-of-war & filters, Accessibility (Reduce Motion, Reduce Flashing, No-Jumpscare, colorblind, subtitle size)
+
+## Phase 6 — Audio & Horror Direction (P0)
+- [ ] **[P0] 6.1** Audio Engine v2: 6 buses (master/music/sfx/voice/ui/ambience) + limiter, real 3D HRTF `PannerNode` spatialization, per-district reverb sends, wall/indoor/underwater occlusion, voice cap pooling
+- [ ] **[P0] 6.2** >=12 layered district/phase ambience beds + 8-surface footsteps + foley + heartbeat/breathing/tinnitus + formant creature voices (4 states per entity) + adaptive 4-state dark-ambient music + Home Base & ending themes
+- [ ] **[P0] 6.3** >=20 systemic scares (lamp wave, window silhouette, self-opening door, phantom photo layer in 1/12 night photos, driverless car, crow tracking, etc.) respecting scare budget + Reduce Flashing / No-Jumpscare fallbacks + Sanity <40/<15 effects
+
+## Phase 7 — Performance, QA, Docs & Release (P0)
+- [ ] **[P0] 7.1** Performance optimization: >=60 avg / >=45 min FPS on DN3 Totalitate (8 entities + 20 NPCs), <=1,200 draw calls (aim <=800), stable memory (+/-10%), 5s first-run benchmark, instancing/LOD/disposal
+- [ ] **[P0] 7.2** Automated QA: >=40 Vitest tests + 30-day x20 god-mode soak test + capture all Section 14.1 screenshots in `qa/screenshots/` + Electron smoke test (redirected workspace temp folder) + `npm run build:desktop`
+- [ ] **[P0] 7.3** Complete docs (`README.md`, `ARCHITECTURE.md`, `CONTROLS_RO.md`, `BESTIARY.md`, `STORY_BIBLE.md`, `QA_HOOKS.md`, `QA_REPORT.md`, `KNOWN_ISSUES.md`, `EXTRAS.md`) + write `HANDOFF_V3.md` (<=700 words)
+
+## Optional P1 / P2 Backlog (after all P0 done)
+- [ ] **[P1]** Rescuable refugees assigned to Home Base (guard, cook, scout)
+- [ ] **[P2]** Web Speech API `ro-RO` voice lines, K9 police unit, Vâlva Lacului, Nunta Fantomă set-piece, helicopter sweep, left-handed HUD, hardcore/no-HUD modifiers, up to 10 creative extras (`docs/EXTRAS.md`)
