@@ -9,6 +9,7 @@ import { createSignTexture, type StylizedPalette } from '../materials/StylizedPa
 import { createVolumetricBeamMaterial } from '../materials/VolumetricBeamShader';
 import type { CollisionSystem } from './CollisionSystem';
 import { buildDaciaLoganSedan, buildGendarmeVan } from './DaciaLoganBuilder';
+import { batchStaticMeshesByMaterial } from './StaticMeshBatcher';
 
 /**
  * Street furniture and Romanian roadside signage:
@@ -64,6 +65,7 @@ export class StreetFurniture {
     this.buildQuarantineBarricades(gis, palette, collision);
     this.buildHoboTentCamps(gis, palette, lightPool, collision);
     this.buildTownFillProps(gis, palette, collision);
+    batchStaticMeshesByMaterial(this.group, 'BatchedStreetFurniture');
   }
 
   private buildPolesLampsAndCables(

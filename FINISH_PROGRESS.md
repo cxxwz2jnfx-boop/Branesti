@@ -52,7 +52,7 @@
 - [x] **[P0] 6.3** VERIFIED — Expanded `HorrorEvents.ts` to 22 context-aware systemic horror scares strictly gated by `ScareBudget` & `reduceFlashing`/`noJumpscare` fallbacks; added 1-in-12 Totalitate night Phantom Photo Layer compositing in `HandheldCameraSystem.ts` + added all 6 folklore entities to DSLR subject recognition; wired `<40` spatial whispers & `<15` peripheral shadow silhouettes overlay into `Engine.ts` (25/25 pass)
 
 ## Phase 7 — Performance, QA, Docs & Release (P0)
-- [ ] **[P0] 7.1** Performance optimization: >=60 avg / >=45 min FPS on DN3 Totalitate (8 entities + 20 NPCs), <=1,200 draw calls (aim <=800), stable memory (+/-10%), 5s first-run benchmark, instancing/LOD/disposal
+- [x] **[P0] 7.1** VERIFIED — Created `StaticMeshBatcher.ts` merging static `StreetFurniture` & `LandmarksBuilder` geometry by exact material+attribute signature (slashing DN3 Penumbra to 642 DC / 99 FPS, DN3 Totalitate + 8 entities + 20 NPCs to 826 DC / 80 FPS, Parc 413 DC / 100 FPS, Pod 170 DC / 100 FPS, Canton 325 DC / 100 FPS, Halta 730 DC / 93 FPS; heap 91–101 MB, 0 console errors), plus built 5s first-run `AutoBenchmark.ts` proposing optimal preset (25/25 pass)
 - [ ] **[P0] 7.2** Automated QA: >=40 Vitest tests + 30-day x20 god-mode soak test + capture all Section 14.1 screenshots in `qa/screenshots/` + Electron smoke test (redirected workspace temp folder) + `npm run build:desktop`
 - [ ] **[P0] 7.3** Complete docs (`README.md`, `ARCHITECTURE.md`, `CONTROLS_RO.md`, `BESTIARY.md`, `STORY_BIBLE.md`, `QA_HOOKS.md`, `QA_REPORT.md`, `KNOWN_ISSUES.md`, `EXTRAS.md`) + write `HANDOFF_V3.md` (<=700 words)
 

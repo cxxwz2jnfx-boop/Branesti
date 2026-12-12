@@ -92,6 +92,7 @@ import { TerrainBuilder } from '../world/TerrainBuilder';
 import { AtmosphereFX } from '../world/AtmosphereFX';
 import { WorldInteractables } from '../world/WorldInteractables';
 import { EventBus } from './EventBus';
+import { AutoBenchmark } from './AutoBenchmark';
 import { InputManager } from './InputManager';
 import { StreetlightPool } from './Pools';
 import { PostProcessing } from './PostProcessing';
@@ -119,6 +120,7 @@ export class Engine {
   private input: InputManager;
   private uiState: UIStateMachine;
   private saveManager = new SaveManager();
+  private autoBenchmark = new AutoBenchmark();
   private profileManager = new PlayerProfileManager();
   private achievements!: AchievementManager;
   private talkedNpcSet = new Set<string>();
@@ -845,6 +847,17 @@ export class Engine {
     this.mainMenu.show();
     if (!this.profileManager.hasCreatedProfile() && !this.saveManager.hasSave()) {
       this.openCharacterCreator(true);
+    }
+
+    const isQaUrl = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa') === '1';
+    if (!isQaUrl && !AutoBenchmark.hasCompleted()) {
+      this.autoBenchmark.start((res) => {
+        this.settings.applyQualityPreset(res.recommendedPreset);
+        this.bus.emit('toast', {
+          text: `Benchmark 5s (${res.avgFps} FPS mediu) — Preset recomandat aplicat: ${RO.SETTINGS.PRESETS[res.recommendedPreset]}`,
+          kind: 'info',
+        });
+      });
     }
 
     this.lastTimeMs = performance.now();
@@ -3862,6 +3875,7 @@ export class Engine {
     // Render frame via single pmndrs EffectComposer (skip redundant render during active warmup)
     if (!this.isWarmingUp) {
       this.post.render(dt);
+      this.autoBenchmark.tick(dt);
     }
     this.input.endFrame();
   };

@@ -6,6 +6,7 @@ import type { StreetlightPool } from '../core/Pools';
 import type { BranestiGIS, LandmarkId } from '../gis/BranestiGIS';
 import { createSignTexture, type StylizedPalette } from '../materials/StylizedPalette';
 import type { CollisionSystem } from './CollisionSystem';
+import { batchStaticMeshesByMaterial } from './StaticMeshBatcher';
 
 export interface LandmarkDoorPortal {
   interiorId: string;
@@ -113,6 +114,15 @@ export class LandmarksBuilder {
     this.buildPostulDePolitie(gis, palette, lightPool, collision);
     this.buildBiserica(gis, palette, collision);
     this.buildGuraDeEvacuare(gis, palette, collision);
+
+    // Protect animated & clue meshes from static geometry batching
+    for (const f of this.flags) f.userData.dynamic = true;
+    for (const l of this.swayingLamps) l.userData.dynamic = true;
+    for (const b of this.crossingBarriers) b.userData.dynamic = true;
+    for (const cs of this.clueSpots) {
+      if (cs.mesh) cs.mesh.userData.dynamic = true;
+    }
+    batchStaticMeshesByMaterial(this.group, 'BatchedLandmarks');
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
