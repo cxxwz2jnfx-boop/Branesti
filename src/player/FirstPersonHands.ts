@@ -141,21 +141,30 @@ export class FirstPersonHands {
     watchDial.position.set(-0.008, 0.019, 0.038);
     watchDial.rotation.x = -Math.PI / 2;
 
-    const rightPalm = new THREE.Mesh(track(new THREE.SphereGeometry(0.035, 10, 8)), gloveMat);
-    rightPalm.scale.set(0.95, 0.72, 1.25);
-    rightPalm.position.set(0.0, -0.014, -0.035);
+    const rightPalm = new THREE.Mesh(track(new THREE.BoxGeometry(0.068, 0.032, 0.074)), gloveMat);
+    rightPalm.position.set(0.0, -0.014, -0.036);
+    const knuckleGuard = new THREE.Mesh(track(new THREE.BoxGeometry(0.066, 0.012, 0.022)), bodyMetalMat);
+    knuckleGuard.position.set(0.0, 0.004, -0.062);
+    const wristStrap = new THREE.Mesh(track(new THREE.BoxGeometry(0.064, 0.012, 0.018)), leatherMat);
+    wristStrap.position.set(0.0, 0.002, 0.002);
 
-    const rightThumb = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0085, 0.0075, 0.042, 6)), leatherMat);
-    rightThumb.position.set(-0.026, -0.004, -0.045);
-    rightThumb.rotation.set(1.25, -0.35, -0.3);
-    this.rightArmGroup.add(rightThumb);
+    const rightThumb = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0088, 0.0076, 0.044, 7)), leatherMat);
+    rightThumb.position.set(-0.032, -0.004, -0.048);
+    rightThumb.rotation.set(1.22, -0.38, -0.28);
+    this.rightArmGroup.add(knuckleGuard, wristStrap, rightThumb);
 
-    // Relaxed natural curled fingers
+    // 4 anatomical articulated two-segment curled gloved fingers
+    const fingerProxGeo = track(new THREE.CylinderGeometry(0.008, 0.0072, 0.032, 7));
+    const fingerDistGeo = track(new THREE.CylinderGeometry(0.007, 0.006, 0.026, 7));
     for (let f = 0; f < 4; f++) {
-      const fMesh = new THREE.Mesh(fingerGeo, leatherMat);
-      fMesh.position.set(-0.018 + f * 0.013, -0.014, -0.075);
-      fMesh.rotation.x = 1.15;
-      this.rightArmGroup.add(fMesh);
+      const fx = -0.021 + f * 0.014;
+      const prox = new THREE.Mesh(fingerProxGeo, gloveMat);
+      prox.position.set(fx, -0.012, -0.076);
+      prox.rotation.x = 1.25;
+      const distSeg = new THREE.Mesh(fingerDistGeo, leatherMat);
+      distSeg.position.set(fx, -0.022, -0.095);
+      distSeg.rotation.x = 0.55;
+      this.rightArmGroup.add(prox, distSeg);
     }
 
     this.heldItemGroup.position.set(-0.01, 0.008, -0.062);
@@ -239,33 +248,59 @@ export class FirstPersonHands {
       pack.position.y = 0.012;
       this.heldItemGroup.add(pack);
     } else if (itemId === 'baterie_aa') {
-      // Compact realistic AA battery held horizontally inside palm
-      const bat = new THREE.Mesh(
-        tr(new THREE.CylinderGeometry(0.009, 0.009, 0.048, 10)),
-        tr(new THREE.MeshStandardMaterial({ color: 0xe6b830, roughness: 0.32, metalness: 0.65 }))
+      // Realistic machined AA cell: matte black cylinder + copper-top positive band + chrome contact nub
+      const cellGroup = new THREE.Group();
+      const bodyCell = new THREE.Mesh(
+        tr(new THREE.CylinderGeometry(0.0085, 0.0085, 0.036, 12)),
+        tr(new THREE.MeshStandardMaterial({ color: 0x171a20, roughness: 0.34, metalness: 0.55 }))
       );
-      bat.rotation.z = Math.PI / 2;
-      bat.position.set(0, 0.006, 0);
-      this.heldItemGroup.add(bat);
+      bodyCell.position.y = -0.008;
+      const copperTop = new THREE.Mesh(
+        tr(new THREE.CylinderGeometry(0.0086, 0.0086, 0.015, 12)),
+        tr(new THREE.MeshStandardMaterial({ color: 0xc97b38, roughness: 0.25, metalness: 0.85 }))
+      );
+      copperTop.position.y = 0.0175;
+      const posNub = new THREE.Mesh(
+        tr(new THREE.CylinderGeometry(0.0036, 0.0036, 0.004, 8)),
+        tr(new THREE.MeshStandardMaterial({ color: 0xd0d8e2, roughness: 0.2, metalness: 0.92 }))
+      );
+      posNub.position.y = 0.027;
+      cellGroup.add(bodyCell, copperTop, posNub);
+      cellGroup.rotation.set(0.22, 0.1, Math.PI * 0.44);
+      cellGroup.position.set(0, 0.008, -0.006);
+      this.heldItemGroup.add(cellGroup);
     } else if (itemId === 'pachet_tigari' || itemId === 'joint_amsterdam') {
       const pack = new THREE.Mesh(
-        tr(new THREE.BoxGeometry(0.054, 0.078, 0.024)),
-        tr(new THREE.MeshStandardMaterial({ color: itemId === 'joint_amsterdam' ? 0x3b8c4c : 0xc97b32, roughness: 0.65 }))
+        tr(new THREE.BoxGeometry(0.052, 0.078, 0.022)),
+        tr(new THREE.MeshStandardMaterial({ color: itemId === 'joint_amsterdam' ? 0x2d6e3e : 0xb86d28, roughness: 0.62 }))
       );
+      const band = new THREE.Mesh(
+        tr(new THREE.BoxGeometry(0.053, 0.02, 0.023)),
+        tr(new THREE.MeshStandardMaterial({ color: 0xebe6da, roughness: 0.72 }))
+      );
+      band.position.y = 0.018;
       pack.position.set(0, 0.02, 0);
-      this.heldItemGroup.add(pack);
+      band.position.set(0, 0.036, 0);
+      this.heldItemGroup.add(pack, band);
     } else if (itemId === 'bere_blonda') {
-      const bBody = new THREE.Mesh(
-        tr(new THREE.CylinderGeometry(0.022, 0.024, 0.11, 10)),
-        tr(new THREE.MeshStandardMaterial({ color: 0x5c3614, roughness: 0.2, metalness: 0.15 }))
+      const glassMat = tr(
+        new THREE.MeshStandardMaterial({ color: 0x5c3614, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.92 })
       );
+      const bBody = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.023, 0.024, 0.11, 12)), glassMat);
       bBody.position.y = 0.015;
-      const bNeck = new THREE.Mesh(
-        tr(new THREE.CylinderGeometry(0.009, 0.018, 0.06, 10)),
-        tr(new THREE.MeshStandardMaterial({ color: 0x5c3614, roughness: 0.2 }))
+      const bLabel = new THREE.Mesh(
+        tr(new THREE.CylinderGeometry(0.0236, 0.0236, 0.048, 12)),
+        tr(new THREE.MeshStandardMaterial({ color: 0xe6d49c, roughness: 0.65 }))
       );
-      bNeck.position.y = 0.095;
-      this.heldItemGroup.add(bBody, bNeck);
+      bLabel.position.y = 0.018;
+      const bNeck = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.009, 0.02, 0.065, 12)), glassMat);
+      bNeck.position.y = 0.098;
+      const cap = new THREE.Mesh(
+        tr(new THREE.CylinderGeometry(0.0105, 0.0105, 0.01, 10)),
+        tr(new THREE.MeshStandardMaterial({ color: 0xd9a832, roughness: 0.28, metalness: 0.8 }))
+      );
+      cap.position.y = 0.132;
+      this.heldItemGroup.add(bBody, bLabel, bNeck, cap);
     } else if (itemId === 'calmante' || itemId === 'biscuiti' || itemId === 'tamaie' || itemId === 'lumanare') {
       const col =
         itemId === 'calmante'

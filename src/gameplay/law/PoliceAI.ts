@@ -604,6 +604,17 @@ export class PoliceAI {
         }
       }
 
+      const pDistSq =
+        (o.position.x - ctx.playerPos.x) * (o.position.x - ctx.playerPos.x) +
+        (o.position.z - ctx.playerPos.z) * (o.position.z - ctx.playerPos.z);
+      o.rig.setLodDistance?.(pDistSq);
+      o.rig.setAnimState?.(
+        wanted && pDistSq < 26 * 26
+          ? 'police_aim'
+          : o.isMascati
+          ? 'gendarme_shield'
+          : 'police_patrol'
+      );
       o.rig.root.position.copy(o.position);
       o.rig.root.rotation.y = o.yaw;
       if (o.rig.flashlightBeam) {

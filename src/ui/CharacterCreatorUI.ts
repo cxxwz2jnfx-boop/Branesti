@@ -10,7 +10,7 @@ import {
   type PlayerPerkId,
   type PlayerProfileManager,
 } from '../core/PlayerProfileManager';
-import { createHumanoidRig, type AnimatedHumanoid } from '../world/HumanoidRig';
+import { createHumanoidRig, type AnimatedHumanoid, type GarmentStyleType } from '../world/HumanoidRig';
 
 /**
  * Full-Screen Live-3D Main Character Creator + Achievement Unlocks Showcase:
@@ -443,12 +443,28 @@ export class CharacterCreatorUI {
       this.previewRig.dispose();
     }
     const d = this.draft;
+    const outfitToGarment: Record<PlayerOutfitStyle, GarmentStyleType> = {
+      standard: 'field_jacket',
+      puffer: 'puffer',
+      leather_biker: 'leather_biker',
+      denim: 'denim',
+      hoodie: 'hoodie',
+      flannel: 'flannel',
+      parka: 'parka',
+      bomber: 'bomber',
+      tracksuit: 'tracksuit',
+      trenchcoat: 'trenchcoat',
+      police_tactical: 'police_patrol',
+      sas_armor: 'sas_armor',
+    };
     this.previewRig = createHumanoidRig('civilian', {
+      skinColor: d.skinColor,
       jacketColor: d.jacketColor,
       shirtColor: d.shirtColor,
       pantsColor: d.pantsColor,
       hatColor: d.hairColor,
       hairStyle: d.hairStyle,
+      garment: outfitToGarment[d.outfitStyle] ?? 'field_jacket',
       bodyBuild: d.bodyBuild,
       longCoat: d.outfitStyle === 'trenchcoat',
       policeUniform: d.outfitStyle === 'police_tactical',
@@ -459,14 +475,6 @@ export class CharacterCreatorUI {
       scarfColor: d.accessory === 'scarf' ? d.scarfColor : undefined,
       hasBackpack: true,
       prop: 'lantern',
-    });
-    this.previewRig.root.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mat = (obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
-        if (mat && mat.color && mat.color.getHex() === 0xd2ac90) {
-          mat.color.setHex(d.skinColor);
-        }
-      }
     });
     this.previewScene.add(this.previewRig.root);
   }

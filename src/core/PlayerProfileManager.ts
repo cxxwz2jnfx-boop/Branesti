@@ -8,11 +8,27 @@ export type PlayerHairStyle =
   | 'cap'
   | 'ponytail'
   | 'ushanka'
+  | 'curly'
+  | 'bob'
+  | 'mohawk'
+  | 'hood'
   | 'detective'
   | 'commissioner'
   | 'balaclava';
 export type PlayerAccessory = 'none' | 'glasses' | 'aviator' | 'scarf' | 'nvg_visor';
-export type PlayerOutfitStyle = 'standard' | 'trenchcoat' | 'police_tactical' | 'sas_armor';
+export type PlayerOutfitStyle =
+  | 'standard'
+  | 'puffer'
+  | 'leather_biker'
+  | 'denim'
+  | 'hoodie'
+  | 'flannel'
+  | 'parka'
+  | 'bomber'
+  | 'tracksuit'
+  | 'trenchcoat'
+  | 'police_tactical'
+  | 'sas_armor';
 
 export interface MainCharacterProfile {
   created: boolean;
@@ -54,6 +70,14 @@ export const CHARACTER_PRESETS = {
   ] as UnlockableOption<PlayerBodyBuild>[],
   outfits: [
     { id: 'standard' as const, label: 'Geaca Teren' },
+    { id: 'puffer' as const, label: 'Geaca Matlasata' },
+    { id: 'leather_biker' as const, label: 'Geaca Piele' },
+    { id: 'denim' as const, label: 'Jacheta Blugi' },
+    { id: 'hoodie' as const, label: 'Hanorac Urban' },
+    { id: 'flannel' as const, label: 'Camasa Flanel' },
+    { id: 'parka' as const, label: 'Parka Iarna' },
+    { id: 'bomber' as const, label: 'Bomber Strada' },
+    { id: 'tracksuit' as const, label: 'Trening Sport' },
     { id: 'trenchcoat' as const, label: 'Palton Vanator ★', unlockAchievement: 'fara_mila_oliver' as const },
     { id: 'police_tactical' as const, label: 'Uniforma Politie ★', unlockAchievement: 'aliat_112' as const },
     { id: 'sas_armor' as const, label: 'Vesta SAS ★', unlockAchievement: 'spargatorul_postului' as const },
@@ -64,6 +88,10 @@ export const CHARACTER_PRESETS = {
     { id: 'cap' as const, label: 'Sapca' },
     { id: 'ponytail' as const, label: 'Coada' },
     { id: 'ushanka' as const, label: 'Cusma' },
+    { id: 'curly' as const, label: 'Carliontat' },
+    { id: 'bob' as const, label: 'Bob Mediu' },
+    { id: 'mohawk' as const, label: 'Creasta' },
+    { id: 'hood' as const, label: 'Gluga' },
     { id: 'detective' as const, label: 'Detectiv ★', unlockAchievement: 'sparge_baloane' as const },
     { id: 'commissioner' as const, label: 'Comisar ★', unlockAchievement: 'aliat_112' as const },
     { id: 'balaclava' as const, label: 'Cagula SAS ★', unlockAchievement: 'spargatorul_postului' as const },
@@ -76,6 +104,7 @@ export const CHARACTER_PRESETS = {
     { id: 'nvg_visor' as const, label: 'Vizor NVG ★', unlockAchievement: 'vanator_chioara' as const },
   ] as UnlockableOption<PlayerAccessory>[],
   skins: [
+    { label: 'Palid', hex: 0xe4c7ae },
     { label: 'Deschis', hex: 0xd9b89c },
     { label: 'Natural', hex: 0xcfa88b },
     { label: 'Masliniu', hex: 0xb68a69 },
