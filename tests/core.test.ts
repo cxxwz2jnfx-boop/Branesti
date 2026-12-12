@@ -5,6 +5,7 @@ import { computeCordonLevel, computeDread, isCordonEscalationDay } from '../src/
 import { EventBus } from '../src/core/EventBus';
 import { SaveManager, migrateSaveFile, sanitizePhotoFilename, type SaveFileV2 } from '../src/core/SaveManager';
 import { DEFAULT_KEYBINDS, DEFAULT_SETTINGS, SettingsManager } from '../src/core/SettingsManager';
+import { DOSSIER_CLUES } from '../src/gameplay/DossierData';
 import { DossierManager } from '../src/gameplay/DossierManager';
 import { AlertSystem } from '../src/gameplay/law/AlertSystem';
 import { StrikeSystem } from '../src/gameplay/law/StrikeSystem';
@@ -506,5 +507,36 @@ describe('Phase 3.3 ScareBudget & out-of-LOS spawn enforcement', () => {
     expect(ScareBudget.isOutsideCameraLOS(p, fwd, 0, 50)).toBe(false);
     expect(ScareBudget.isOutsideCameraLOS(p, fwd, 0, -50)).toBe(true);
     expect(ScareBudget.isOutsideCameraLOS(p, fwd, 0, -10)).toBe(false);
+  });
+});
+
+describe('Phase 4.1 Story Bible strict canon & 3-step clue chains', () => {
+  it('enforces Dosarul Pustnicu canon and bans Dosarul Pustnicului across src/ and docs/', () => {
+    const roots = [path.resolve(__dirname, '../src'), path.resolve(__dirname, '../docs')];
+    const violations: string[] = [];
+    const forbidden = /Dosarul\s+Pustnicului/i;
+    const walk = (dir: string) => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.ts') || entry.name.endsWith('.md')) {
+          const text = fs.readFileSync(full, 'utf8');
+          if (forbidden.test(text)) violations.push(full);
+        }
+      }
+    };
+    roots.forEach(walk);
+    expect(violations).toEqual([]);
+  });
+
+  it('structures all 7 clues into Acts I-III with 3 distinct investigative steps each', () => {
+    expect(DOSSIER_CLUES.length).toBe(7);
+    const acts = new Set(DOSSIER_CLUES.map((c) => c.act));
+    expect(acts.has(1) && acts.has(2) && acts.has(3)).toBe(true);
+    for (const c of DOSSIER_CLUES) {
+      expect(c.steps.length).toBe(3);
+      expect(new Set(c.steps).size).toBe(3);
+    }
   });
 });

@@ -738,7 +738,18 @@ export class Engine {
     this.endScreens = new EndScreens(
       this.uiRoot,
       () => this.startNewGame(this.rules.mode, this.rules.difficulty),
-      () => this.returnToMainMenu()
+      () => this.returnToMainMenu(),
+      () => {
+        this.endings.reset();
+        this.uiState.setState('playing');
+        this.lei += 200;
+        this.vitals.heal(100);
+        this.vitals.adjustSanity(100);
+        this.bus.emit('toast', {
+          text: 'Mod Post-Final Infinit activat! (+200 Lei · Sanatate & Luciditate 100%) — continua sa supravietuiesti in Branesti!',
+          kind: 'success',
+        });
+      }
     );
 
     this.wireEvents();
@@ -1499,7 +1510,7 @@ export class Engine {
 
   private handleTriggerEndingFromPhone(ending: 'police' | 'friends' | 'ritual'): void {
     const outcome: EndOutcome =
-      ending === 'police' ? 'ending_police' : ending === 'ritual' ? 'ending_ritual' : 'ending_truth';
+      ending === 'police' ? 'ending_police' : ending === 'ritual' ? 'ending_ritual' : 'ending_friends';
     const rank = this.clock.nightsSurvived >= 15 || this.dossier.collected.size >= 5 ? 'S' : 'A';
     this.showEndScreen(outcome, rank);
   }
@@ -1665,7 +1676,8 @@ export class Engine {
       outcome === 'ending_truth' ||
       outcome === 'ending_blind' ||
       outcome === 'ending_police' ||
-      outcome === 'ending_ritual'
+      outcome === 'ending_ritual' ||
+      outcome === 'ending_friends'
     ) {
       this.achievements.unlock('evadare_branesti');
     }
