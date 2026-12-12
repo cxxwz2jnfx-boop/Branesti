@@ -19,6 +19,7 @@ import { InventorySystem } from '../src/player/InventorySystem';
 import { VitalsSystem } from '../src/player/VitalsSystem';
 import { SurvivalClock } from '../src/time/SurvivalClock';
 import { computeEclipseState } from '../src/time/TimeWeatherSystem';
+import { ScareBudget } from '../src/gameplay/ScareBudget';
 
 describe('ElevationModel (Section 18 — 0 NaN across 100x100 grid)', () => {
   it('returns finite non-NaN elevations across a 100x100 dense grid and extreme inputs', () => {
@@ -479,5 +480,31 @@ describe('Phase 1.1 Branesti Condensat density, 11 districts & NavGrid connectiv
     const halta = gis.getLandmark('halta');
     expect(nav.findPath(parc.x, parc.z, primarie.x, primarie.z, 900).length).toBeGreaterThan(2);
     expect(nav.findPath(primarie.x, primarie.z, halta.x, halta.z, 900).length).toBeGreaterThan(2);
+  });
+});
+
+describe('Phase 3.3 ScareBudget & out-of-LOS spawn enforcement', () => {
+  it('enforces major 240s, minor 60-120s, jumpscare 180s, 90s post-chase calm and out-of-LOS checks', () => {
+    const b = new ScareBudget();
+    expect(b.canTriggerMajor(100)).toBe(true);
+    b.recordMajor(100);
+    expect(b.canTriggerMajor(200)).toBe(false);
+    expect(b.canTriggerMajor(341)).toBe(true);
+
+    expect(b.canTriggerJumpscare(500)).toBe(true);
+    b.recordJumpscare(500);
+    expect(b.canTriggerJumpscare(600)).toBe(false);
+    expect(b.canTriggerJumpscare(681)).toBe(true);
+
+    b.notifyChaseEnded(700);
+    expect(b.isInPostChaseCalm(750)).toBe(true);
+    expect(b.canTriggerMinor(750)).toBe(false);
+    expect(b.isInPostChaseCalm(791)).toBe(false);
+
+    const p = { x: 0, y: 0, z: 0 } as never;
+    const fwd = { x: 0, y: 0, z: 1 } as never;
+    expect(ScareBudget.isOutsideCameraLOS(p, fwd, 0, 50)).toBe(false);
+    expect(ScareBudget.isOutsideCameraLOS(p, fwd, 0, -50)).toBe(true);
+    expect(ScareBudget.isOutsideCameraLOS(p, fwd, 0, -10)).toBe(false);
   });
 });

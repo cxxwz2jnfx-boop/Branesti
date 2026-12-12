@@ -13,6 +13,8 @@ import type { PricoliciAI } from './creatures/PricoliciAI';
 import type { RevenantAI } from './creatures/RevenantAI';
 import type { SmilerAI } from './creatures/SmilerAI';
 import type { Perception } from './Perception';
+import { ScareBudget } from './ScareBudget';
+import type { AiDebugRow } from '../ui/AiDebugOverlay';
 
 export type PacingPhase = 'CALM' | 'BUILD' | 'PEAK' | 'RELIEF';
 
@@ -51,6 +53,9 @@ export class HorrorDirector {
   public readonly iele: IeleSystem;
   public readonly pricolici: PricoliciAI;
   public readonly folklore: FolkloreEntitySuite;
+  public readonly scareBudget = new ScareBudget();
+  public readonly maxActiveEntities = 12;
+  private wasInChase = false;
   private gis: BranestiGIS;
   private wards: WardSystem;
   private bus: EventBus;
@@ -109,6 +114,84 @@ export class HorrorDirector {
     for (const u of this.pricolici.units) if (u.active) out.push({ x: u.position.x, z: u.position.z, type: 'Pricolicii' });
     out.push(...this.folklore.getAllPositions());
     return out;
+  }
+
+  public getTotalActiveEntityCount(): number {
+    const counts = this.getEntityCounts();
+    return Object.values(counts).reduce((a, b) => a + b, 0);
+  }
+
+  public getDebugRows(playerPos: THREE.Vector3): AiDebugRow[] {
+    const rows: AiDebugRow[] = [];
+    if (this.pandar.active) {
+      rows.push({
+        label: 'Oliver Varga Leonard',
+        state: performance.now() / 1000 < this.pandar.stunnedUntil ? 'STUNNED' : 'STALK',
+        hp: this.pandar.hp,
+        maxHp: this.pandar.maxHp,
+        dist: Math.hypot(this.pandar.position.x - playerPos.x, this.pandar.position.z - playerPos.z),
+        waypoints: this.pandar.pathFollower.waypoints,
+        x: this.pandar.position.x,
+        y: this.pandar.position.y,
+        z: this.pandar.position.z,
+      });
+    }
+    for (const u of this.smilers.units) {
+      if (!u.active) continue;
+      rows.push({
+        label: u.id,
+        state: performance.now() / 1000 < u.stunnedUntil ? 'STUNNED' : 'ROAM/CHASE',
+        hp: u.hp,
+        maxHp: u.maxHp,
+        dist: Math.hypot(u.position.x - playerPos.x, u.position.z - playerPos.z),
+        waypoints: u.pathFollower.waypoints,
+        x: u.position.x,
+        y: u.position.y,
+        z: u.position.z,
+      });
+    }
+    for (const u of this.revenants.units) {
+      if (!u.active) continue;
+      rows.push({
+        label: u.id,
+        state: performance.now() / 1000 < u.staggeredUntil ? 'STAGGERED' : 'LISTEN',
+        hp: u.hp,
+        maxHp: u.maxHp,
+        dist: Math.hypot(u.position.x - playerPos.x, u.position.z - playerPos.z),
+        waypoints: u.pathFollower.waypoints,
+        x: u.position.x,
+        y: u.position.y,
+        z: u.position.z,
+      });
+    }
+    for (const u of this.pricolici.units) {
+      if (!u.active) continue;
+      rows.push({
+        label: u.id,
+        state: performance.now() / 1000 < u.scaredUntil ? 'FLEE_FLARE' : 'PACK_HUNT',
+        hp: u.hp,
+        maxHp: u.maxHp,
+        dist: Math.hypot(u.position.x - playerPos.x, u.position.z - playerPos.z),
+        waypoints: u.pathFollower.waypoints,
+        x: u.position.x,
+        y: u.position.y,
+        z: u.position.z,
+      });
+    }
+    for (const f of this.folklore.getDebugEntries()) {
+      rows.push({
+        label: f.label,
+        state: f.state,
+        hp: f.hp,
+        maxHp: f.maxHp,
+        dist: Math.hypot(f.x - playerPos.x, f.z - playerPos.z),
+        waypoints: f.waypoints,
+        x: f.x,
+        y: f.y,
+        z: f.z,
+      });
+    }
+    return rows;
   }
 
   public getEntityCounts(): Record<string, number> {
@@ -411,6 +494,8 @@ export class HorrorDirector {
     this.pacingPhase = 'CALM';
     this.phaseTimer = 52;
     this.spawnTimer = 18;
+    this.scareBudget.reset();
+    this.wasInChase = false;
   }
 
   public despawnAll(): void {
@@ -477,9 +562,27 @@ export class HorrorDirector {
       return 1.0;
     }
 
-    // Territorial, measured spawning so survival stays fair and strategic
+    // Territorial, measured spawning respecting <= 12 full-rate AI cap & Post-Chase 90s Calm Budget
+    const nearestDist = this.getNearestCreatureDistance(ctx.playerPos.x, ctx.playerPos.z);
+    const inChaseNow = nearestDist < 16 && ctx.playerLayer === 'exterior' && !ctx.playerHidden;
+    if (this.wasInChase && !inChaseNow && nearestDist > 26) {
+      this.scareBudget.notifyChaseEnded(ctx.timeSec);
+    }
+    this.wasInChase = inChaseNow;
+
+    const scaledCtx: CreatureContext = {
+      ...ctx,
+      rangeScale: ctx.rangeScale * (0.68 + 0.52 * (ctx.eclipseFactor ?? 1.0)),
+    };
+
     this.spawnTimer -= ctx.dt;
-    if (this.spawnTimer <= 0 && ctx.playerLayer === 'exterior' && !inSafeSanctuary) {
+    if (
+      this.spawnTimer <= 0 &&
+      ctx.playerLayer === 'exterior' &&
+      !inSafeSanctuary &&
+      !this.scareBudget.isInPostChaseCalm(ctx.timeSec) &&
+      this.getTotalActiveEntityCount() < this.maxActiveEntities
+    ) {
       this.spawnTimer = 26.0;
 
       // 1. Pandar (Oliver Varga Leonard) respects banishment cooldown after defeat
@@ -555,12 +658,12 @@ export class HorrorDirector {
       }
     }
 
-    // Update all creature AIs (including 6 folklore entities)
-    this.pandar.update(ctx);
-    this.smilers.update(ctx);
-    this.revenants.update(ctx);
-    this.pricolici.update(ctx);
-    this.folklore.update(ctx, cameraDir, irOrViewfinder, adjustSanity);
+    // Update all creature AIs (including 6 folklore entities) with eclipse-scaled perception
+    this.pandar.update(scaledCtx);
+    this.smilers.update(scaledCtx);
+    this.revenants.update(scaledCtx);
+    this.pricolici.update(scaledCtx);
+    this.folklore.update(scaledCtx, cameraDir, irOrViewfinder, adjustSanity);
     const ieleSpeedMult = this.iele.update(
       ctx.dt,
       ctx.timeSec,
@@ -609,10 +712,19 @@ export class HorrorDirector {
     maxDist: number
   ): { x: number; z: number } {
     const backAngle = Math.atan2(-cameraDir.z, -cameraDir.x);
-    const spread = this.rng.range(-1.1, 1.1);
-    const dist = this.rng.range(Math.max(CONSTANTS.PERCEPTION.SPAWN_MIN_DIST, minDist), maxDist);
-    const x = Math.max(-390, Math.min(390, playerPos.x + Math.cos(backAngle + spread) * dist));
-    const z = Math.max(-390, Math.min(390, playerPos.z + Math.sin(backAngle + spread) * dist));
-    return { x, z };
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const spread = this.rng.range(-1.1, 1.1);
+      const dist = this.rng.range(Math.max(CONSTANTS.PERCEPTION.SPAWN_MIN_DIST, minDist), maxDist);
+      const x = Math.max(-390, Math.min(390, playerPos.x + Math.cos(backAngle + spread) * dist));
+      const z = Math.max(-390, Math.min(390, playerPos.z + Math.sin(backAngle + spread) * dist));
+      if (ScareBudget.isOutsideCameraLOS(playerPos, cameraDir, x, z, Math.min(36, minDist))) {
+        return { x, z };
+      }
+    }
+    const dist = Math.max(CONSTANTS.PERCEPTION.SPAWN_MIN_DIST, minDist);
+    return {
+      x: Math.max(-390, Math.min(390, playerPos.x + Math.cos(backAngle) * dist)),
+      z: Math.max(-390, Math.min(390, playerPos.z + Math.sin(backAngle) * dist)),
+    };
   }
 }

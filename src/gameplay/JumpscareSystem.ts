@@ -1,11 +1,12 @@
 import type { EventBus } from '../core/EventBus';
+import type { ScareBudget } from './ScareBudget';
 
 export type JumpscareKind = 'pandar' | 'chioara' | 'shadow_flicker';
 
 /**
  * Atmospheric Survival-Horror Jumpscare & Strobe Lighting Controller:
  * - Zero dynamic PointLights (drives existing FlashlightSystem strobe multiplier + chromatic spike + SVG/CSS ghost flash -> 100 FPS)
- * - Smart cooldown pacing so scares hit hard without ever feeling cheap or repetitive.
+ * - Strictly enforces ScareBudget (no double jumpscare within 3 minutes; respects post-chase calm)
  */
 export class JumpscareSystem {
   private overlayEl: HTMLDivElement;
@@ -15,6 +16,7 @@ export class JumpscareSystem {
   private pandarCooldown = 0;
   private chioaraCooldown = 0;
   private ambientScareTimer = 48;
+  private budget: ScareBudget | null = null;
 
   constructor(
     uiRoot: HTMLElement,
@@ -23,6 +25,10 @@ export class JumpscareSystem {
     this.overlayEl = document.createElement('div');
     this.overlayEl.className = 'jumpscare-overlay hidden';
     uiRoot.appendChild(this.overlayEl);
+  }
+
+  public setScareBudget(budget: ScareBudget): void {
+    this.budget = budget;
   }
 
   public reset(): void {
@@ -34,9 +40,19 @@ export class JumpscareSystem {
     this.overlayEl.classList.add('hidden');
   }
 
-  public trigger(kind: JumpscareKind, onShake?: (amt: number) => void): boolean {
+  public trigger(kind: JumpscareKind, onShake?: (amt: number) => void, bypassBudget = false): boolean {
     if (kind === 'pandar' && this.pandarCooldown > 0) return false;
     if (kind === 'chioara' && this.chioaraCooldown > 0) return false;
+    const nowSec = performance.now() / 1000;
+    if (!bypassBudget && this.budget) {
+      if (kind === 'shadow_flicker') {
+        if (!this.budget.canTriggerMinor(nowSec)) return false;
+        this.budget.recordMinor(nowSec);
+      } else {
+        if (!this.budget.canTriggerJumpscare(nowSec)) return false;
+        this.budget.recordJumpscare(nowSec);
+      }
+    }
 
     this.activeKind = kind;
     if (kind === 'pandar') {

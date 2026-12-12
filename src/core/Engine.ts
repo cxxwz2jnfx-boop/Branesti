@@ -96,6 +96,7 @@ import { SaveManager, type SaveFileV2 } from './SaveManager';
 import { AchievementManager } from './AchievementManager';
 import { PlayerProfileManager } from './PlayerProfileManager';
 import { SettingsManager } from './SettingsManager';
+import { AiDebugOverlay } from '../ui/AiDebugOverlay';
 import { CharacterCreatorUI } from '../ui/CharacterCreatorUI';
 import { FullMapUI } from '../ui/FullMapUI';
 import { UIStateMachine } from './UIStateMachine';
@@ -181,6 +182,7 @@ export class Engine {
   private bloodFX!: BloodSplatterFX;
   private worldEvents!: WorldEventSystem;
   private jumpscares!: JumpscareSystem;
+  private aiDebugOverlay!: AiDebugOverlay;
   private checkpoints!: CheckpointSystem;
   private arrestSeq!: ArrestSequence;
   private raidSeq!: RaidSequence;
@@ -646,6 +648,8 @@ export class Engine {
       },
     });
     this.jumpscares = new JumpscareSystem(this.uiRoot, this.bus);
+    this.jumpscares.setScareBudget(this.horrorDirector.scareBudget);
+    this.aiDebugOverlay = new AiDebugOverlay(this.uiRoot, this.scene);
     this.keypadUI = new KeypadUI(this.uiRoot, this.bus);
     this.noteReaderUI = new NoteReaderUI(this.uiRoot);
     this.boardUI = new DossierBoardUI(this.uiRoot, this.dossier);
@@ -2085,9 +2089,9 @@ export class Engine {
       else document.exitFullscreen?.().catch(() => {});
     }
 
-    // F3 Debug overlay + NavGrid roads
+    // F3 AI Ecology Debug overlay + NavGrid roads & live A* paths
     if (this.input.wasCodePressed('F3')) {
-      this.showDebug = !this.showDebug;
+      this.showDebug = this.aiDebugOverlay.toggle();
       if (this.navGrid.debugMesh) this.navGrid.debugMesh.visible = this.showDebug;
     }
 
@@ -3077,7 +3081,21 @@ export class Engine {
         if (this.vehicle.totalDrivenMeters >= 250 && !this.achievements.isUnlocked('sofer_dn3')) {
           this.achievements.recordProgress('sofer_dn3', Math.round(this.vehicle.totalDrivenMeters), true);
         }
-        const curCell = this.interiors.currentCell;
+        if (this.aiDebugOverlay.visible) {
+      this.aiDebugOverlay.update({
+        pacingPhase: this.horrorDirector.pacingPhase,
+        eclipsePhase: this.weather.eclipsePhase,
+        eclipseFactor: this.weather.eclipseFactor,
+        activeEntities: this.horrorDirector.getTotalActiveEntityCount(),
+        maxEntities: this.horrorDirector.maxActiveEntities,
+        policeActive: this.police.officers.filter((o) => o.active && !o.isDown).length,
+        budget: this.horrorDirector.scareBudget.getSnapshot(this.elapsedSec),
+        rows: this.horrorDirector.getDebugRows(this.player.position),
+        getHeight: (x, z) => this.gis.elevation.getWalkableHeight(x, z),
+      });
+    }
+
+    const curCell = this.interiors.currentCell;
         const inLitWarded =
           this.player.layer === 'interior' &&
           curCell !== null &&
@@ -3242,6 +3260,20 @@ export class Engine {
       afLocked: this.dslr.autofocusLocked,
       lockedLabel: this.dslr.lockedSubjectLabel,
     });
+
+    if (this.aiDebugOverlay.visible) {
+      this.aiDebugOverlay.update({
+        pacingPhase: this.horrorDirector.pacingPhase,
+        eclipsePhase: this.weather.eclipsePhase,
+        eclipseFactor: this.weather.eclipseFactor,
+        activeEntities: this.horrorDirector.getTotalActiveEntityCount(),
+        maxEntities: this.horrorDirector.maxActiveEntities,
+        policeActive: this.police.officers.filter((o) => o.active && !o.isDown).length,
+        budget: this.horrorDirector.scareBudget.getSnapshot(this.elapsedSec),
+        rows: this.horrorDirector.getDebugRows(this.player.position),
+        getHeight: (x, z) => this.gis.elevation.getWalkableHeight(x, z),
+      });
+    }
 
     const curCell = this.interiors.currentCell;
     const sceneCalls = this.post.lastSceneDrawCalls;
@@ -4292,6 +4324,7 @@ export class Engine {
     this.npcs?.dispose();
     this.bloodFX?.dispose();
     this.worldEvents?.dispose();
+    this.aiDebugOverlay?.dispose();
     this.jumpscares?.dispose();
     this.trainEvent?.dispose();
     this.cinematic?.dispose();
