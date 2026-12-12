@@ -224,10 +224,11 @@ export class SettingsUI {
         s.antiAliasing,
         [
           ['off', RO.SETTINGS.AA_OFF],
+          ['smaa', 'SMAA (Recomandat)'],
           ['fxaa', 'FXAA'],
           ['msaa', 'MSAA'],
         ],
-        (v) => this.settings.update({ antiAliasing: v as 'off' | 'fxaa' | 'msaa', qualityPreset: 'custom' })
+        (v) => this.settings.update({ antiAliasing: v as 'off' | 'smaa' | 'fxaa' | 'msaa', qualityPreset: 'custom' })
       );
 
       addSelect(

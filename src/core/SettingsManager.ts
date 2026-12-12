@@ -31,7 +31,7 @@ export interface GameSettings {
   fullscreen: boolean;
   renderScale: 50 | 75 | 100 | 125 | 150;
   qualityPreset: QualityPresetId;
-  antiAliasing: 'off' | 'fxaa' | 'msaa';
+  antiAliasing: 'off' | 'smaa' | 'fxaa' | 'msaa';
   shadowQuality: 0 | 512 | 1024 | 2048 | 4096;
   drawDistance: 350 | 650 | 1100 | 1800;
   vegetationDensity: 'low' | 'medium' | 'high';
@@ -91,7 +91,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   fullscreen: true,
   renderScale: 100,
   qualityPreset: 'high',
-  antiAliasing: 'fxaa',
+  antiAliasing: 'smaa',
   shadowQuality: 1024,
   drawDistance: 650,
   vegetationDensity: 'high',
@@ -166,7 +166,7 @@ export class SettingsManager {
       medium: {
         qualityPreset: 'medium',
         renderScale: 100,
-        antiAliasing: 'fxaa',
+        antiAliasing: 'smaa',
         shadowQuality: 1024,
         drawDistance: 650,
         vegetationDensity: 'medium',
@@ -177,7 +177,7 @@ export class SettingsManager {
       high: {
         qualityPreset: 'high',
         renderScale: 100,
-        antiAliasing: 'fxaa',
+        antiAliasing: 'smaa',
         shadowQuality: 2048,
         drawDistance: 1100,
         vegetationDensity: 'high',

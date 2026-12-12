@@ -6,6 +6,8 @@ import {
   FXAAEffect,
   KernelSize,
   RenderPass,
+  SMAAEffect,
+  SMAAPreset,
   ToneMappingEffect,
   ToneMappingMode,
 } from 'postprocessing';
@@ -15,9 +17,12 @@ import { LensFiltersEffect } from '../materials/LensFilters';
 import { NightVisionEffect } from '../materials/NightVisionShader';
 
 /**
- * Single pmndrs/postprocessing EffectComposer pipeline:
- * ACESFilmicToneMapping, optional FXAA/MSAA, selective Bloom, LensFilters (Standard / DSLR 35mm / Bodycam / VHS),
- * and NightVision IR shader. Cleanly disposes render targets on quality change or WebGL context loss.
+ * Multi-pass pmndrs/postprocessing EffectComposer pipeline:
+ *   Pass 1: RenderPass (scene, optional MSAA 4x)
+ *   Pass 2: HDR scene effects (selective Bloom, optional AO)
+ *   Pass 3: Optical & Grading pass (LensFilters -> NightVision IR -> ACES Filmic ToneMapping)
+ *   Pass 4: Dedicated Post-AA pass (SMAA default or FXAA) operating strictly on the final graded/IR buffer
+ * Separating Post-AA into its own pass guarantees Lens Filters and Night Vision IR are never overwritten by raw scene reads.
  */
 export class PostProcessing {
   public readonly lensEffect = new LensFiltersEffect();
@@ -61,8 +66,8 @@ export class PostProcessing {
     };
     this.composer.addPass(renderPass);
 
-    const effects: Effect[] = [];
-
+    // Pass 2: HDR scene effects before lens distortion/grading
+    const hdrEffects: Effect[] = [];
     if (settings.bloom !== 'off') {
       const bloom = new BloomEffect({
         mipmapBlur: true,
@@ -70,20 +75,30 @@ export class PostProcessing {
         intensity: settings.bloom === 'intense' ? 0.65 : 0.28,
         kernelSize: KernelSize.SMALL,
       });
-      effects.push(bloom);
+      hdrEffects.push(bloom);
+    }
+    if (hdrEffects.length > 0) {
+      this.composer.addPass(new EffectPass(this.camera, ...hdrEffects));
     }
 
-    effects.push(this.lensEffect);
-    effects.push(this.nightVisionEffect);
+    // Pass 3: Optical Lens Filters + ACES Filmic Tone Mapping + Night Vision IR
+    const opticalPass = new EffectPass(
+      this.camera,
+      this.lensEffect,
+      new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
+      this.nightVisionEffect
+    );
+    this.composer.addPass(opticalPass);
 
-    if (settings.antiAliasing === 'fxaa') {
-      effects.push(new FXAAEffect());
+    // Pass 4: Post-AA in an isolated pass AFTER lens filters and IR so edge detection reads graded pixels
+    if (settings.antiAliasing === 'smaa') {
+      this.composer.addPass(
+        new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }))
+      );
+    } else if (settings.antiAliasing === 'fxaa') {
+      this.composer.addPass(new EffectPass(this.camera, new FXAAEffect()));
     }
 
-    effects.push(new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
-
-    const effectPass = new EffectPass(this.camera, ...effects);
-    this.composer.addPass(effectPass);
     this.setSize(window.innerWidth, window.innerHeight, settings.renderScale);
   }
 
