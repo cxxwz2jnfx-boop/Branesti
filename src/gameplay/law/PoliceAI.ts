@@ -365,6 +365,60 @@ export class PoliceAI {
     this.bus.emit('toast', { text: RO.LAW.MORNING_SHIFT, kind: 'info' });
   }
 
+  public onCordonEscalated(cordonLevel: number): void {
+    if (cordonLevel >= 3) {
+      for (const o of this.officers) {
+        if (o.isMascati && !o.active) {
+          o.active = true;
+          o.position.copy(o.homePos);
+          o.target.copy(o.homePos);
+          o.rig.root.position.copy(o.position);
+          o.rig.root.visible = true;
+        }
+      }
+    }
+  }
+
+  public notifySewerEntry(mhX: number, mhZ: number, currentDay: number): void {
+    if (!this.isWanted(currentDay) && this.alert.tier < 2) return;
+    // Direct nearest active officer to guard the manhole exit
+    let best: OfficerUnit | null = null;
+    let bestD = Infinity;
+    for (const o of this.officers) {
+      if (!o.active || o.isDown) continue;
+      const d = Math.hypot(o.position.x - mhX, o.position.z - mhZ);
+      if (d < bestD) {
+        bestD = d;
+        best = o;
+      }
+    }
+    if (best) {
+      best.target.set(mhX, this.gis.elevation.getWalkableHeight(mhX, mhZ), mhZ);
+      this.bus.emit('subtitle', {
+        text: `Statie Politie: "${best.displayName}, suspectul a intrat in canalizare! Pazeste gura de iesire!"`,
+        duration: 4.8,
+      });
+    }
+  }
+
+  public pushOfficersAway(x: number, z: number, radius = 14): void {
+    const nowWall = performance.now() / 1000;
+    for (const o of this.officers) {
+      if (!o.active) continue;
+      const dx = o.position.x - x;
+      const dz = o.position.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d < radius) {
+        const len = Math.max(0.1, d);
+        o.position.x += (dx / len) * 6.5;
+        o.position.z += (dz / len) * 6.5;
+        o.position.y = this.gis.elevation.getWalkableHeight(o.position.x, o.position.z);
+        o.rig.root.position.copy(o.position);
+        o.retreatUntil = Math.max(o.retreatUntil, nowWall + 5.5);
+      }
+    }
+  }
+
   public collectCameraCandidates(out: SubjectRecognitionCandidate[]): void {
     for (const o of this.officers) {
       if (!o.active) continue;

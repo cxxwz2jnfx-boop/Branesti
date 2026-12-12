@@ -1290,6 +1290,24 @@ export function createHumanoidRig(
     torchBody.position.set(0, handY, 0.08);
     rightForearm.add(torchBody);
 
+    // Gendarme / SAS Tactical Polycarbonate Riot Shield on left forearm
+    if (variant === 'mascati') {
+      const shieldMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x101622, roughness: 0.42, metalness: 0.55 }));
+      const visorGlassMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x6296c8, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.62 })
+      );
+      const shieldBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.46, 0.88, 0.045)), shieldMat);
+      shieldBody.position.set(-0.08, handY + 0.1, 0.16);
+      const viewport = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.12, 0.052)), visorGlassMat);
+      viewport.position.set(-0.08, handY + 0.34, 0.165);
+      const stripe = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.38, 0.055, 0.052)),
+        trackMat(new THREE.MeshBasicMaterial({ color: 0x3b82f6 }))
+      );
+      stripe.position.set(-0.08, handY + 0.18, 0.165);
+      leftForearm.add(shieldBody, viewport, stripe);
+    }
+
     const beamGeo = trackGeo(new THREE.ConeGeometry(0.7, 4.4, 10, 1, true));
     beamGeo.rotateX(-Math.PI / 2);
     beamGeo.translate(0, 0, 2.2);

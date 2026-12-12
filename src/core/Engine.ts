@@ -98,6 +98,7 @@ import { PlayerProfileManager } from './PlayerProfileManager';
 import { SettingsManager } from './SettingsManager';
 import { AiDebugOverlay } from '../ui/AiDebugOverlay';
 import { CharacterCreatorUI } from '../ui/CharacterCreatorUI';
+import { InterrogationUI } from '../ui/InterrogationUI';
 import { FullMapUI } from '../ui/FullMapUI';
 import { UIStateMachine } from './UIStateMachine';
 
@@ -183,6 +184,7 @@ export class Engine {
   private worldEvents!: WorldEventSystem;
   private jumpscares!: JumpscareSystem;
   private aiDebugOverlay!: AiDebugOverlay;
+  private interrogationUI!: InterrogationUI;
   private checkpoints!: CheckpointSystem;
   private arrestSeq!: ArrestSequence;
   private raidSeq!: RaidSequence;
@@ -650,6 +652,7 @@ export class Engine {
     this.jumpscares = new JumpscareSystem(this.uiRoot, this.bus);
     this.jumpscares.setScareBudget(this.horrorDirector.scareBudget);
     this.aiDebugOverlay = new AiDebugOverlay(this.uiRoot, this.scene);
+    this.interrogationUI = new InterrogationUI(this.uiRoot);
     this.keypadUI = new KeypadUI(this.uiRoot, this.bus);
     this.noteReaderUI = new NoteReaderUI(this.uiRoot);
     this.boardUI = new DossierBoardUI(this.uiRoot, this.dossier);
@@ -856,8 +859,10 @@ export class Engine {
     });
 
     this.bus.on('cordonEscalated', ({ day, cordonLevel }) => {
+      this.police.onCordonEscalated(cordonLevel);
+      this.bus.emit('sfxTrigger', { id: 'radio_chatter', volume: 0.8 });
       this.bus.emit('toast', {
-        text: `Cordonul a crescut la Nivel CL${cordonLevel} (Ziua ${day}) — patrulele si entitatile sunt mai active!`,
+        text: `Cordonul a crescut la Nivel CL${cordonLevel} (Ziua ${day}) — echipaje SAS si entitati noi in teren!`,
         kind: 'warn',
       });
       this.bus.emit('subtitle', {
@@ -2767,6 +2772,7 @@ export class Engine {
             onEnterSewer: (mhId) => {
               this.hands.playAction('ladder_climb');
               const mh = this.sewer.manholes.find((m) => m.id === mhId) || this.sewer.manholes[0];
+              this.police.notifySewerEntry(mh.x, mh.z, this.clock.day);
               this.interiors.forceHideActiveForSewer();
               this.sewer.enterSewer(mh, (pos) => {
                 this.player.setLayer('sewer', undefined, CONSTANTS.WORLD.SEWER_Y);
@@ -3029,15 +3035,52 @@ export class Engine {
             });
           },
           onCatchPlayer: (officerName) => {
-            if (this.vitals.godMode) return;
+            if (this.vitals.godMode || this.interrogationUI.isOpen) return;
             if (this.vehicle.isPlayerInside) {
               const res = this.vehicle.exit();
               this.player.teleport(res.pos.x, res.pos.y, res.pos.z, res.yaw);
             }
-            this.arrestSeq.trigger((releasePos) => {
-              this.player.setLayer('exterior');
-              this.player.teleport(releasePos.x, releasePos.y, releasePos.z, 0);
-            }, officerName);
+            const offLabel = officerName ?? 'Agent Politia Romana';
+            const hasPermit = this.inventory.hasItem('permis_comisar') || this.npcs.trust.police >= 30;
+            this.uiState.setState('rest_modal');
+            this.interrogationUI.open(
+              {
+                officerName: offLabel,
+                hasPermitOrHighTrust: hasPermit,
+                lei: this.lei,
+                bribeCost: 120,
+                strikes: this.strikes.strikes,
+              },
+              (choice) => {
+                this.uiState.setState('playing');
+                if (choice === 'badge' && hasPermit) {
+                  this.police.wantedUntilDay = 0;
+                  this.alert.reset();
+                  this.police.pushOfficersAway(this.player.position.x, this.player.position.z, 12);
+                  this.bus.emit('sfxTrigger', { id: 'event_win', volume: 0.65 });
+                  this.bus.emit('toast', { text: `${offLabel}: "Am inteles, mergeti mai departe! Codul a fost anulat."`, kind: 'success' });
+                } else if (choice === 'bribe' && this.lei >= 120) {
+                  this.lei -= 120;
+                  this.police.wantedUntilDay = 0;
+                  this.alert.reset();
+                  this.npcs.addTrust('police', -10);
+                  this.police.pushOfficersAway(this.player.position.x, this.player.position.z, 14);
+                  this.bus.emit('sfxTrigger', { id: 'pickup', volume: 0.6 });
+                  this.bus.emit('toast', { text: 'Ai platit 120 Lei — echipajul a inchis ochii pentru azi.', kind: 'warn' });
+                } else if (choice === 'flee') {
+                  this.vitals.addStamina(100);
+                  this.alert.addHeat(35);
+                  this.police.pushOfficersAway(this.player.position.x, this.player.position.z, 16);
+                  this.bus.emit('sfxTrigger', { id: 'warning_shot', volume: 0.85 });
+                  this.bus.emit('toast', { text: 'Ai rupt-o la fuga! Echipajele sunt pe urmele tale!', kind: 'danger' });
+                } else {
+                  this.arrestSeq.trigger((releasePos) => {
+                    this.player.setLayer('exterior');
+                    this.player.teleport(releasePos.x, releasePos.y, releasePos.z, 0);
+                  }, officerName);
+                }
+              }
+            );
           },
           onShootPlayer: (dmg, officerName) => {
             this.vitals.damage(dmg, officerName);
@@ -4324,6 +4367,7 @@ export class Engine {
     this.npcs?.dispose();
     this.bloodFX?.dispose();
     this.worldEvents?.dispose();
+    this.interrogationUI?.dispose();
     this.aiDebugOverlay?.dispose();
     this.jumpscares?.dispose();
     this.trainEvent?.dispose();
